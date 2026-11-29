@@ -17,16 +17,6 @@
   font-size: 12px;
 }
 
-.hand {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 8px 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
 /* Карточка игрока. */
 .player {
   background: var(--panel);
@@ -163,53 +153,11 @@
   gap: 3px;
 }
 
-.worker {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: clamp(12px, 0.75vw, 15px);
-  border-radius: 6px;
-  padding: 1px 2px;
-  min-width: 0;
-}
-
-.worker > button {
-  flex: none;
-}
-
-.clickable {
-  cursor: pointer;
-}
-
-.clickable:hover {
-  background: #2e2638;
-}
-
-.selected {
-  background: #3a2f46;
-}
-
-.workerName {
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .prof {
   font-size: 11px;
   border-radius: 8px;
   padding: 0 6px;
   flex: none;
-}
-
-.where {
-  margin-left: auto;
-  color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
 }
 
 .draftPick {
@@ -284,43 +232,6 @@
   opacity: 0.4;
   text-decoration: line-through;
   border-style: dashed;
-}
-
-/* Справка по зданиям. */
-.ref {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 6px 10px;
-  font-size: 12px;
-}
-
-.ref summary {
-  cursor: pointer;
-  color: #e9c87c;
-}
-
-.refRow {
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-  margin-top: 6px;
-}
-
-.refRow path,
-.refRow rect,
-.refRow circle {
-  fill: #cfc4b3;
-}
-
-.refText {
-  color: var(--muted);
-}
-
-.refText img,
-.ref img {
-  height: 14px;
-  vertical-align: -2px;
 }
 
 /* Вкладки игроков. */

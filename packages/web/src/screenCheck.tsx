@@ -13,7 +13,7 @@ import { BoardSvg, type BoardLastMove } from './board/BoardSvg';
 import { CombatModal } from './CombatModal';
 import { DraftModal } from './DraftModal';
 import { RoundModal } from './RoundModal';
-import { HandPanel, PlayersPanel } from './SidePanel';
+import { PlayersPanel } from './SidePanel';
 import { TurnToast } from './TurnToast';
 import { screenView, targetHint, type RemoteSeat } from './view';
 
@@ -73,7 +73,6 @@ export function renderScreen(
         viewer={viewer}
         onClose={noop}
       />
-      <HandPanel obs={obs} player={viewer} active selected={selected} onSelect={noop} />
       <PlayersPanel obs={obs} state={state} viewer={viewer} seats={SEATS} />
       <ActionBar
         state={state}

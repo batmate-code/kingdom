@@ -26,7 +26,7 @@ import { RoundModal } from './RoundModal';
 import { GameOverModal } from './GameOverModal';
 import { screenView, targetHint } from './view';
 import { TurnToast } from './TurnToast';
-import { HandPanel, PlayersPanel } from './SidePanel';
+import { PlayersPanel } from './SidePanel';
 import { playerName } from './labels';
 import { useGame, type HostRoom, type Seat } from './store';
 import { inviteUrl, joinAsGuest, useOnline } from './online/connect';
@@ -193,7 +193,7 @@ function Game() {
   }, [log]);
 
   if (!state) return null;
-  const { viewer, obs, legal, slots, plots, barLegal, strengths, drafting, human } = screenView(
+  const { viewer, obs, legal, slots, plots, barLegal, strengths, drafting } = screenView(
     state,
     seats,
     selected,
@@ -347,15 +347,6 @@ function Game() {
         )}
       </main>
       <aside className={styles.side}>
-        {human && (
-          <HandPanel
-            obs={obs}
-            player={viewer}
-            active={pending?.kind === 'placement' && !botTurn}
-            selected={selected}
-            onSelect={setSelected}
-          />
-        )}
         <PlayersPanel
           obs={obs}
           state={state}
@@ -386,7 +377,7 @@ function Game() {
             focus
               ? 'Выберите вариант для этой цели'
               : pending?.kind === 'placement'
-                ? 'Выберите рабочего справа и кликните подсвеченное гнездо'
+                ? 'Выберите рабочего на планшете или сразу кликните подсвеченное гнездо'
                 : pending?.kind === 'build'
                   ? 'Кликните подсвеченный участок или место Цитадели'
                   : pending?.kind === 'executioner'

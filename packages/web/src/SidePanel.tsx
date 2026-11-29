@@ -24,7 +24,6 @@ import {
   type RegionId,
 } from '@vampire/data';
 import { PLAYER_COLORS } from './players';
-import { Token } from './Token';
 import { profStyle, QUEST_GROUP_COLORS } from './colors';
 import { Icon, RichText } from './Icon';
 import { locName, regionName, seatLabel } from './labels';
@@ -39,16 +38,9 @@ import { TOKEN_IMG } from './CombatModal';
 import styles from './SidePanel.module.css';
 
 /**
- * Правая колонка экрана партии (по образцу панелей игроков BGA): запас ходящего игрока,
- * компактные карточки всех игроков сразу, свёрнутая справка по зданиям.
+ * Правая колонка экрана партии (по образцу панелей игроков BGA): карточки игроков вкладками,
+ * под планшетом своего игрока — рука компромата.
  */
-
-const BUILDING_TYPES = [
-  'crypt',
-  'abbey',
-  'shop',
-  'citadel',
-] as const satisfies readonly BuildingId[];
 
 const BUILDING_TEXT: Record<BuildingId, string> = {
   crypt: `+${BUILDING_EFFECTS.cryptStrength} к силе в бою региона, если ваш рабочий в соседней локации`,
@@ -84,44 +76,6 @@ function costText(obs: Observation, type: BuildingId): string {
     .join(' + ');
 }
 
-/** Рабочий строкой: фишка, персонаж, профессия, где стоит. */
-function WorkerRow({
-  w,
-  selected,
-  onClick,
-}: {
-  w: Worker;
-  selected?: boolean;
-  onClick?: (() => void) | undefined;
-}) {
-  const ch = w.character ? CHARACTERS[w.character] : null;
-  return (
-    <div
-      className={`${styles.worker} ${onClick ? styles.clickable : ''} ${selected ? styles.selected : ''}`}
-      onClick={onClick}
-      title={ch ? `${ch.name}: ${ch.text} (содержание ${ch.upkeep})` : 'Рабочий без улучшения'}
-    >
-      <Token
-        w={w}
-        {...(selected !== undefined ? { selected } : {})}
-        {...(onClick ? { onClick } : {})}
-      />
-      <span className={styles.workerName}>{ch ? ch.name : 'без улучшения'}</span>
-      {w.profession && (
-        <span
-          className={styles.prof}
-          style={profStyle(w.profession)}
-          title={`${PROFESSIONS[w.profession].name}: ${PROFESSIONS[w.profession].text}`}
-        >
-          {PROFESSIONS[w.profession].name}
-        </span>
-      )}
-      <span className={styles.where}>{where(w)}</span>
-    </div>
-  );
-}
-
-/** Запас ходящего человека: выбор рабочего для размещения. */
 /** Награда уровня значками: престиж и ПО. */
 function QuestRewardIcons({ reward }: { reward: QuestReward }) {
   return (
@@ -228,42 +182,6 @@ function QuestHand({ obs, player }: { obs: Observation; player: number }) {
       </div>
       {preview}
     </div>
-  );
-}
-
-export function HandPanel({
-  obs,
-  player,
-  active,
-  selected,
-  onSelect,
-}: {
-  obs: Observation;
-  player: number;
-  active: boolean;
-  selected: string | null;
-  onSelect(id: string | null): void;
-}) {
-  const reserve = obs.workers.filter((w) => w.owner === player && w.position.kind === 'reserve');
-  return (
-    <section className={styles.hand}>
-      <h4 className={styles.sectionTitle}>Ваш запас</h4>
-      {reserve.length === 0 && <div className={styles.muted}>все рабочие на поле</div>}
-      {reserve.map((w) => (
-        <WorkerRow
-          key={w.id}
-          w={w}
-          selected={selected === w.id}
-          onClick={active ? () => onSelect(selected === w.id ? null : w.id) : undefined}
-        />
-      ))}
-      {active && (
-        <div className={styles.muted}>
-          {selected ? 'Кликните подсвеченное гнездо на поле' : 'Выберите рабочего или сразу гнездо'}
-        </div>
-      )}
-      {obs.quests && <QuestHand obs={obs} player={player} />}
-    </section>
   );
 }
 
@@ -542,6 +460,9 @@ function PlayerCard({
           ];
         })}
       </div>
+
+      {/* Своя рука компромата — под планшетом (автор 30.11: без секции «Ваш запас»). */}
+      {isViewer && obs.quests && <QuestHand obs={obs} player={player} />}
     </section>
   );
 }
@@ -583,33 +504,9 @@ function Monument({
   );
 }
 
-/** Справка по зданиям: цена, престиж цепочки, эффект. */
-function BuildingsRef({ obs }: { obs: Observation }) {
-  return (
-    <details className={styles.ref}>
-      <summary>Здания: цены и эффекты</summary>
-      {[...BUILDING_TYPES, ...(isReverseView(obs) ? (['obelisk'] as const) : [])].map((type) => (
-        <div key={type} className={styles.refRow}>
-          <BuildingBadge type={type} spire={isReverseView(obs)} size={26} />
-          <div>
-            <b>{buildingName(obs, type)}</b>{' '}
-            <span className={styles.muted}>
-              <RichText text={costText(obs, type)} /> · престиж{' '}
-              {BUILDINGS[type].prestige.join(' → ')}
-            </span>
-            <div className={styles.refText}>
-              <RichText text={buildingText(obs, type)} />
-            </div>
-          </div>
-        </div>
-      ))}
-    </details>
-  );
-}
-
 /**
  * Игроки вкладками (решение автора: без длинной прокрутки): на вкладке — номер, очки и отметка хода,
- * под вкладками — карточка выбранного игрока; по умолчанию — смотрящий. Справка по зданиям — ниже.
+ * под вкладками — карточка выбранного игрока; по умолчанию — смотрящий. Тексты зданий — в подсказках планшета.
  */
 export function PlayersPanel({
   obs,
@@ -674,7 +571,6 @@ export function PlayersPanel({
         isViewer={player === viewer}
         pick={player === viewer ? pick : undefined}
       />
-      <BuildingsRef obs={obs} />
     </div>
   );
 }

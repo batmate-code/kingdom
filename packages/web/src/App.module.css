@@ -297,6 +297,8 @@
   max-height: 30vh;
   overflow: auto;
   line-height: 1.5;
+  /* Колонка не сжимает журнал в полоску со своим скроллом. */
+  flex-shrink: 0;
 }
 
 .left {

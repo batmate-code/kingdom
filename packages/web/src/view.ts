@@ -45,7 +45,6 @@ export interface ScreenView {
   barLegal: Action[];
   strengths: BoardStrengths | undefined;
   drafting: boolean;
-  human: boolean;
 }
 
 /**
@@ -144,7 +143,6 @@ export function screenView(
     barLegal,
     strengths,
     drafting: obs.phase === 'draft' || obs.phase === 'upgrade',
-    human: remote !== null || seats[viewer] === 'human',
   };
 }
 

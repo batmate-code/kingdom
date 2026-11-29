@@ -66,11 +66,10 @@
 }
 
 .tokenNum {
+  /* Тёмная цифра без белой обводки — на светлых цветах игроков обводка размывала её. */
   fill: #140f12;
   font-family: inherit;
-  paint-order: stroke;
-  stroke: rgba(255, 255, 255, 0.55);
-  stroke-width: 2px;
+  font-weight: 700;
 }
 
 .hexText {
