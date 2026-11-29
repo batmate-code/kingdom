@@ -41,6 +41,7 @@ export default defineConfig({
   plugins: [react(), agentGames()],
   define: { 'import.meta.env.VITE_BUILD_ID': JSON.stringify(BUILD_ID) },
   // Онлайн-проверка с другом: собранная версия (`vite preview`) через временный https-туннель
-  // Cloudflare (адрес *.trycloudflare.com). Dev-сервер наружу не открываем.
-  preview: { allowedHosts: ['.trycloudflare.com'] },
+  // Cloudflare (адрес *.trycloudflare.com). Постоянный сервер — Render (*.onrender.com, render.yaml).
+  // Dev-сервер наружу не открываем.
+  preview: { allowedHosts: ['.trycloudflare.com', '.onrender.com'] },
 });

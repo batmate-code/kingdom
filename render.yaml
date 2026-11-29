@@ -1,0 +1,17 @@
+# Постоянный сервер онлайн-партии на Render (render.com → New → Blueprint → этот репозиторий).
+# Собирает игру со связью через ретранслятор и запускает scripts/serve.mjs.
+services:
+  - type: web
+    name: kingdom
+    runtime: node
+    plan: free # засыпает после 15 минут простоя; starter ($7) — не засыпает
+    branch: online/p2p
+    autoDeploy: true
+    buildCommand: npm ci && npm run build:online
+    startCommand: npm run serve
+    healthCheckPath: /
+    envVars:
+      - key: VITE_ONLINE_NET
+        value: relay
+      - key: NODE_VERSION
+        value: '22'

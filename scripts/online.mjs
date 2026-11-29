@@ -16,11 +16,9 @@
 import { exec } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { randomUUID } from 'node:crypto';
 import { bin, install, Tunnel } from 'cloudflared';
 import { build, preview } from 'vite';
-import { WebSocketServer } from 'ws';
-import { createRelayHub } from '../packages/web/src/online/relayHub.ts';
+import { attachRelay } from './relay.mjs';
 
 const root = fileURLToPath(new URL('../packages/web/', import.meta.url));
 
@@ -33,27 +31,8 @@ console.log('2/3 Запуск собранной версии…');
 const server = await preview({ root, logLevel: 'warn', preview: { port: 4173, open: false } });
 const local = server.resolvedUrls?.local[0] ?? 'http://localhost:4173/';
 
-// Ретранслятор: WebSocket на /relay?role=host|guest&room=… того же сервера (через туннель — wss).
-const hub = createRelayHub(() => randomUUID());
-/** Предел сообщения: снимок партии — около 5 КБ. */
-const MAX_PAYLOAD = 1 << 20;
-const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_PAYLOAD });
-server.httpServer.on('upgrade', (req, socket, head) => {
-  const url = new URL(req.url ?? '/', 'http://localhost');
-  if (url.pathname !== '/relay') return; // остальное (горячая перезагрузка и т. п.) не наше
-  const role = url.searchParams.get('role');
-  const room = url.searchParams.get('room') ?? '';
-  if (role !== 'host' && role !== 'guest') {
-    socket.destroy();
-    return;
-  }
-  wss.handleUpgrade(req, socket, head, (ws) => {
-    const peer = hub.connect({ send: (d) => ws.send(d), close: () => ws.close() }, role, room);
-    ws.on('message', (data) => peer.message(data.toString()));
-    ws.on('close', () => peer.closed());
-    ws.on('error', () => ws.close());
-  });
-});
+// Ретранслятор: WebSocket на /relay того же сервера (через туннель — wss).
+attachRelay(server.httpServer);
 
 if (!existsSync(bin)) {
   console.log('   Первый запуск: скачиваю cloudflared (один раз)…');

@@ -21,7 +21,9 @@
     "sim": "npm run start --workspace @vampire/sim --",
     "agent": "npm run agent --workspace @vampire/sim --",
     "dev": "npm run dev --workspace @vampire/web",
-    "online": "tsx scripts/online.mjs"
+    "online": "tsx scripts/online.mjs",
+    "build:online": "npm run build --workspace @vampire/web",
+    "serve": "tsx scripts/serve.mjs"
   },
   "engines": {
     "node": ">=20"
