@@ -33,24 +33,186 @@
   cursor: default;
 }
 
+/* Экран настройки — в стиле окон раунда и боя: тёмная карточка с золотой рамкой. */
 .setup {
-  max-width: 420px;
-  margin: 0 auto;
-  padding: 40px 16px;
-}
-
-.row {
+  width: min(92%, 560px);
+  box-sizing: border-box;
+  margin: max(24px, 7vh) auto;
+  padding: clamp(20px, 2vw, 32px);
   display: flex;
-  gap: 8px;
-  align-items: center;
-  margin: 8px 0;
+  flex-direction: column;
+  gap: 12px;
+  background: linear-gradient(180deg, #2a2232, #1b1620);
+  border: 2px solid #c9a24a;
+  border-radius: 16px;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.85);
+  animation: appear 0.25s ease-out;
 }
 
-.primary {
-  margin-top: 16px;
-  background: var(--accent) !important;
-  border-color: var(--accent) !important;
-  padding: 8px 16px !important;
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.setup h1 {
+  margin: 0 0 4px;
+  text-align: center;
+  font-family: 'Forum', 'Cormorant SC', Georgia, serif;
+  font-weight: 400;
+  font-size: clamp(32px, 3.2vw, 52px);
+  color: #e9c87c;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  text-shadow: 0 3px 10px #000;
+}
+
+.setup p {
+  margin: 0;
+  text-align: center;
+  color: #cfc4b3;
+}
+
+.kicker {
+  text-align: center;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+  font-size: 12px;
+}
+
+.sectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  font-size: 12px;
+}
+
+.count {
+  display: flex;
+  gap: 6px;
+}
+
+.app .count button {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  font-size: 16px;
+  font-weight: 700;
+  border-radius: 50%;
+}
+
+.seats {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.seatRow {
+  display: grid;
+  grid-template-columns: 28px 1fr minmax(0, 220px);
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border-left: 6px solid;
+  background: #2e2638;
+}
+
+.seatNum {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #140f12;
+  font-weight: 800;
+}
+
+.seatName {
+  font-weight: 700;
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.app .seatRow select {
+  width: 100%;
+  padding: 6px 10px;
+  background: #1b1620;
+  border-color: #4a3f58;
+}
+
+.rules {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.rule {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  line-height: 1.35;
+  color: #cfc4b3;
+  cursor: pointer;
+}
+
+.rule input {
+  margin: 2px 0 0;
+  accent-color: #c9a24a;
+  cursor: pointer;
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.seed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.app .seed input {
+  width: 90px;
+}
+
+.app .start {
+  padding: 10px 28px;
+  font-size: 16px;
+  font-weight: 700;
+  border: 2px solid #c9a24a;
+  border-radius: 10px;
+  background: #b0405a;
+}
+
+.app .start:hover {
+  border-color: #e9c87c;
+  background: #c04a66;
 }
 
 /* Просмотр партии агента: шапка, слева поле, справа журнал решений. */

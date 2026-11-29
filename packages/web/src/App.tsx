@@ -63,48 +63,73 @@ function Setup() {
   );
   return (
     <section className={styles.setup}>
+      <div className={styles.kicker}>Новая партия</div>
       <h1>Bloodministration</h1>
-      <p>Кто сидит в креслах:</p>
-      {seats.map((seat, i) => (
-        <div key={i} className={styles.row}>
-          <span className={styles.dot} style={{ background: PLAYER_COLORS[i] }} /> {playerName(i)}
-          <select
-            value={seat}
-            onChange={(e) => setSeats(seats.map((s, j) => (j === i ? e.target.value : s)))}
+
+      <div className={styles.sectionHead}>
+        <span>Игроки</span>
+        <span className={styles.count}>
+          <button
+            disabled={seats.length <= 2}
+            onClick={() => setSeats(seats.slice(0, -1))}
+            title="Убрать игрока"
           >
-            {BOT_OPTIONS.map((b) => (
-              <option key={b} value={b}>
-                {SEAT_NAME[b] ?? b}
-              </option>
-            ))}
-          </select>
-        </div>
-      ))}
-      <div className={styles.row}>
-        <button disabled={seats.length <= 2} onClick={() => setSeats(seats.slice(0, -1))}>
-          − игрок
-        </button>
-        <button disabled={seats.length >= 4} onClick={() => setSeats([...seats, 'heuristic'])}>
-          + игрок
-        </button>
+            −
+          </button>
+          <button
+            disabled={seats.length >= 4}
+            onClick={() => setSeats([...seats, 'heuristic'])}
+            title="Добавить игрока"
+          >
+            +
+          </button>
+        </span>
       </div>
-      <div className={styles.row}>
-        Seed: <input type="number" value={seed} onChange={(e) => setSeed(Number(e.target.value))} />
+      <ol className={styles.seats}>
+        {seats.map((seat, i) => (
+          <li key={i} className={styles.seatRow} style={{ borderLeftColor: PLAYER_COLORS[i] }}>
+            <span className={styles.seatNum} style={{ background: PLAYER_COLORS[i] }}>
+              {i + 1}
+            </span>
+            <span className={styles.seatName}>{playerName(i)}</span>
+            <select
+              aria-label={`Кто играет за ${playerName(i)}`}
+              value={seat}
+              onChange={(e) => setSeats(seats.map((s, j) => (j === i ? e.target.value : s)))}
+            >
+              {BOT_OPTIONS.map((b) => (
+                <option key={b} value={b}>
+                  {SEAT_NAME[b] ?? b}
+                </option>
+              ))}
+            </select>
+          </li>
+        ))}
+      </ol>
+
+      <div className={styles.sectionHead}>Экспериментальные правила</div>
+      <div className={styles.rules}>
+        {EXPERIMENTS.map((e, i) => (
+          <label key={e.label} className={styles.rule}>
+            <input
+              type="checkbox"
+              checked={experiments[i]}
+              onChange={() => setExperiments(experiments.map((v, j) => (j === i ? !v : v)))}
+            />
+            <span>{e.label}</span>
+          </label>
+        ))}
       </div>
-      <p>Экспериментальные правила:</p>
-      {EXPERIMENTS.map((e, i) => (
-        <label key={e.label} className={styles.row}>
-          <input
-            type="checkbox"
-            checked={experiments[i]}
-            onChange={() => setExperiments(experiments.map((v, j) => (j === i ? !v : v)))}
-          />{' '}
-          {e.label}
+
+      <div className={styles.footer}>
+        <label className={styles.seed}>
+          Seed
+          <input type="number" value={seed} onChange={(e) => setSeed(Number(e.target.value))} />
         </label>
-      ))}
-      <button className={styles.primary} onClick={() => start(seats, seed, rules)}>
-        Начать партию
-      </button>
+        <button className={styles.start} onClick={() => start(seats, seed, rules)}>
+          Начать партию
+        </button>
+      </div>
     </section>
   );
 }
