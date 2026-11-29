@@ -113,23 +113,20 @@ const EFFECTS: Record<CharacterId, CharacterEffect> = {
         {
           gold: n * P.scavenger.goldPerHospitalWorker,
           blood: n * P.scavenger.bloodPerHospitalWorker,
-          compromat: n * P.scavenger.compromatPerHospitalWorker,
         },
         'character',
       );
     },
   },
   snitch: {
-    // Автор 24.11: +1 компромат сразу; ещё 2 на карту — владельцу при вытеснении, иначе в конце раунда в банк.
+    // Автор 30.11: компромат за каждого соперника, у которого есть рабочий в этом регионе.
     apply(c, e) {
-      changeResources(c, e.player, { compromat: P.snitch.compromat }, 'character');
-      putOnCard(c, {
-        workerId: e.workerId,
-        owner: e.player,
-        character: 'snitch',
-        amount: P.snitch.onDisplaced,
-        region: e.region,
-      });
+      const rivals = new Set(
+        c.draft.workers
+          .filter((w) => w.owner !== e.player && regionOfWorker(w) === e.region)
+          .map((w) => w.owner),
+      ).size;
+      changeResources(c, e.player, { compromat: rivals * P.snitch.compromatPerRival }, 'character');
     },
   },
   bloodsucker: gain({ blood: P.bloodsucker.blood }),
@@ -149,9 +146,9 @@ const EFFECTS: Record<CharacterId, CharacterEffect> = {
   storekeeper: gain({ gold: P.storekeeper.gold }),
   treasurer: {
     apply(c, e) {
-      const { compromatCost, gold } = P.treasurer;
+      const { compromatCost, gold, blood } = P.treasurer;
       if ((c.draft.players[e.player]?.resources.compromat ?? 0) < compromatCost) return;
-      changeResources(c, e.player, { compromat: -compromatCost, gold }, 'character');
+      changeResources(c, e.player, { compromat: -compromatCost, gold, blood }, 'character');
     },
   },
   werewolf: {
@@ -492,7 +489,7 @@ const EFFECTS: Record<CharacterId, CharacterEffect> = {
  * барон, Доносчик), и пассивные свойства без эффекта при размещении.
  */
 function copyable(ch: CharacterId): boolean {
-  if (ch === 'shapeshifter' || ch === 'mercenary' || ch === 'oreBaron' || ch === 'snitch') {
+  if (ch === 'shapeshifter' || ch === 'mercenary' || ch === 'oreBaron') {
     return false;
   }
   return EFFECTS[ch] !== passive;
@@ -545,16 +542,8 @@ export function applyCharacterChoice(
   EFFECTS[character].apply(c, e, choice);
 }
 
-/**
- * Вытеснение и персонажи: Доносчик отдаёт владельцу компромат с карты (сверх компенсации),
- * Мародёр получает 2 золота за каждого вытесненного чужого рабочего (OQ-35). Палач тоже считается.
- */
+/** Вытеснение: Мародёр получает золото за каждого вытесненного чужого рабочего (OQ-35), и от Палача. */
 export function onCharacterDisplaced(c: Ctx, by: Worker, victim: Worker): void {
-  const d = c.draft;
-  for (const s of d.cardStash.filter((x) => x.workerId === victim.id && x.character === 'snitch')) {
-    changeResources(c, victim.owner, { compromat: s.amount }, 'snitch');
-  }
-  d.cardStash = d.cardStash.filter((x) => !(x.workerId === victim.id && x.character === 'snitch'));
   if (by.character === 'marauder' && victim.owner !== by.owner) {
     changeResources(c, by.owner, { gold: P.marauder.goldPerDisplaced }, 'character');
   }

@@ -81,7 +81,7 @@ describe('Право стройки Канцелярии', () => {
   });
 
   it('От права можно отказаться', () => {
-    let s = place(start({ gold: 6, compromat: 2 }), 'chancery', 1);
+    let s = place(start({ gold: 6, compromat: 1 }), 'chancery', 1);
     s = choose(s, { kind: 'buildRight' });
     s = act(s, { type: 'build', choice: null });
     expect(s.buildings).toEqual([]);
@@ -445,7 +445,7 @@ describe('Крайние случаи стройки и подсчёта', () =>
   });
 
   it('Две постройки подряд: занятый первой участок второй не предлагается', () => {
-    let s = setWorker(start({ gold: 10, ore: 1, compromat: 2 }), 'p0w0', {
+    let s = setWorker(start({ gold: 10, ore: 1, compromat: 1 }), 'p0w0', {
       profession: 'architect',
     });
     s = place(s, 'chancery', 1, { workerId: 'p0w0' });

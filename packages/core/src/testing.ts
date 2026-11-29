@@ -40,6 +40,12 @@ export function newGame(
   );
   const s = produce(created, (d) => {
     for (const p of d.players) p.resources.blood = 0;
+    // Стартовые карты компромата (квесты) — обратно в колоду: старые тесты считают компромат с нуля.
+    d.players.forEach((p, i) => {
+      const hand = d.quests?.hands[i];
+      if (hand) d.quests?.deck.push(...hand.splice(0));
+      p.resources.compromat = 0;
+    });
   });
   return opts.withDraft ? s : skipDraft(s);
 }

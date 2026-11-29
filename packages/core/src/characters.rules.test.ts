@@ -59,7 +59,7 @@ function finishRound(s: GameState, log?: GameEvent[]): GameState {
 }
 
 describe('Персонажи, содержание 0', () => {
-  it('Падальщик (автор 24.11): +1 золото, +1 кровь, +1 компромат за каждого рабочего в госпитале', () => {
+  it('Падальщик (автор 30.11): +1 золото и +1 кровь за каждого рабочего в госпитале', () => {
     let s = give(start(), 'p0w0', 'scavenger');
     s = moveWorker(s, 'p1w0', { kind: 'hospital' });
     s = moveWorker(s, 'p2w0', { kind: 'hospital' });
@@ -68,38 +68,18 @@ describe('Персонажи, содержание 0', () => {
     expect(res(s, 0)).toMatchObject({
       gold: gold + 2 * P.scavenger.goldPerHospitalWorker,
       blood: 2 * P.scavenger.bloodPerHospitalWorker,
-      compromat: 2 * P.scavenger.compromatPerHospitalWorker,
+      compromat: 0,
     });
   });
 
-  it('Доносчик (автор 24.11): +1 компромат сразу, ещё 2 на карту — владельцу, если его вытеснят', () => {
-    let s = give(start(), 'p0w0', 'snitch', 'aristocrat');
+  it('Доносчик (автор 30.11): +1 компромат за каждого соперника с рабочим в регионе', () => {
+    let s = moveWorker(start(), 'p1w0', at('witchCircle'));
+    s = moveWorker(s, 'p1w1', at('lair', 2));
+    s = moveWorker(s, 'p2w0', at('mass'));
+    s = give(s, 'p0w0', 'snitch', 'aristocrat');
     s = place(s, 'mine', 1, { workerId: 'p0w0' });
-    expect(res(s, 0).compromat).toBe(P.snitch.compromat);
-    expect(s.cardStash).toEqual([
-      {
-        workerId: 'p0w0',
-        owner: 0,
-        character: 'snitch',
-        amount: P.snitch.onDisplaced,
-        region: 'forest',
-      },
-    ]);
-    s = edit(turnTo(s, 1), (d) => {
-      d.locations.mine.professionToken = 'spy';
-    });
-    s = give(s, 'p1w0', 'bloodsucker', 'spy');
-    s = place(s, 'mine', 2, { workerId: 'p1w0', displace: true });
-    expect(res(s, 0).compromat).toBe(P.snitch.compromat + 1 + P.snitch.onDisplaced);
-    expect(s.cardStash).toEqual([]);
-  });
-
-  it('Доносчик: не вытеснили — в конце раунда компромат уходит в банк', () => {
-    let s = give(start({ blood: 5 }), 'p0w0', 'snitch');
-    s = place(s, 'mine', 1, { workerId: 'p0w0' });
-    s = finishRound(s);
-    expect(res(s, 0).compromat).toBe(P.snitch.compromat);
-    expect(s.cardStash).toEqual([]);
+    // В Лесу — только соперник 1 (двумя рабочими); соперник 2 — в Долине.
+    expect(res(s, 0).compromat).toBe(P.snitch.compromatPerRival);
   });
 
   it('Кровосос: +1 кровь', () => {
@@ -169,10 +149,14 @@ describe('Персонажи, содержание 1', () => {
     expect(res(s, 0).gold).toBe(2 + P.storekeeper.gold);
   });
 
-  it('Казначей (автор 24.11): 1 компромат → 4 золота; без компромата не срабатывает', () => {
+  it('Казначей (автор 30.11): 1 компромат → 2 золота и 2 крови; без компромата не срабатывает', () => {
     let s = give(start({ compromat: 1 }), 'p0w0', 'treasurer');
     s = place(s, 'lair', 1, { workerId: 'p0w0' });
-    expect(res(s, 0)).toMatchObject({ gold: 2 + P.treasurer.gold, compromat: 0 });
+    expect(res(s, 0)).toMatchObject({
+      gold: 2 + P.treasurer.gold,
+      blood: P.treasurer.blood,
+      compromat: 0,
+    });
     let t = give(start({ compromat: 0 }), 'p0w0', 'treasurer');
     t = place(t, 'lair', 1, { workerId: 'p0w0' });
     expect(res(t, 0).gold).toBe(2);
@@ -447,6 +431,21 @@ describe('Персонажи, содержание 2', () => {
     expect(res(s, 0).compromat).toBe(0);
   });
 
+  it('Шантажист с 3 компроматами: обе потраченные карты сбрасываются по одной, долга не остаётся', () => {
+    let s = give(start({ compromat: 3 }), 'p0w0', 'blackmailer');
+    const hand = [...(s.quests?.hands[0] ?? [])];
+    s = edit(s, (d) => {
+      d.players[1]!.influence.forest = 2;
+    });
+    s = place(s, 'lair', 1, { workerId: 'p0w0' });
+    expect(s.pending).toEqual({ kind: 'questDiscard', player: 0 });
+    s = act(s, { type: 'questDiscard', card: hand[0] as string });
+    expect(s.pending).toEqual({ kind: 'questDiscard', player: 0 });
+    s = act(s, { type: 'questDiscard', card: hand[1] as string });
+    expect(s.quests?.hands[0]).toEqual([hand[2]]);
+    expect(s.quests?.owed[0]).toBe(0);
+  });
+
   it('Шантажист: единственная цель выбирается сама', () => {
     let s = give(start({ compromat: P.blackmailer.compromatCost }), 'p0w0', 'blackmailer');
     s = edit(s, (d) => {
@@ -631,8 +630,8 @@ describe('Общие правила эффектов', () => {
 });
 
 describe('Крайние случаи персонажей (ревью)', () => {
-  it('Доносчик, возвращённый Тактиком: компромат с карты уходит в банк; выставлен снова — одна запись', () => {
-    let s = give(start(), 'p0w1', 'snitch', 'aristocrat');
+  it('Рудный барон, возвращённый Тактиком: руда с карты уходит в банк; выставлен снова — одна запись', () => {
+    let s = give(start(), 'p0w1', 'oreBaron', 'aristocrat');
     s = place(s, 'witchCircle', 1, { workerId: 'p0w1' });
     expect(s.cardStash).toHaveLength(1);
     s = give(turnTo(s, 0), 'p0w0', 'tactician');

@@ -178,7 +178,8 @@ describe('Параметры партии: 2–4 игрока', () => {
       const s = createGame({ playerCount: n }, 1);
       expect(s.workers).toHaveLength(3 * n);
       for (const p of s.players) {
-        expect(p.resources).toEqual({ gold: 2, blood: 1, ore: 0, compromat: 0 });
+        // Компромат на старте — случайная карта квеста (автор 29.11).
+        expect(p.resources).toEqual({ gold: 2, blood: 1, ore: 0, compromat: 1 });
         expect(p.influence).toEqual({ forest: 0, valley: 0, city: 0 });
       }
     }

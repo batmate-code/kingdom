@@ -215,7 +215,7 @@ export function createGameWithEvents(input: GameConfigInput, seed: number): Appl
     // Первый игрок в 1-м раунде — Игрок 1 (ответ автора, 22.11); случайно — переключатель.
     draft.firstPlayer = draft.config.rules.randomFirstPlayer ? randomInt(draft, n) : 0;
     shuffleInPlace(draft, draft.deck);
-    draft.quests = initQuests(draft.config.rules.kompromatQuests, n, draft);
+    draft.quests = initQuests(n, draft);
     // Квесты компромата: на старте каждому — случайные карты компромата (автор 29.11).
     if (draft.quests) {
       for (let p = 0; p < n; p++) {

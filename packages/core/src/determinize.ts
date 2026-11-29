@@ -58,7 +58,12 @@ export function determinize(obs: Observation, seed: number): GameState {
     // shortcut: при повторах карт (колода исчерпана) невидимых может не хватить — берём что есть.
     const take = (n: number) => unseen.splice(0, n);
     quests = {
-      hands: q.handSizes.map((size, p) => (p === obs.viewer ? [...q.hand] : take(size))),
+      // Разложенные в конце карты открыты и остаются в руке владельца; добираем только скрытые.
+      hands: q.handSizes.map((size, p) => {
+        if (p === obs.viewer) return [...q.hand];
+        const open = (q.scored[p] ?? []).flatMap((x) => [x.quest, ...x.upgrades]);
+        return [...open, ...take(size - open.length)];
+      }),
       deck: take(q.deckSize),
       discard: take(q.discardSize),
       owed: q.owed,

@@ -9,8 +9,8 @@ import type { CharacterId } from '@vampire/data';
  */
 export const CHARACTER_EFFECT_VP: Readonly<Record<CharacterId, number>> = {
   // Содержание 0
-  scavenger: 0.36, // +1 золото, кровь и компромат за рабочего в госпитале (~1)
-  snitch: 0.18, // +1 компромат сразу, ещё 2 при вытеснении
+  scavenger: 0.24, // +1 золото и +1 кровь за рабочего в госпитале (~1)
+  snitch: 0.3, // +1 компромат (≈ 2 золота) за каждого соперника в регионе (~1,2)
   bloodsucker: 0.12, // +1 кровь
   marauder: 0.11, // +3 золота за вытеснение чужого
   chronicler: 0.66, // +3 престижа
@@ -18,9 +18,9 @@ export const CHARACTER_EFFECT_VP: Readonly<Record<CharacterId, number>> = {
   troublemaker: 0.15, // 1 жетон силы
   alchemist: 0.12, // 1 руда цены → 1 золото, ситуативно
   storekeeper: 0.24, // +2 золота
-  treasurer: 0.36, // 1 компромат → 4 золота
+  treasurer: 0.24, // 1 компромат (2 золота) → 2 золота и 2 крови
   werewolf: 0.18, // 2 жетона силы, если отстаёшь на 1+
-  informant: 0.12, // +1 компромат
+  informant: 0.24, // +1 компромат (≈ 2 золота)
   manipulator: 0.2, // −1 здесь, +1 там: перенос к порогам
   mason: 0.25, // +2 золота за своё здание региона, до 4
   pickpocket: 0.25, // по 1 золоту у соперников в регионе (и им минус)
@@ -34,7 +34,7 @@ export const CHARACTER_EFFECT_VP: Readonly<Record<CharacterId, number>> = {
   intriguer: 0.1, // блок локации
   nightHunter: 0.1, // закрытый второй слот
   hypocrite: 0.1, // смена профессии
-  blackmailer: 0.8, // 3 компромата → забрать 1 влияние у соперника (0,9 ПО себе и минус ему)
+  blackmailer: 0.9, // 2 компромата → забрать 1 влияние у соперника (0,9 ПО себе и минус ему)
   // Содержание 3
   commissar: 0.3, // лишнее размещение из госпиталя
   saboteur: 0.25, // снять чужие жетоны силы, 2 золота за каждый

@@ -70,8 +70,8 @@ describe('Аудит этапа 5: размещение и вытеснение'
     expect(res(s, 0).gold).toBe(4); // +2 золота второго слота Рудника
   });
 
-  it('Палач + Мародёр + Доносчик + Аббатство: вытеснение Палачом считается вытеснением, замок не ставится (ответ автора, «Палач»)', () => {
-    let s = give(start(), 'p1w0', 'snitch', 'aristocrat');
+  it('Палач + Мародёр + Аббатство: вытеснение Палачом считается вытеснением, замок не ставится (ответ автора, «Палач»)', () => {
+    let s = give(start(), 'p1w0', 'bloodsucker', 'aristocrat');
     s = edit(turnTo(s, 1), (d) => {
       d.buildings.push({ type: 'abbey', owner: 2, region: 'forest', plot: 'forest-witchCircle' });
     });
@@ -80,9 +80,7 @@ describe('Аудит этапа 5: размещение и вытеснение'
     s = place(s, 'mine', 1, { workerId: 'p0w0' });
     s = act(s, { type: 'executioner', target: 'p1w0' });
     expect(worker(s, 'p1w0')?.position.kind).toBe('hospital');
-    expect(res(s, 1).compromat).toBe(
-      CHARACTER_PARAMS.snitch.compromat + 1 + CHARACTER_PARAMS.snitch.onDisplaced,
-    ); // Доносчик сразу + 1 от Палача (автор, 23.11) + компромат с карты Доносчика
+    expect(res(s, 1).compromat).toBe(1); // компенсация от Палача (автор, 23.11)
     expect(res(s, 0).gold).toBe(2 + 3 + CHARACTER_PARAMS.marauder.goldPerDisplaced); // Рудник + Мародёр
     expect(res(s, 2).blood).toBe(2); // Аббатство
     expect(s.locations.witchCircle.slot2Locked).toBe(false);
@@ -136,18 +134,6 @@ describe('Аудит этапа 5: эффекты персонажей и эко
     s = passAll(s);
     expect(res(s, 0).ore).toBe(CHARACTER_PARAMS.oreBaron.ore);
   });
-
-  it('Могильщик: отправленный в госпиталь Доносчик не приносит владельцу компромат (не вытеснение)', () => {
-    let s = give(start({ blood: 5 }), 'p0w0', 'snitch', 'aristocrat');
-    s = give(s, 'p0w1', 'gravedigger', 'aristocrat');
-    s = place(s, 'witchCircle', 1, { workerId: 'p0w0' });
-    s = place(turnTo(s, 0), 'mine', 1, { workerId: 'p0w1' });
-    s = act(s, { type: 'character', choice: { kind: 'gravedigger', workerIds: ['p0w0'] } });
-    // Только компромат, полученный сразу при размещении (автор 24.11).
-    expect(res(s, 0).compromat).toBe(CHARACTER_PARAMS.snitch.compromat);
-    s = passAll(s);
-    expect(res(s, 0).compromat).toBe(CHARACTER_PARAMS.snitch.compromat);
-  });
 });
 
 describe('Аудит этапа 5: Интриган, Комиссар, Оборотень', () => {
@@ -196,8 +182,8 @@ describe('Аудит этапа 5: Интриган, Комиссар, Обор�
     });
   });
 
-  it('OQ-40 (автор): при замене пары в Таверне ресурсы с карты Доносчика уходят в банк', () => {
-    let s = give(start(), 'p0w0', 'snitch', 'aristocrat');
+  it('OQ-40 (автор): при замене пары в Таверне ресурсы с карты Рудного барона уходят в банк', () => {
+    let s = give(start(), 'p0w0', 'oreBaron', 'aristocrat');
     s = edit(s, (d) => {
       d.deck.splice(d.deck.indexOf('bloodsucker'), 1);
       d.offer = { characters: ['bloodsucker'], professions: ['spy'] };

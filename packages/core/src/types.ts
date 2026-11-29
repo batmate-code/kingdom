@@ -97,7 +97,7 @@ export interface Building {
 export interface CardStash {
   workerId: string;
   owner: PlayerId;
-  character: 'snitch' | 'oreBaron';
+  character: 'oreBaron';
   amount: number;
   region: RegionId;
 }

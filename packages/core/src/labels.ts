@@ -340,6 +340,15 @@ export function eventText(s: View, e: GameEvent): string | null {
       return `${playerName(e.player)} берёт жетон Комиссариата → ${regionName(e.region)}`;
     case 'roundEnded':
       return `— Конец раунда ${e.round} —`;
+    case 'questScored': {
+      // Раскладка в конце открыта: какой квест, на каком уровне выполнен и что дал.
+      const r = [
+        e.reward.prestige ? `${e.reward.prestige} престижа` : '',
+        e.reward.vp ? `${e.reward.vp} ПО` : '',
+      ].filter(Boolean);
+      const tier = ['не выполнен', 'I', 'II', 'III'][e.tier];
+      return `${playerName(e.player)}: квест «${questText(e.quest)}» (вложено до уровня ${['', 'I', 'II', 'III'][e.level]}) — ${tier}${r.length ? ` → ${r.join(' + ')}` : ''}`;
+    }
     case 'gameOver':
       return '— Партия окончена —';
     default:

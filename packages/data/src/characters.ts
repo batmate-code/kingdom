@@ -12,14 +12,14 @@ export const CHARACTERS: Readonly<Record<CharacterId, CharacterDef>> = {
   scavenger: {
     id: 'scavenger',
     name: 'Падальщик',
-    upkeep: 1,
-    text: `${P.scavenger.goldPerHospitalWorker} золото, ${P.scavenger.bloodPerHospitalWorker} кровь и ${P.scavenger.compromatPerHospitalWorker} компромат за каждого рабочего в госпитале`,
+    upkeep: 0,
+    text: `${P.scavenger.goldPerHospitalWorker} золото и ${P.scavenger.bloodPerHospitalWorker} кровь за каждого рабочего в госпитале`,
   },
   snitch: {
     id: 'snitch',
     name: 'Доносчик',
-    upkeep: 0,
-    text: `+${P.snitch.compromat} компромат; при вытеснении ещё ${P.snitch.onDisplaced}`,
+    upkeep: 1,
+    text: `+${P.snitch.compromatPerRival} компромат за каждого соперника, у которого есть рабочий в этом регионе`,
   },
   bloodsucker: {
     id: 'bloodsucker',
@@ -63,7 +63,7 @@ export const CHARACTERS: Readonly<Record<CharacterId, CharacterDef>> = {
     id: 'treasurer',
     name: 'Казначей',
     upkeep: 1,
-    text: `Потратить ${P.treasurer.compromatCost} компромат, получить ${P.treasurer.gold} золота`,
+    text: `Потратить ${P.treasurer.compromatCost} компромат, получить ${P.treasurer.gold} золота и ${P.treasurer.blood} крови`,
   },
   werewolf: {
     id: 'werewolf',
@@ -74,7 +74,7 @@ export const CHARACTERS: Readonly<Record<CharacterId, CharacterDef>> = {
   informant: {
     id: 'informant',
     name: 'Информатор',
-    upkeep: 0,
+    upkeep: 1,
     text: `Получить ${P.informant.compromat} компромат`,
   },
   manipulator: {
@@ -208,7 +208,7 @@ export const CHARACTERS: Readonly<Record<CharacterId, CharacterDef>> = {
     id: 'shapeshifter',
     name: 'Перевёртыш',
     upkeep: 2,
-    text: 'Выполни эффект персонажа любого рабочего другого игрока (кроме Перевёртыша, Наёмника, Рудного барона и Доносчика)',
+    text: 'Выполни эффект персонажа любого рабочего другого игрока (кроме Перевёртыша, Наёмника и Рудного барона)',
   },
   contractor: {
     id: 'contractor',

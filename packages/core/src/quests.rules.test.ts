@@ -14,18 +14,12 @@ import { act, choose, edit, newGame, place, res, setResources, turnTo } from './
 import type { Action, GameState } from './types';
 import { getScores } from './scores';
 
-const quests = () => turnTo(newGame({ rules: { kompromatQuests: true } }), 0);
+const quests = () => turnTo(newGame(), 0);
 const met = (s: GameState, cond: QuestCondition, player = 0) => questConditionMet(s, player, cond);
 
 describe('Квесты компромата: карты = компромат', () => {
-  it('выключены по умолчанию: колоды нет, компромат — просто число', () => {
-    const s = place(setResources(turnTo(newGame(), 0), 0, { compromat: 0 }), 'market', 2);
-    expect(s.quests).toBeNull();
-    expect(res(s, 0).compromat).toBe(1);
-  });
-
-  it('полученный компромат — карта в руке; 40 разных карт; на старте по случайной карте', () => {
-    const g = createGame({ rules: { kompromatQuests: true } }, 1);
+  it('полученный компромат — карта в руке; 40 разных карт; на старте по случайной карте (квесты — часть правил)', () => {
+    const g = createGame({}, 1);
     expect(new Set([...(g.quests?.deck ?? []), ...(g.quests?.hands.flat() ?? [])]).size).toBe(
       QUEST_CARDS.length,
     );
@@ -34,8 +28,9 @@ describe('Квесты компромата: карты = компромат', (
       [1, 1, 1].map(() => QUEST_START_CARDS),
     );
     const s = place(quests(), 'market', 2);
-    expect(res(s, 0).compromat).toBe(QUEST_START_CARDS + 1);
-    expect(s.quests?.hands[0]).toHaveLength(QUEST_START_CARDS + 1);
+    // Тестовая партия начинается без стартовых карт (testing.newGame).
+    expect(res(s, 0).compromat).toBe(1);
+    expect(s.quests?.hands[0]).toHaveLength(1);
     expect(findInvariantViolations(s)).toEqual([]);
   });
 
@@ -66,7 +61,7 @@ describe('Квесты компромата: карты = компромат', (
 
   it('партия случайными ходами доходит до конца: раскладка квестов, инварианты целы', () => {
     for (const seed of [1, 2, 3]) {
-      let s = createGame({ rules: { kompromatQuests: true } }, seed);
+      let s = createGame({}, seed);
       let rng = seed;
       for (let i = 0; i < 5000 && s.phase !== 'gameOver'; i++) {
         const legal = getLegalActions(s);

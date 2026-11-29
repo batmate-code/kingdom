@@ -2,6 +2,8 @@ import {
   cityEntryPrice,
   combatStrengths,
   getScores,
+  questCard,
+  questConditionMet,
   questReward,
   questTierReached,
   monumentSlots,
@@ -101,6 +103,15 @@ export function playerValue(state: GameState, player: PlayerId, w: Weights = WEI
       if (tier === 0) continue;
       const r = questReward(s.quest, tier);
       questValue += (r.vp ?? 0) + (r.prestige ?? 0) * w.questPrestigeVp;
+    }
+    // До раскладки: карта на руке, чей уровень I уже выполнен, — доля его награды. Так бот при
+    // сбросе за потраченный компромат оставляет перспективные карты, а не случайные.
+    if ((state.quests.scored[player] ?? []).length === 0) {
+      for (const id of state.quests.hands[player] ?? []) {
+        if (!questConditionMet(state, player, questCard(id).tiers[0].condition)) continue;
+        const r = questReward(id, 1);
+        questValue += w.questHandShare * ((r.vp ?? 0) + (r.prestige ?? 0) * w.questPrestigeVp);
+      }
     }
   }
 

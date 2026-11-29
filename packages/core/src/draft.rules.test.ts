@@ -206,6 +206,8 @@ describe('Персонажи между раундами', () => {
       }
       while (s.pending?.kind === 'placement') s = act(s, { type: 'pass' });
     }
+    // Конец партии: раскладка квестов компромата.
+    while (s.pending?.kind === 'questScoring') s = act(s, { type: 'questScoring', op: 'done' });
     expect(s.phase).toBe('gameOver');
     expect(s.deck).toHaveLength(CHARACTER_ORDER.length - 30);
   });

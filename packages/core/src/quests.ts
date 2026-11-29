@@ -24,7 +24,7 @@ import { shuffleInPlace } from './rng';
 import type { Action, Building, GameState, PlayerId, QuestScore, QuestState } from './types';
 
 /**
- * Квесты компромата (эксперимент автора 29.11, `kompromatQuests`). Каждая единица компромата —
+ * Квесты компромата (автор 29.11; с 30.11 — часть правил). Каждая единица компромата —
  * карта квеста в закрытой руке: `resources.compromat` всегда равен размеру руки минус карты,
  * которые игрок ещё должен сбросить за уже потраченный компромат (`owed`).
  */
@@ -37,12 +37,7 @@ export function questCard(id: QuestCardId): QuestCardDef {
   return q;
 }
 
-export function initQuests(
-  enabled: boolean,
-  players: number,
-  holder: { rng: number },
-): QuestState | null {
-  if (!enabled) return null;
+export function initQuests(players: number, holder: { rng: number }): QuestState {
   const deck = QUEST_CARDS.map((q) => q.id);
   shuffleInPlace(holder, deck);
   return {
@@ -101,6 +96,8 @@ export function applyQuestDiscard(c: Ctx, player: PlayerId, card: QuestCardId): 
   q.discard.push(card);
   q.owed[player] = (q.owed[player] ?? 0) - 1;
   c.events.push({ type: 'questCardDiscarded', player, card });
+  // Потрачено сразу несколько — спрашиваем следующую карту.
+  if ((q.owed[player] ?? 0) > 0) c.draft.tasks.unshift({ t: 'askQuestDiscard', player });
 }
 
 // --- Подсчёт в конце партии ---------------------------------------------------------------
