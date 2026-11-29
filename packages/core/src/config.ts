@@ -92,6 +92,16 @@ export interface RuleToggles {
    * 'classic' — прежние треки и Цитадель с региональными эффектами. Автор 24.11: по умолчанию 'reverse'.
    */
   influenceModel: 'classic' | 'reverse';
+  /**
+   * Эксперимент автора 29.11: компромат — карты квестов (docs/kompromat/spec.md). Каждая единица
+   * компромата — карта в закрытой руке; в конце партии карты раскладываются в квесты и улучшения.
+   */
+  kompromatQuests: boolean;
+  /**
+   * Автор 29.11: Палач срабатывает при размещении в любой слот, и во втором без вытеснения;
+   * false — только при размещении в первый слот (или переходе туда вытеснением, OQ-16).
+   */
+  executionerAnySlot: boolean;
 }
 
 export interface GameConfig {
@@ -157,6 +167,8 @@ export const DEFAULT_RULES: RuleToggles = {
   combatTokenSet: 'six',
   disabledCharacters: true,
   influenceModel: 'reverse', // автор 24.11: обратные треки — режим по умолчанию
+  kompromatQuests: false,
+  executionerAnySlot: true,
 };
 
 /**
@@ -246,4 +258,8 @@ export const RULE_OPTIONS: Readonly<Record<keyof RuleToggles, readonly RuleOptio
       label: 'Классические треки и Цитадель (без обратных треков, Шпиля и Обелиска)',
     },
   ],
+  kompromatQuests: [
+    { value: true, label: 'Эксперимент: квесты компромата (карты в закрытой руке)' },
+  ],
+  executionerAnySlot: [],
 };

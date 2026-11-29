@@ -108,6 +108,15 @@ export function findInvariantViolations(state: GameState): string[] {
   }
   if (state.combat !== null && state.phase !== 'combat') errors.push('бой идёт вне фазы боёв');
   if (state.lair.stash < 0) errors.push('копилка Логова отрицательна');
+  // Квесты компромата: компромат — это карты в руке (минус ещё не сброшенные за трату).
+  state.players.forEach((p, i) => {
+    const q = state.quests;
+    if (q && (q.hands[i]?.length ?? 0) - (q.owed[i] ?? 0) !== p.resources.compromat) {
+      errors.push(
+        `игрок ${i}: компромата ${p.resources.compromat}, карт в руке ${q.hands[i]?.length}`,
+      );
+    }
+  });
 
   // Персонаж и профессия у рабочего всегда вместе.
   for (const w of state.workers) {

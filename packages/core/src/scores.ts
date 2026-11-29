@@ -15,6 +15,8 @@ export interface PlayerScore {
   firstVp: number;
   /** Постоянные ПО Шпиля (эксперимент influenceModel=reverse). */
   spireVp: number;
+  /** ПО за квесты компромата (kompromatQuests). */
+  questVp: number;
   prestige: number;
   /** Место после тай-брейка: 1 — победитель; при полной ничьей места совпадают. */
   rank: number;
@@ -44,11 +46,12 @@ export function getScores(state: GameState): PlayerScore[] {
     return {
       player,
       // Постоянные ПО Шпиля (эксперимент influenceModel=reverse).
-      vp: prestigeVp + influenceVp + firstVp + p.bonusVp,
+      vp: prestigeVp + influenceVp + firstVp + p.bonusVp + p.questVp,
       prestigeVp,
       influenceVp,
       firstVp,
       spireVp: p.bonusVp,
+      questVp: p.questVp,
       prestige: p.prestige,
       rank: 0,
     };

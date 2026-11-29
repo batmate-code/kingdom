@@ -69,14 +69,14 @@ describe('Право стройки Канцелярии', () => {
     expect(s.players[0]?.prestige).toBe(1);
   });
 
-  it('Второй слот (автор 24.11): 1 компромат → право стройки', () => {
+  it('Второй слот (автор 29.11): право стройки бесплатно', () => {
     let s = place(start({ gold: 6, compromat: 1 }), 'chancery', 2);
     expect(getLegalActions(s)).toContainEqual({
       type: 'locationAction',
       choice: { kind: 'buildRight' },
     });
     s = choose(s, { kind: 'buildRight' });
-    expect(res(s, 0).compromat).toBe(0);
+    expect(res(s, 0).compromat).toBe(1);
     expect(s.pending?.kind).toBe('build');
   });
 

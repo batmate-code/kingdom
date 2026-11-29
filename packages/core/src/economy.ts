@@ -9,6 +9,7 @@ import {
   type Resources,
 } from '@vampire/data';
 import type { Ctx } from './context';
+import { onCompromatChanged } from './quests';
 import { influenceMin, undergroundMarks } from './reverse';
 import type { GameState, InfluenceReason, PlayerId, ResourceReason } from './types';
 
@@ -42,6 +43,7 @@ export function changeResources(
   if (Object.keys(clean).length > 0) {
     c.events.push({ type: 'resourcesChanged', player, delta: clean, reason });
   }
+  if (clean.compromat) onCompromatChanged(c, player, clean.compromat);
 }
 
 export function pay(

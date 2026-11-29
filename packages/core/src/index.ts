@@ -15,6 +15,7 @@ export { combatStrengths } from './combat';
 export { buildCost, buildingCost, buildOptions, plotSurcharge } from './buildings';
 export { massRate } from './locationActions';
 export { monumentSlots, monumentsAt } from './reverse';
+export { questCard, questConditionMet, questLevel, questReward, questTierReached } from './quests';
 export { getScores } from './scores';
 export type { PlayerScore } from './scores';
 export { findInvariantViolations } from './invariants';

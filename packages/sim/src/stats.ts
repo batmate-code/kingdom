@@ -103,6 +103,21 @@ export interface GameStats {
     marks: Record<string, number>;
     marksWinners: Record<string, number>;
   };
+  /**
+   * Квесты компромата (kompromatQuests): карт добрано / сброшено за траты / на руках в конце;
+   * разложено квестов и их итог по уровням (индекс 0 — не выполнен, 1–3 — уровень); награды.
+   */
+  quests: {
+    drawn: number;
+    discarded: number;
+    heldAtEnd: number;
+    scored: number;
+    upgrades: number;
+    tiers: number[];
+    vp: number;
+    prestige: number;
+    vpWinners: number;
+  };
   /** Участки: сколько построено, каких зданий, у победителей; Цитадели — под ключом citadel-<регион>. */
   plots: Record<
     string,
@@ -139,6 +154,7 @@ export class StatsCollector {
   private readonly minInfluence = new Map<string, number>();
   private readonly belowZero: Record<string, number> = {};
   private readonly marks: { player: PlayerId; at: number }[] = [];
+  private readonly questEvents: GameEvent[] = [];
   private readonly spireVp: { player: PlayerId; vp: number }[] = [];
   /** Жетоны боя, вскрытые в текущем бою: кто что сыграл (до объявления победителя). */
   private openPlays: { player: PlayerId; token: string; loss: number | undefined }[] = [];
@@ -203,6 +219,11 @@ export class StatsCollector {
             const under = Math.min(0, e.from) - Math.min(0, e.to);
             if (under > 0) this.belowZero[e.reason] = (this.belowZero[e.reason] ?? 0) + under;
           }
+          break;
+        case 'questCardsDrawn':
+        case 'questCardDiscarded':
+        case 'questScored':
+          this.questEvents.push(e);
           break;
         case 'undergroundMark':
           this.marks.push({ player: e.player, at: e.at });
@@ -391,6 +412,28 @@ export class StatsCollector {
         descent.marksWinners[String(m.at)] = (descent.marksWinners[String(m.at)] ?? 0) + 1;
       }
     }
+    const quests: GameStats['quests'] = {
+      drawn: 0,
+      discarded: 0,
+      heldAtEnd: (state.quests?.hands ?? []).reduce((s, h) => s + h.length, 0),
+      scored: 0,
+      upgrades: 0,
+      tiers: [0, 0, 0, 0],
+      vp: 0,
+      prestige: 0,
+      vpWinners: 0,
+    };
+    for (const e of this.questEvents) {
+      if (e.type === 'questCardsDrawn') quests.drawn += e.cards.length;
+      if (e.type === 'questCardDiscarded') quests.discarded += 1;
+      if (e.type !== 'questScored') continue;
+      quests.scored += 1;
+      quests.upgrades += e.level - 1;
+      quests.tiers[e.tier] = (quests.tiers[e.tier] ?? 0) + 1;
+      quests.vp += e.reward.vp ?? 0;
+      quests.prestige += e.reward.prestige ?? 0;
+      if (isWinner(e.player)) quests.vpWinners += e.reward.vp ?? 0;
+    }
     const combatTokens: GameStats['combatTokens'] = {};
     for (const t of this.tokenPlays) {
       const c = (combatTokens[t.token] ??= { played: 0, won: 0, decoyLoss: [] });
@@ -419,6 +462,7 @@ export class StatsCollector {
       monuments,
       combatTokens,
       descent,
+      quests,
       plots,
     };
   }
@@ -440,6 +484,7 @@ export interface AggregateStats {
   monuments: GameStats['monuments'];
   combatTokens: GameStats['combatTokens'];
   descent: GameStats['descent'];
+  quests: GameStats['quests'];
   plots: GameStats['plots'];
 }
 
@@ -468,6 +513,17 @@ export function emptyAggregate(): AggregateStats {
       minReached: {},
       marks: {},
       marksWinners: {},
+    },
+    quests: {
+      drawn: 0,
+      discarded: 0,
+      heldAtEnd: 0,
+      scored: 0,
+      upgrades: 0,
+      tiers: [0, 0, 0, 0],
+      vp: 0,
+      prestige: 0,
+      vpWinners: 0,
     },
     plots: {},
   };
@@ -507,4 +563,5 @@ export function mergeStats(agg: AggregateStats, g: GameStats): void {
   addNumbers(agg.monuments, g.monuments);
   addNumbers(agg.combatTokens, g.combatTokens);
   addNumbers(agg.descent, g.descent);
+  addNumbers(agg.quests, g.quests);
 }

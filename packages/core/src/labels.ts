@@ -25,6 +25,7 @@ import {
   CHARACTER_PARAMS,
   COMBAT_REWARD,
 } from '@vampire/data';
+import { questCard } from './quests';
 
 /**
  * Названия и подписи по-русски для интерфейсов (веб, консольная игра агента).
@@ -176,9 +177,22 @@ function characterChoiceLabel(s: View, c: CharacterChoice): string {
   }
 }
 
+/** Текст карты квеста для подписи: первый уровень. */
+function questText(id: string): string {
+  return questCard(id).tiers[0].text;
+}
+
 /** Подпись кнопки хода. */
 export function actionLabel(s: View, a: Action): string {
   switch (a.type) {
+    case 'questDiscard':
+      return `Сбросить карту: ${questText(a.card)}`;
+    case 'questScoring':
+      return a.op === 'done'
+        ? 'Закончить раскладку квестов'
+        : a.op === 'quest'
+          ? `Квест: ${questText(a.card)}`
+          : `Улучшить квест ${a.quest + 1} картой «${questText(a.card)}»`;
     case 'place':
       return `${workerLabel(workerOf(s, a.workerId))} → ${locName(a.location)}, слот ${a.slot}${a.displace ? ' (вытеснить)' : ''}`;
     case 'pass':
@@ -248,6 +262,10 @@ export function decisionTitle(s: View): string {
   if (!p) return 'Партия окончена';
   const who = playerName(p.player);
   switch (p.kind) {
+    case 'questDiscard':
+      return `${who}: какую карту компромата сбросить`;
+    case 'questScoring':
+      return `${who}: квесты компромата`;
     case 'placement':
       return `${who}: размещение`;
     case 'locationAction':

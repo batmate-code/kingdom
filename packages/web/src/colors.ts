@@ -1,4 +1,4 @@
-import type { ProfessionId } from '@vampire/data';
+import type { ProfessionId, QuestGroup } from '@vampire/data';
 
 /**
  * Цвета профессий для интерфейса — мягкие, по легенде автора (docs/images/legend.jpg),
@@ -10,6 +10,18 @@ const PROFESSION_COLORS: Record<ProfessionId, { bg: string; text: string }> = {
   aristocrat: { bg: '#f0c93a', text: '#2a2118' },
   architect: { bg: '#3c74c2', text: '#fff' },
   spy: { bg: '#8a62b6', text: '#fff' },
+};
+
+/**
+ * Цвет группы квестов компромата (автор 29.11) — в тон цветам профессий, без жёлтого:
+ * строительство — синий Архитектора, влияние — фиолетовый Шпиона, ресурсы — зелёный Стража,
+ * свита — красный Палача.
+ */
+export const QUEST_GROUP_COLORS: Record<QuestGroup, string> = {
+  buildings: PROFESSION_COLORS.architect.bg,
+  influence: PROFESSION_COLORS.spy.bg,
+  resources: PROFESSION_COLORS.guard.bg,
+  retinue: PROFESSION_COLORS.executioner.bg,
 };
 
 export function profColor(id: ProfessionId): string {

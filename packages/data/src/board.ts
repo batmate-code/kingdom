@@ -64,8 +64,8 @@ export const LOCATIONS: Readonly<Record<LocationId, LocationDef>> = {
     slots: [
       // Автор 23.11: 2 руды за 2 (или 3) золота/крови в любом соотношении, продажи руды нет.
       { kind: 'market', ore: 2, buyCost: 2, sellGain: null },
-      // Автор 24.11: второй слот — 1 компромат и 1 золото.
-      { kind: 'gain', gain: { compromat: 1, gold: 1 } },
+      // Автор 29.11: компромат стоит 2 золота — второй слот только +1 компромат (было +1 и 1 золото).
+      { kind: 'gain', gain: { compromat: 1 } },
     ],
   },
   tavern: {
@@ -85,12 +85,12 @@ export const LOCATIONS: Readonly<Record<LocationId, LocationDef>> = {
         kind: 'chancery',
         maxActions: 2,
         conversionCost: 1,
-        goldBlood: 3,
-        // Автор 24.11: 2 компромата → 1 руда + 1 золото (было 1 → 2 руды).
-        oreConversion: { compromat: 2, gain: { ore: 1, gold: 1 } },
+        // Автор 29.11 (компромат = 2 золота): 1 → 4 золота/крови, 1 → 1 руда + 1 золото.
+        goldBlood: 4,
+        oreConversion: { compromat: 1, gain: { ore: 1, gold: 1 } },
         buildRightCost: 1,
       },
-      { kind: 'chanceryBuild', compromatCost: 1 }, // автор 24.11: 1 компромат
+      { kind: 'chanceryBuild', compromatCost: 0 }, // автор 29.11: бесплатно (было 1 компромат)
     ],
   },
   underground: {
@@ -105,8 +105,9 @@ export const LOCATIONS: Readonly<Record<LocationId, LocationDef>> = {
         kind: 'cityHall',
         // Автор 24.11: 3 компромата → 1 влияние или 5 → 2 (было 2 → 1).
         offers: [
-          { cost: { compromat: 3 }, influence: 1 },
-          { cost: { compromat: 5 }, influence: 2 },
+          // Автор 29.11: 1 → 1 и 3 → 2 — карта компромата дороже 2 золота (квесты).
+          { cost: { compromat: 1 }, influence: 1 },
+          { cost: { compromat: 3 }, influence: 2 },
         ],
       },
     ],
@@ -115,7 +116,7 @@ export const LOCATIONS: Readonly<Record<LocationId, LocationDef>> = {
     id: 'commissariat',
     name: 'Комиссариат',
     region: 'city',
-    slots: [{ kind: 'commissariatToken' }, { kind: 'revive', cost: { compromat: 1 } }], // автор 24.11: 1 компромат
+    slots: [{ kind: 'commissariatToken' }, { kind: 'revive', cost: {} }], // автор 29.11: бесплатно
   },
   cityHall: {
     id: 'cityHall',

@@ -2,6 +2,7 @@ import {
   COMBAT_TOKEN_ORDER,
   DRAFT_BY_PLAYERS,
   GAME,
+  QUEST_START_CARDS,
   PROFESSION_ORDER,
   LOCATION_ORDER,
   type CombatTokenId,
@@ -19,11 +20,13 @@ import {
   startSpyMoves,
 } from './combat';
 import { characterDeck, resolveConfig, type GameConfigInput } from './config';
+import { changeResources } from './economy';
 import type { Ctx } from './context';
 import { assertInvariants } from './invariants';
 import { autoResolves, legalFor, resolve } from './decisions';
 import { randomInt, seedToState, shuffleInPlace } from './rng';
 import { draftOptions, upgradeOptions } from './draft';
+import { initQuests } from './quests';
 import { finishRound, placementTurn, startRound } from './round';
 import { startUpkeep } from './upkeep';
 import type {
@@ -90,6 +93,19 @@ const TASKS: { [K in Task['t']]: (c: Ctx, task: Extract<Task, { t: K }>) => void
     c.draft.pending = { kind: 'upkeep', player: task.player, workerId: task.workerId };
   },
   finishRound: (c) => finishRound(c),
+  askQuestDiscard: (c, task) => {
+    // Долг уже погашен (например, сброс вынужден одной картой) — решать нечего.
+    if ((c.draft.quests?.owed[task.player] ?? 0) > 0) {
+      c.draft.pending = { kind: 'questDiscard', player: task.player };
+    }
+  },
+  askQuestScoring: (c, task) => {
+    c.draft.pending = { kind: 'questScoring', player: task.player };
+  },
+  endGame: (c) => {
+    c.draft.phase = 'gameOver';
+    c.events.push({ type: 'gameOver' });
+  },
 };
 
 /** Выполнять шаги партии, пока не потребуется решение игрока. */
@@ -148,6 +164,7 @@ export function createGameWithEvents(input: GameConfigInput, seed: number): Appl
       trackBoostsTaken: [],
       bonusVp: 0,
       undergroundStrength: { forest: 0, valley: 0, city: 0 },
+      questVp: 0,
       influence: { forest: 0, valley: 0, city: 0 },
       prestige: 0,
       passed: false,
@@ -190,6 +207,7 @@ export function createGameWithEvents(input: GameConfigInput, seed: number): Appl
         : [],
     tasks: [{ t: 'startRound' }],
     pending: null,
+    quests: null,
     rng: seedToState(seed),
   };
   const events: GameEvent[] = [];
@@ -197,6 +215,13 @@ export function createGameWithEvents(input: GameConfigInput, seed: number): Appl
     // Первый игрок в 1-м раунде — Игрок 1 (ответ автора, 22.11); случайно — переключатель.
     draft.firstPlayer = draft.config.rules.randomFirstPlayer ? randomInt(draft, n) : 0;
     shuffleInPlace(draft, draft.deck);
+    draft.quests = initQuests(draft.config.rules.kompromatQuests, n, draft);
+    // Квесты компромата: на старте каждому — случайные карты компромата (автор 29.11).
+    if (draft.quests) {
+      for (let p = 0; p < n; p++) {
+        changeResources({ draft, events }, p, { compromat: QUEST_START_CARDS }, 'questStart');
+      }
+    }
     run({ draft, events });
     if (draft.config.checkInvariants) assertInvariants(draft);
   });
@@ -289,5 +314,15 @@ export function getObservation(state: GameState, player: PlayerId): Observation 
     professionPool: state.professionPool,
     tasks: state.tasks,
     pending: state.pending,
+    // Квесты: своя рука; у соперников — только размер руки, колода и сброс скрыты.
+    quests: state.quests && {
+      hand: state.quests.hands[player] ?? [],
+      handSizes: state.quests.hands.map((h) => h.length),
+      owed: state.quests.owed,
+      deckSize: state.quests.deck.length,
+      discardSize: state.quests.discard.length,
+      scored: state.quests.scored,
+      done: state.quests.done,
+    },
   };
 }

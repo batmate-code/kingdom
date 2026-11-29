@@ -106,6 +106,7 @@ export function GameOverModal({
                   престиж {s.prestigeVp} · влияние {s.influenceVp}
                   {s.firstVp > 0 ? ` · первенство ${s.firstVp}` : ''}
                   {s.spireVp > 0 ? ` · Шпиль ${s.spireVp}` : ''}
+                  {s.questVp > 0 ? ` · квесты ${s.questVp}` : ''}
                 </span>
                 <span className={round.same} title="Престиж на треке (первый тай-брейк)">
                   {s.prestige} престижа

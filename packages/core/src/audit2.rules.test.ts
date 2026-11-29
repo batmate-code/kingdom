@@ -177,8 +177,8 @@ describe('Содержание: отступные и госпиталь (Стр
 
 describe('Палач (Профессии)', () => {
   /** p1 с персонажем стоит в Ведьмином круге (слот 1), p0 — Палач. Жетоны профессий не совпадают с Палачом. */
-  const setup = () => {
-    let s = newGame({}, 1);
+  const setup = (rules: { executionerAnySlot?: boolean } = {}) => {
+    let s = newGame({ rules }, 1);
     s = setWorker(s, 'p1w0', { profession: 'spy', character: 'officer' });
     s = edit(s, (d) => {
       d.locations.mine.professionToken = 'guard';
@@ -193,6 +193,17 @@ describe('Палач (Профессии)', () => {
   it('Палач: совпадение профессии с жетоном локации не нужно', () => {
     const s = place(setup(), 'mine', 1, { workerId: 'p0w0' });
     expect(getLegalActions(s)).toContainEqual({ type: 'executioner', target: 'p1w0' });
+  });
+
+  it('Палач (автор 29.11): срабатывает и во втором слоте без вытеснения', () => {
+    const second = (rules: { executionerAnySlot: boolean }) =>
+      place(setup(rules), 'mine', 2, { workerId: 'p0w0' });
+    expect(getLegalActions(second({ executionerAnySlot: true }))).toContainEqual({
+      type: 'executioner',
+      target: 'p1w0',
+    });
+    // Прежнее правило (переключатель): во втором слоте без вытеснения Палач молчит.
+    expect(second({ executionerAnySlot: false }).pending?.kind).not.toBe('executioner');
   });
 
   it('Палач: вытесненный рабочий платит содержание на 1 меньше (он в госпитале)', () => {

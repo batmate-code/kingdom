@@ -48,6 +48,7 @@ export const REASON_NAME: Record<string, string> = {
   snitch: 'Доносчик',
   oreBaron: 'Рудный барон',
   trackBoost: 'бонус трека',
+  questStart: 'старт (квесты компромата)',
 };
 
 const f1 = (x: number) => (Number.isFinite(x) ? x.toFixed(1) : '—');
@@ -325,6 +326,24 @@ export function renderReport(s: AggregateStats, title: string): string {
           m.vp ? f2(m.vp / g) : '—',
           m.vp ? pct(m.vpByWinner / m.vp) : '—',
         ]),
+      ),
+      '',
+    );
+  }
+
+  // Квесты компромата.
+  const qs = s.quests;
+  if (qs && qs.drawn > 0) {
+    const per = (x: number) => f2(x / s.playerSlots);
+    out.push('## Квесты компромата', '');
+    out.push(
+      `На игрока за партию: добрано карт ${per(qs.drawn)}, сброшено за траты ${per(qs.discarded)}, на руках в конце ${per(qs.heldAtEnd)}; разложено квестов ${per(qs.scored)}, вложено улучшений ${per(qs.upgrades)}. Награды: ${per(qs.vp)} ПО и ${per(qs.prestige)} престижа; ПО квестов у победителей — ${pct(qs.vpWinners / Math.max(1, qs.vp))}.`,
+      '',
+    );
+    out.push(
+      table(
+        ['Итог квеста', 'не выполнен', 'I', 'II', 'III'],
+        [['Квестов / партию', ...[0, 1, 2, 3].map((t) => f2((qs.tiers[t] ?? 0) / g))]],
       ),
       '',
     );

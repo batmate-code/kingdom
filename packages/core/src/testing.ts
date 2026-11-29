@@ -32,6 +32,7 @@ export function newGame(
         influenceModel: 'classic',
         draftStart: 'first',
         professionTokensReroll: false,
+        executionerAnySlot: false,
         ...config.rules,
       },
     },
@@ -86,6 +87,13 @@ export function setResources(
 ): GameState {
   return edit(state, (d) => {
     Object.assign((d.players[player] as GameState['players'][number]).resources, res);
+    // Квесты компромата: рука — столько карт, сколько компромата (первые карты колоды).
+    const q = d.quests;
+    if (q && res.compromat !== undefined) {
+      const hand = q.hands[player] as string[];
+      while (hand.length > res.compromat) q.deck.push(hand.pop() as string);
+      while (hand.length < res.compromat) hand.push(q.deck.pop() as string);
+    }
   });
 }
 

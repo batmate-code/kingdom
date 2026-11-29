@@ -612,3 +612,163 @@
 .cardPlaced {
   filter: grayscale(0.9) brightness(0.75);
 }
+
+/* Квесты компромата: карты в руке веером (автор 29.11). */
+.quests {
+  margin-top: 10px;
+}
+
+.questFan {
+  display: flex;
+  padding: 6px 0 4px;
+}
+
+/*
+ * Полоса карты в ряду — область наведения. Полосы сжимаются, чтобы рука помещалась в панель;
+ * последняя карта видна целиком.
+ */
+.questSlot {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 44px;
+  height: 156px;
+}
+
+.questSlot:last-child {
+  flex: none;
+  width: 104px;
+  max-width: none;
+}
+
+.questCard {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 104px;
+  height: 156px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  /* Цвет группы (--qc) сверху переходит в тёмный низ, как у карт целей настольных игр. */
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--qc) 55%, #1a1320) 0%,
+    color-mix(in srgb, var(--qc) 22%, #120d18) 70%
+  );
+  color: #f6eedd;
+  /* Свой шрифт: увеличенная копия рисуется в body и не наследует шрифт панели. */
+  font-family: system-ui, sans-serif;
+  font-size: 7px;
+  /* Рамка — в цвет иконки компромата (автор 29.11): все карты компромата узнаются сразу. */
+  border: 2px solid #c1a185;
+  border-radius: 7px;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.18),
+    -3px 2px 6px rgba(0, 0, 0, 0.5);
+  /* Мышь проходит сквозь карту к полосам: соседей можно навести, не уводя курсор. */
+  pointer-events: none;
+  transform-origin: bottom center;
+  transition: transform 0.15s ease-out;
+}
+
+.questTiers {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* Уровень — свой блок на треть карты; блоки разделены тонкой линией в цвет рамки (автор 29.11). */
+.questTier {
+  flex: 1 1 0;
+  min-height: 0;
+  padding: 3px 5px;
+  overflow: hidden;
+}
+
+/*
+ * Награда в правом нижнем углу уровня, текст её обтекает (автор 29.11): невидимая распорка
+ * справа занимает высоту уровня без строки награды, награда встаёт под ней.
+ */
+.questTier::before {
+  content: '';
+  float: right;
+  height: calc(100% - 13px);
+}
+
+/* Первый уровень без цены в компромате — его блок на 15 % ниже остальных (автор 29.11). */
+.questTier:first-child {
+  flex-grow: 0.85;
+}
+
+.questTier + .questTier {
+  border-top: 1px solid #c1a185;
+}
+
+.questText {
+  font-size: 7.2px;
+  line-height: 1.2;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.6);
+}
+
+/* Шапка карты — тип квеста (автор 29.11). */
+.questHeader {
+  flex: none;
+  padding: 2px 0 3px;
+  background: rgba(0, 0, 0, 0.55);
+  border-bottom: 1px solid #c1a185;
+  color: color-mix(in srgb, var(--qc) 55%, #fff);
+  font-family: 'Forum', 'Cormorant SC', Georgia, serif;
+  font-size: 7px;
+  letter-spacing: 0.12em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+/* Наведённая карта в руке чуть выдвигается; крупная копия — в .questPreview поверх экрана. */
+.questSlotActive .questCard {
+  z-index: 5;
+  transform: translateY(-8px);
+}
+
+.questPreview {
+  position: fixed;
+  z-index: 1000;
+  pointer-events: none;
+  filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.75));
+}
+
+.questPreview .questCard {
+  position: static;
+  transform: none;
+}
+
+.questCost {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  margin-right: 3px;
+  padding: 0 2px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.35);
+  font-weight: 700;
+}
+
+.questReward {
+  float: right;
+  clear: right;
+  margin-left: 3px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.questReward > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}

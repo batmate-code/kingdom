@@ -2,6 +2,8 @@ import {
   cityEntryPrice,
   combatStrengths,
   getScores,
+  questReward,
+  questTierReached,
   monumentSlots,
   monumentsAt,
   type GameState,
@@ -90,6 +92,16 @@ export function playerValue(state: GameState, player: PlayerId, w: Weights = WEI
   const score = scores.find((s) => s.player === player);
   if (state.phase === 'gameOver') {
     return (score?.vp ?? 0) + (score?.rank === 1 ? w.winBonus : 0) + (score?.prestige ?? 0) * 0.01;
+  }
+  // Квесты компромата: пока раскладка не закончена, награды разложенных квестов — как будущие ПО.
+  let questValue = 0;
+  if (state.quests && !state.quests.done[player]) {
+    for (const s of state.quests.scored[player] ?? []) {
+      const tier = questTierReached(state, player, s);
+      if (tier === 0) continue;
+      const r = questReward(s.quest, tier);
+      questValue += (r.vp ?? 0) + (r.prestige ?? 0) * w.questPrestigeVp;
+    }
   }
 
   // Влияние и первенство: ПО по позициям уже в getScores, сверху — продвижение к отметкам.
@@ -247,7 +259,7 @@ export function playerValue(state: GameState, player: PlayerId, w: Weights = WEI
   // Жетоны боя в руке.
   const hand = p.combatTokens.hand;
   value += (hand.attack + 2 * hand.massacre + hand.defense) * w.combatTokenStrength;
-  return value;
+  return value + questValue;
 }
 
 /** Оценка для игрока: своя ценность против сильнейшего и среднего соперника. */

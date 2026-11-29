@@ -22,7 +22,7 @@ export const PROFESSIONS: Readonly<Record<ProfessionId, ProfessionDef>> = {
   executioner: {
     id: 'executioner',
     name: 'Палач',
-    text: `При размещении в первый слот может вытеснить чужого рабочего (из первого или второго слота) другой локации того же региона (и когда сам попал в первый слот вытеснением — тогда выбивает двоих). Владелец вытесненного получает ${DISPLACEMENT.executionerCompensation} компромат, сам Палач — ${DISPLACEMENT.executionerReward}.`,
+    text: `При размещении в любой слот может вытеснить чужого рабочего (из первого или второго слота) другой локации того же региона (вытесняя сам из второго слота — выбивает двоих). Владелец вытесненного получает ${DISPLACEMENT.executionerCompensation} компромат, сам Палач — ${DISPLACEMENT.executionerReward}.`,
     color: 'red',
     combatStrength: 1,
     immuneToDisplacement: false,

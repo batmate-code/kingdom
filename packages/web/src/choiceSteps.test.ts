@@ -26,7 +26,7 @@ describe('Окно выбора: шаги вложенного выбора', ()
     const s = chancery();
     const legal = getLegalActions(s).filter((a) => a.type === 'locationAction');
     const first = stepOptions(s, legal, []);
-    const ore = first.find((o) => o.label.startsWith('2 комп →'))?.label;
+    const ore = first.find((o) => o.label.includes('руд'))?.label;
     expect(ore).toBeDefined();
     const second = stepOptions(s, legal, [ore!]);
     expect(second.map((o) => o.label)).toContain(DONE);

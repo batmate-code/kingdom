@@ -181,7 +181,11 @@ export function applyPlace(
   onVisit(c, player, a.location);
 
   // Палач — только при размещении прямо в первый слот; переход туда вытеснением — OQ-16.
-  const directSlot1 = a.slot === 1 || (a.displace && d.config.rules.executionerOnDisplacement);
+  // Автор 29.11: Палач срабатывает в любом слоте (executionerAnySlot); прежнее — только первый слот.
+  const directSlot1 =
+    d.config.rules.executionerAnySlot ||
+    a.slot === 1 ||
+    (a.displace && d.config.rules.executionerOnDisplacement);
   const context = { workerId: worker.id, location: a.location, slot: actionSlot, copy: false };
   const steps: Task[] =
     d.config.rules.effectOrder === 'free'

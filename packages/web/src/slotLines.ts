@@ -52,7 +52,7 @@ export function slotLines(a: SlotAction, obs: Pick<Observation, 'config'>): stri
         `${a.buildRightCost} комп → стройка`,
       ];
     case 'chanceryBuild':
-      return [`${a.compromatCost} комп → стройка`];
+      return [a.compromatCost > 0 ? `${a.compromatCost} комп → стройка` : 'право стройки'];
     case 'copy':
       return [
         a.goldCost > 0 ? `${a.goldCost} зол → любое действие` : 'любое действие',
@@ -65,7 +65,7 @@ export function slotLines(a: SlotAction, obs: Pick<Observation, 'config'>): stri
       ];
     case 'revive':
       return [
-        `${(Object.entries(a.cost) as [string, number][]).map(([k, v]) => `${v} ${RES_WORD[k] ?? k}`).join(' + ')} → вернуть`,
+        `${(Object.entries(a.cost) as [string, number][]).map(([k, v]) => `${v} ${RES_WORD[k] ?? k} → `).join('')}вернуть`,
         'из госпиталя',
       ];
     case 'tavernSwap':

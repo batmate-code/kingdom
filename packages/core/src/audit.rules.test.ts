@@ -60,7 +60,7 @@ describe('Данные: числа таблиц против rules.md и изо�
     ]);
     expect(slots('market')).toEqual([
       { kind: 'market', ore: 2, buyCost: 2, sellGain: null },
-      { kind: 'gain', gain: { compromat: 1, gold: 1 } },
+      { kind: 'gain', gain: { compromat: 1 } },
     ]);
     expect(slots('tavern')[1]).toEqual({ kind: 'gain', gain: { gold: 1, blood: 1 } });
     expect(slots('chancery')).toEqual([
@@ -68,23 +68,23 @@ describe('Данные: числа таблиц против rules.md и изо�
         kind: 'chancery',
         maxActions: 2,
         conversionCost: 1,
-        goldBlood: 3,
-        oreConversion: { compromat: 2, gain: { ore: 1, gold: 1 } },
+        goldBlood: 4,
+        oreConversion: { compromat: 1, gain: { ore: 1, gold: 1 } },
         buildRightCost: 1,
       },
-      { kind: 'chanceryBuild', compromatCost: 1 },
+      { kind: 'chanceryBuild', compromatCost: 0 },
     ]);
     expect(slots('underground')).toEqual([
       { kind: 'copy', goldCost: 0, scope: ['forest', 'valley'] },
       {
         kind: 'cityHall',
         offers: [
-          { cost: { compromat: 3 }, influence: 1 },
-          { cost: { compromat: 5 }, influence: 2 },
+          { cost: { compromat: 1 }, influence: 1 },
+          { cost: { compromat: 3 }, influence: 2 },
         ],
       },
     ]);
-    expect(slots('commissariat')[1]).toEqual({ kind: 'revive', cost: { compromat: 1 } });
+    expect(slots('commissariat')[1]).toEqual({ kind: 'revive', cost: {} });
     expect(slots('cityHall')).toEqual([
       {
         kind: 'cityHall',
@@ -346,15 +346,15 @@ describe('Локации: граничные случаи', () => {
     expect(res(s, 0)).toMatchObject({ gold: 1, blood: 0, ore: 0 });
   });
 
-  it('Подполье, второй слот (автор 24.11): 3 компромата → 1 влияние или 5 → 2', () => {
-    let s = setResources(turnTo(newGame(), 0), 0, { gold: 3, compromat: 3 });
+  it('Подполье, второй слот (автор 29.11): 1 компромат → 1 влияние или 3 → 2', () => {
+    let s = setResources(turnTo(newGame(), 0), 0, { gold: 3, compromat: 1 });
     const before = s.players[0]!.influence.valley;
     s = place(s, 'underground', 2, { workerId: 'p0w0' });
     s = choose(s, { kind: 'cityHall', offer: 0, region: 'valley' });
     expect(res(s, 0).compromat).toBe(0);
     expect(s.players[0]!.influence.valley).toBe(before + 1);
 
-    let t = setResources(turnTo(newGame(), 0), 0, { gold: 3, compromat: 5 });
+    let t = setResources(turnTo(newGame(), 0), 0, { gold: 3, compromat: 3 });
     t = place(t, 'underground', 2, { workerId: 'p0w0' });
     t = choose(t, { kind: 'cityHall', offer: 1, region: 'valley', split: 'city' });
     expect(res(t, 0).compromat).toBe(0);

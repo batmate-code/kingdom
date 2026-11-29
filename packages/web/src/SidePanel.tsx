@@ -1,6 +1,9 @@
+import type { CSSProperties } from 'react';
 import {
   buildingCost,
   getScores,
+  questCard,
+  questReward,
   type GameState,
   type Observation,
   type Worker,
@@ -12,16 +15,21 @@ import {
   COMBAT_TOKENS,
   COMBAT_TOKEN_ORDER,
   PROFESSIONS,
+  QUEST_GROUP_NAMES,
+  QUEST_UPGRADE_COST,
+  type QuestReward,
+  type QuestTier,
   REGION_ORDER,
   type BuildingId,
   type RegionId,
 } from '@vampire/data';
 import { PLAYER_COLORS } from './players';
 import { Token } from './Token';
-import { profStyle } from './colors';
+import { profStyle, QUEST_GROUP_COLORS } from './colors';
 import { Icon, RichText } from './Icon';
 import { locName, regionName, seatLabel } from './labels';
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { BuildingBadge } from './BuildingBadge';
 import { backUrl } from './cards';
 import { useHoveredWorker } from './hover';
@@ -114,6 +122,115 @@ function WorkerRow({
 }
 
 /** Запас ходящего человека: выбор рабочего для размещения. */
+/** Награда уровня значками: престиж и ПО. */
+function QuestRewardIcons({ reward }: { reward: QuestReward }) {
+  return (
+    <span className={styles.questReward}>
+      {reward.prestige ? (
+        <span>
+          {reward.prestige}
+          <Icon name="prestige" size={12} />
+        </span>
+      ) : null}
+      {reward.vp ? (
+        <span>
+          {reward.vp}
+          <Icon name="vp" size={12} />
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+/**
+ * Лицо карты компромата (автор 29.11): по строке на уровень — цена улучшения в картах компромата
+ * (кроме первого) и требование, награда — в правом нижнем углу; группа в шапке.
+ */
+function QuestCardFace({ id }: { id: string }) {
+  const q = questCard(id);
+  const cost = [0, QUEST_UPGRADE_COST[2], QUEST_UPGRADE_COST[3]];
+  return (
+    <div
+      className={styles.questCard}
+      style={{ '--qc': QUEST_GROUP_COLORS[q.group] } as CSSProperties}
+    >
+      <div className={styles.questHeader}>{QUEST_GROUP_NAMES[q.group]}</div>
+      <div className={styles.questTiers}>
+        {q.tiers.map((t, k) => (
+          <div key={k} className={styles.questTier}>
+            {/* Награда — первой в разметке: она плавает в правом нижнем углу, текст её обтекает. */}
+            <QuestRewardIcons reward={questReward(id, (k + 1) as QuestTier)} />
+            <span className={styles.questText}>
+              {cost[k] ? (
+                <>
+                  <span className={styles.questCost}>
+                    {cost[k]}
+                    <Icon name="compromat" size={9} />
+                  </span>
+                  +{' '}
+                </>
+              ) : null}
+              {t.text}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Во сколько раз увеличенная карта (поверх экрана) больше карты в руке. */
+const QUEST_PREVIEW_SCALE = 2;
+
+/**
+ * Квесты компромата: своя рука карт внахлёст (автор 29.11). Наведённая карта показывается
+ * увеличенной поверх всего экрана (портал в body, мимо обрезки панели); мышь её не ловит, поэтому
+ * можно вести курсор вдоль руки. Выполнение до конца партии не показывается — проверка в конце.
+ */
+function QuestHand({ obs, player }: { obs: Observation; player: number }) {
+  const hand = obs.viewer === player ? (obs.quests?.hand ?? []) : [];
+  const [hover, setHover] = useState<{ index: number; rect: DOMRect } | null>(null);
+  const shown = hover && hand[hover.index];
+  let preview = null;
+  if (hover && shown) {
+    const w = 104 * QUEST_PREVIEW_SCALE;
+    const h = 156 * QUEST_PREVIEW_SCALE;
+    const left = Math.min(
+      Math.max(8, hover.rect.left + hover.rect.width / 2 - w / 2),
+      window.innerWidth - w - 8,
+    );
+    const top = Math.max(8, hover.rect.top - h + 40);
+    preview = createPortal(
+      <div className={styles.questPreview} style={{ left, top, width: w, height: h }}>
+        <div style={{ transform: `scale(${QUEST_PREVIEW_SCALE})`, transformOrigin: 'top left' }}>
+          <QuestCardFace id={shown} />
+        </div>
+      </div>,
+      document.body,
+    );
+  }
+  return (
+    <div className={styles.quests}>
+      <h4 className={styles.sectionTitle}>Компромат ({hand.length})</h4>
+      {hand.length === 0 && <div className={styles.muted}>карт нет — их дают за компромат</div>}
+      <div className={styles.questFan} onMouseLeave={() => setHover(null)}>
+        {hand.map((id, i) => (
+          <div
+            key={`${id}-${i}`}
+            className={`${styles.questSlot} ${hover?.index === i ? styles.questSlotActive : ''}`}
+            onMouseEnter={(e) =>
+              setHover({ index: i, rect: e.currentTarget.getBoundingClientRect() })
+            }
+          >
+            <QuestCardFace id={id} />
+          </div>
+        ))}
+      </div>
+      {preview}
+    </div>
+  );
+}
+
 export function HandPanel({
   obs,
   player,
@@ -145,6 +262,7 @@ export function HandPanel({
           {selected ? 'Кликните подсвеченное гнездо на поле' : 'Выберите рабочего или сразу гнездо'}
         </div>
       )}
+      {obs.quests && <QuestHand obs={obs} player={player} />}
     </section>
   );
 }
