@@ -5,9 +5,9 @@ services:
     name: kingdom
     runtime: node
     plan: free # засыпает после 15 минут простоя; starter ($7) — не засыпает
-    branch: online/p2p
+    branch: main # публикуем только то, что влито в main (пуш в рабочую ветку не рвёт партии)
     autoDeploy: true
-    buildCommand: npm ci && npm run build:online
+    buildCommand: npm ci && npm run build --workspace @vampire/web
     startCommand: npm run serve
     healthCheckPath: /
     envVars:

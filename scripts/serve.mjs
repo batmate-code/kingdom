@@ -1,7 +1,7 @@
 /**
  * Постоянный сервер онлайн-партии (Render, render.yaml): `npm run serve`.
  *
- * Раздаёт уже собранную игру (packages/web/dist, сборка с VITE_ONLINE_NET=relay) и держит
+ * Раздаёт уже собранную игру (packages/web/dist; собрать с VITE_ONLINE_NET=relay — иначе связь пойдёт через WebRTC) и держит
  * ретранслятор на том же адресе. Порт — из PORT (его задаёт хостинг), иначе 4173.
  */
 import { fileURLToPath } from 'node:url';
