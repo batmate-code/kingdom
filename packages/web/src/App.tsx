@@ -63,7 +63,7 @@ function Setup() {
   );
   return (
     <section className={styles.setup}>
-      <h1>Вампирская игра</h1>
+      <h1>Bloodministration</h1>
       <p>Кто сидит в креслах:</p>
       {seats.map((seat, i) => (
         <div key={i} className={styles.row}>
@@ -499,7 +499,7 @@ function Joining() {
   const { guestLink, rejectMessage } = useOnline();
   return (
     <section className={styles.setup}>
-      <h1>Вампирская игра</h1>
+      <h1>Bloodministration</h1>
       <p>{rejectMessage ?? GUEST_LINK_TEXT[guestLink]}</p>
       <button onClick={leavePage}>На экран настройки</button>
     </section>
