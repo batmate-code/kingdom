@@ -245,3 +245,72 @@ footer.mine {
 .dialog .discard:hover {
   border-color: #c9a24a !important;
 }
+
+/* Телефон: по две карты в строке подряд, окно прокручивается. Улучшение — столбиком. */
+@media (max-width: 599px) {
+  /* Ниже кнопки панели игроков в углу поля. */
+  .backdrop {
+    padding-top: 48px;
+    box-sizing: border-box;
+  }
+
+  .dialog {
+    padding: 12px;
+  }
+
+  /* Персонажи и профессии одной сеткой: группы растворяются в общей строке. */
+  .body > div > div:last-child {
+    grid-template-columns: repeat(2, minmax(0, 160px)) !important;
+    justify-content: center;
+    gap: 12px !important;
+  }
+
+  .body > div > div:last-child > div {
+    display: contents !important;
+  }
+
+  .flow {
+    flex-direction: column;
+  }
+
+  .flowArrow {
+    transform: rotate(90deg);
+  }
+
+  .slots {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  /* Шапка: заголовок и «Скрыть» в одной строке, статус хода — второй строкой. */
+  .head {
+    gap: 6px 10px;
+  }
+
+  .hide {
+    order: 2;
+  }
+
+  .status {
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  /* Карта пары шире — текст профессии в 3–4 строки, окно без прокрутки. */
+  .pair {
+    --card-w: 190px;
+  }
+
+  .slot {
+    --card-w: 100px;
+  }
+
+  .flow,
+  .upgrade {
+    gap: 6px;
+  }
+
+  .slotNote {
+    font-size: 11px;
+  }
+}

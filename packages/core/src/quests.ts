@@ -113,6 +113,16 @@ function upgradesLeft(score: QuestScore): number {
   return QUEST_UPGRADE_COST[3] - score.upgrades.length;
 }
 
+/**
+ * Вложение имеет смысл, только если выполнено условие уровня выше уже оплаченного (автор 30.11):
+ * иначе карта тратится без награды. II не выполнен, а III выполнен — вкладывать можно (путь к III).
+ */
+function higherTierMet(state: GameState, player: PlayerId, score: QuestScore): boolean {
+  return questCard(score.quest)
+    .tiers.slice(questLevel(score.upgrades.length))
+    .some((t) => questConditionMet(state, player, t.condition));
+}
+
 /** Карты руки, ещё не разложенные в квесты (с повторами). */
 function freeCards(q: QuestState, player: PlayerId): QuestCardId[] {
   const free = [...(q.hands[player] ?? [])];
@@ -132,9 +142,12 @@ export function questScoringOptions(state: GameState, player: PlayerId): Action[
   const free = [...new Set(freeCards(q, player))];
   const out: Action[] = free.map((card) => ({ type: 'questScoring', op: 'quest', card }));
   (q.scored[player] ?? []).forEach((s, quest) => {
-    if (upgradesLeft(s) <= 0) return;
+    if (upgradesLeft(s) <= 0 || !higherTierMet(state, player, s)) return;
     for (const card of free) out.push({ type: 'questScoring', op: 'upgrade', quest, card });
   });
+  (q.scored[player] ?? []).forEach((_, quest) =>
+    out.push({ type: 'questScoring', op: 'remove', quest }),
+  );
   out.push({ type: 'questScoring', op: 'done' });
   return out;
 }
@@ -151,6 +164,12 @@ export function applyQuestScoring(
   if (action.op === 'done') {
     q.done[player] = true;
     for (const s of scored) awardQuest(c, player, s);
+    return;
+  }
+  // Награды начисляются только по «закончить» — снять квест можно без последствий.
+  if (action.op === 'remove') {
+    if (!scored[action.quest]) throw new Error(`Квеста ${action.quest} нет`);
+    scored.splice(action.quest, 1);
     return;
   }
   if (!freeCards(q, player).includes(action.card)) {

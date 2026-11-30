@@ -117,6 +117,45 @@ describe('Квесты компромата: уровни и награды', ()
   });
 });
 
+describe('Квесты компромата: убрать выложенный квест (автор 30.11, п. 79)', () => {
+  it('квест снимается, его карта и карты оплаты снова в руке, награды нет', () => {
+    let s = setResources(quests(), 0, { gold: 12, compromat: 2 });
+    const [a, b] = s.quests?.hands[0] ?? [];
+    s = edit(s, (d) => {
+      d.quests!.hands[0] = ['q19', b as string];
+      d.quests!.deck = d.quests!.deck.filter((x) => x !== 'q19').concat(a as string);
+      d.phase = 'upkeep';
+      d.tasks = [{ t: 'endGame' }];
+      d.pending = { kind: 'questScoring', player: 0 };
+    });
+    s = act(s, { type: 'questScoring', op: 'quest', card: 'q19' });
+    s = act(s, { type: 'questScoring', op: 'remove', quest: 0 });
+    expect(s.quests?.scored[0]).toEqual([]);
+    expect(getLegalActions(s)).toContainEqual({ type: 'questScoring', op: 'quest', card: 'q19' });
+    s = act(s, { type: 'questScoring', op: 'done' });
+    expect(s.players[0]?.questVp).toBe(0);
+  });
+});
+
+describe('Квесты компромата: вложение без выгоды (автор 30.11, п. 78)', () => {
+  it('в квест нельзя вложить карту, если ни один уровень выше оплаченного не выполнен', () => {
+    let s = setResources(quests(), 0, { gold: 0, compromat: 2 });
+    const [a, b] = s.quests?.hands[0] ?? [];
+    s = edit(s, (d) => {
+      // Квест q19 (золото) без золота: уровни выше I не выполнены.
+      d.quests!.hands[0] = ['q19', b as string];
+      d.quests!.deck = d.quests!.deck.filter((x) => x !== 'q19').concat(a as string);
+      d.phase = 'upkeep';
+      d.tasks = [{ t: 'endGame' }];
+      d.pending = { kind: 'questScoring', player: 0 };
+    });
+    s = act(s, { type: 'questScoring', op: 'quest', card: 'q19' });
+    expect(getLegalActions(s).some((x) => x.type === 'questScoring' && x.op === 'upgrade')).toBe(
+      false,
+    );
+  });
+});
+
 describe('Квесты компромата: условия', () => {
   it('у каждого квеста три уровня с наградой, условия проверяются без ошибок', () => {
     const s = quests();

@@ -3,6 +3,38 @@
   width: 100%;
   height: 100%;
   font-family: 'Cormorant SC', 'Forum', Georgia, serif;
+  /* Щипок и перетаскивание пальцем — зум поля (zoom.ts), а не прокрутка страницы. */
+  touch-action: none;
+}
+
+/* Кнопки зума поля: правый нижний угол. Родитель поля — position: relative. */
+.zoomControls {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.zoomControls button {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid #c9a24a;
+  border-radius: 50%;
+  background: rgba(33, 28, 40, 0.9);
+  color: #ece6f2;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.zoomControls button:disabled {
+  opacity: 0.35;
+  cursor: default;
 }
 
 .card {
@@ -205,6 +237,14 @@
 
 .surcharge img {
   height: 34px;
+}
+
+/* «−» перед доплатой: это цена, не награда. */
+.minus {
+  font-size: 46px;
+  font-weight: 800;
+  color: #ff9a9a;
+  line-height: 1;
 }
 
 /* Неактивное место Цитадели (Б1). */

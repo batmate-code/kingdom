@@ -34,6 +34,7 @@ import { Icon, RichText } from '../Icon';
 import { locName, regionName } from '../labels';
 import { useHoveredWorker } from '../hover';
 import { forgetWorkers, markSeeded, useTokenMotion } from './tokenMotion';
+import { useBoardZoom } from './zoom';
 import styles from './BoardSvg.module.css';
 import {
   buildingName,
@@ -554,7 +555,7 @@ function Plot({
   const plot = PLOTS.find((p) => p.id === id);
   if (!c || !plot) return null;
   const built = obs.buildings.find((b) => b.plot === id);
-  // Доплата — только значок ресурса (решение автора В2: «+1» читалось как награда).
+  // Доплата — значок ресурса с минусом (автор 30.11: «−» показывает доп. цену; «+1» читалось как награда, В2).
   // Доплата на выбор (2 золота/крови в любом соотношении) — «2» и оба значка.
   const surcharge: [keyof Resources, number | null][] = PLOT_SURCHARGE_CHOICES[id]
     ? [
@@ -596,7 +597,7 @@ function Plot({
             h={48}
             className={styles.hexText}
           >
-            {choiceTotal !== null && choiceTotal}
+            {choiceTotal !== null && <span className={styles.minus}>−{choiceTotal}</span>}
             {surcharge.map(([k, v], n) => (
               <Fragment key={k}>
                 {choiceTotal !== null && n > 0 && <span className={styles.slash}>/</span>}
@@ -609,6 +610,7 @@ function Plot({
                       : 'Доплата за двойной участок'
                   }
                 >
+                  {choiceTotal === null && <span className={styles.minus}>−</span>}
                   {v !== null && v > 1 && v}
                   <Icon name={k} size={34} />
                 </span>
@@ -1054,6 +1056,9 @@ function Magnified({ hovered, obs }: { hovered: Hovered; obs: Observation }) {
   );
 }
 
+/** С этого приближения лупа карточки при наведении не нужна. */
+const ZOOM_NO_MAGNIFIER = 1.5;
+
 /**
  * Поле целиком: один SVG, масштабируется под контейнер.
  * landscape — пейзаж под схемой (горы, лес, река, стена Города), макет ?mock=mix.
@@ -1076,6 +1081,8 @@ export function BoardSvg({
   forgetWorkers(obs.workers.filter((w) => w.position.kind === 'reserve').map((w) => w.id));
   useEffect(() => markSeeded(), []);
   const [hovered, setHovered] = useState<Hovered | null>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const { zoom, handlers, controls } = useBoardZoom(svgRef);
   const hc = landscape
     ? ([1000 * SX, 1515 + CITY_DY] as const)
     : ([995 * SX, 1470 + CITY_DY] as const);
@@ -1093,10 +1100,12 @@ export function BoardSvg({
       }}
     >
       <svg
+        ref={svgRef}
         data-board
         className={styles.svg}
         viewBox={`0 0 ${VIEW.width} ${VIEW.height}`}
         preserveAspectRatio="xMidYMid meet"
+        {...handlers}
       >
         <defs>
           {landscape && <LandscapeDefs />}
@@ -1194,168 +1203,186 @@ export function BoardSvg({
           </clipPath>
         </defs>
 
-        <g clipPath="url(#board-clip)">
-          {landscape ? <Ground /> : <rect width={VIEW.width} height={VIEW.height} fill="#0c090e" />}
+        <g transform={`translate(${zoom.x} ${zoom.y}) scale(${zoom.k})`}>
+          <g clipPath="url(#board-clip)">
+            {landscape ? (
+              <Ground />
+            ) : (
+              <rect width={VIEW.width} height={VIEW.height} fill="#0c090e" />
+            )}
 
-          {/* Регионы и госпиталь. */}
-          {(landscape
-            ? (['city', 'forest', 'valley'] as const)
-            : (['city', 'forest', 'valley', 'hospital'] as const)
-          ).map((r) => (
-            <g key={r} filter="url(#regionEdge)">
-              {landscape && r !== 'city' ? (
-                <>
-                  <path
-                    d={smooth(REGION_SHAPES[r])}
-                    fill={`url(#fill-${r})`}
-                    filter="url(#cloth)"
-                  />
-                  <path
-                    d={smooth(REGION_SHAPES[r])}
-                    fill="none"
-                    stroke={GOLD}
-                    strokeOpacity={0.55}
-                    strokeWidth={3}
-                  />
-                </>
-              ) : (
-                <>
-                  <polygon
-                    points={points(REGION_SHAPES[r])}
-                    fill={`url(#fill-${r})`}
-                    filter="url(#cloth)"
-                  />
-                  {!(landscape && r === 'city') && (
-                    <polygon
-                      points={points(REGION_SHAPES[r])}
+            {/* Регионы и госпиталь. */}
+            {(landscape
+              ? (['city', 'forest', 'valley'] as const)
+              : (['city', 'forest', 'valley', 'hospital'] as const)
+            ).map((r) => (
+              <g key={r} filter="url(#regionEdge)">
+                {landscape && r !== 'city' ? (
+                  <>
+                    <path
+                      d={smooth(REGION_SHAPES[r])}
+                      fill={`url(#fill-${r})`}
+                      filter="url(#cloth)"
+                    />
+                    <path
+                      d={smooth(REGION_SHAPES[r])}
                       fill="none"
                       stroke={GOLD}
                       strokeOpacity={0.55}
                       strokeWidth={3}
                     />
-                  )}
-                </>
-              )}
-            </g>
-          ))}
-          {landscape && (
-            <>
-              <Scenery />
-              <CityWall />
-              <HospitalGarden />
-            </>
-          )}
+                  </>
+                ) : (
+                  <>
+                    <polygon
+                      points={points(REGION_SHAPES[r])}
+                      fill={`url(#fill-${r})`}
+                      filter="url(#cloth)"
+                    />
+                    {!(landscape && r === 'city') && (
+                      <polygon
+                        points={points(REGION_SHAPES[r])}
+                        fill="none"
+                        stroke={GOLD}
+                        strokeOpacity={0.55}
+                        strokeWidth={3}
+                      />
+                    )}
+                  </>
+                )}
+              </g>
+            ))}
+            {landscape && (
+              <>
+                <Scenery />
+                <CityWall />
+                <HospitalGarden />
+              </>
+            )}
 
-          {/* Дорожки от локаций к участкам. */}
-          {PLOTS.map((p) =>
-            p.adjacent.map((l) => {
-              const a = PLOT_CENTERS[p.id];
-              const b = LOCATION_CENTERS[l];
-              if (!a) return null;
-              return (
-                <g key={`${p.id}-${l}`}>
-                  {landscape && (
+            {/* Дорожки от локаций к участкам. */}
+            {PLOTS.map((p) =>
+              p.adjacent.map((l) => {
+                const a = PLOT_CENTERS[p.id];
+                const b = LOCATION_CENTERS[l];
+                if (!a) return null;
+                return (
+                  <g key={`${p.id}-${l}`}>
+                    {landscape && (
+                      <line
+                        x1={a[0]}
+                        y1={a[1]}
+                        x2={b[0]}
+                        y2={b[1]}
+                        stroke="#0b0809"
+                        strokeOpacity={0.7}
+                        strokeWidth={12}
+                        strokeLinecap="round"
+                      />
+                    )}
                     <line
                       x1={a[0]}
                       y1={a[1]}
                       x2={b[0]}
                       y2={b[1]}
-                      stroke="#0b0809"
-                      strokeOpacity={0.7}
-                      strokeWidth={12}
+                      stroke={GOLD}
+                      strokeOpacity={landscape ? 0.85 : 0.4}
+                      strokeWidth={landscape ? 4 : 3}
+                      strokeDasharray="2 10"
                       strokeLinecap="round"
                     />
-                  )}
-                  <line
-                    x1={a[0]}
-                    y1={a[1]}
-                    x2={b[0]}
-                    y2={b[1]}
-                    stroke={GOLD}
-                    strokeOpacity={landscape ? 0.85 : 0.4}
-                    strokeWidth={landscape ? 4 : 3}
-                    strokeDasharray="2 10"
-                    strokeLinecap="round"
-                  />
-                </g>
-              );
-            }),
-          )}
+                  </g>
+                );
+              }),
+            )}
 
-          {REGION_ORDER.map((r) => (
-            <Star key={r} region={r} obs={obs} />
-          ))}
-          {PLOTS.map((p) => (
-            <Plot key={p.id} id={p.id} obs={obs} onHover={setHovered} />
-          ))}
-          {LOCATION_ORDER.map((l) => (
-            <LocationCard key={l} id={l} obs={obs} onHover={setHovered} />
-          ))}
-          {REGION_ORDER.map((r) => (
-            <InfluenceTrack key={r} region={r} obs={obs} />
-          ))}
+            {REGION_ORDER.map((r) => (
+              <Star key={r} region={r} obs={obs} />
+            ))}
+            {PLOTS.map((p) => (
+              <Plot key={p.id} id={p.id} obs={obs} onHover={setHovered} />
+            ))}
+            {LOCATION_ORDER.map((l) => (
+              <LocationCard key={l} id={l} obs={obs} onHover={setHovered} />
+            ))}
+            {REGION_ORDER.map((r) => (
+              <InfluenceTrack key={r} region={r} obs={obs} />
+            ))}
 
-          {/* Вход в Город. */}
-          <rect
-            x={CITY_ENTRY_BOX.x}
-            y={CITY_ENTRY_BOX.y}
-            width={CITY_ENTRY_BOX.w}
-            height={CITY_ENTRY_BOX.h}
-            rx={10}
-            fill="url(#cardFill)"
-            stroke={GOLD}
-            strokeWidth={2}
-            filter="url(#cardShadow)"
-          />
-          <Html
-            x={CITY_ENTRY_BOX.x}
-            y={CITY_ENTRY_BOX.y}
-            w={CITY_ENTRY_BOX.w}
-            h={CITY_ENTRY_BOX.h}
-            className={styles.entry}
-          >
-            <span className={styles.entryLabel}>Вход</span>
-            <Icon name="cityEntry" size={30} /> <EntryPrice view={obs} size={26} />
-          </Html>
-
-          {/* Госпиталь. */}
-          <text
-            x={hc[0]}
-            y={(landscape ? 1430 : 1330) + CITY_DY}
-            textAnchor="middle"
-            className={styles.regionLabel}
-            fontSize={landscape ? 26 : undefined}
-          >
-            Госпиталь
-          </text>
-          <Html
-            x={hc[0] - 115}
-            y={(landscape ? 1438 : 1345) + CITY_DY}
-            w={230}
-            h={36}
-            className={styles.stash}
-          >
-            <RichText text="содержание −1 кр" />
-          </Html>
-          {hospital.map((w, i) => (
-            <Token
-              key={w.id}
-              w={w}
-              cx={hc[0] - 60 + (i % 3) * 60}
-              cy={hc[1] + Math.floor(i / 3) * 50}
+            {/* Вход в Город. */}
+            <rect
+              x={CITY_ENTRY_BOX.x}
+              y={CITY_ENTRY_BOX.y}
+              width={CITY_ENTRY_BOX.w}
+              height={CITY_ENTRY_BOX.h}
+              rx={10}
+              fill="url(#cardFill)"
+              stroke={GOLD}
+              strokeWidth={2}
+              filter="url(#cardShadow)"
             />
-          ))}
+            <Html
+              x={CITY_ENTRY_BOX.x}
+              y={CITY_ENTRY_BOX.y}
+              w={CITY_ENTRY_BOX.w}
+              h={CITY_ENTRY_BOX.h}
+              className={styles.entry}
+            >
+              <span className={styles.entryLabel}>Вход</span>
+              <Icon name="cityEntry" size={30} /> <EntryPrice view={obs} size={26} />
+            </Html>
 
-          <PrestigeTrack obs={obs} />
-          {hovered && <Magnified hovered={hovered} obs={obs} />}
-          <rect
-            width={VIEW.width}
-            height={VIEW.height}
-            fill="url(#vignette)"
-            pointerEvents="none"
-          />
+            {/* Госпиталь. */}
+            <text
+              x={hc[0]}
+              y={(landscape ? 1430 : 1330) + CITY_DY}
+              textAnchor="middle"
+              className={styles.regionLabel}
+              fontSize={landscape ? 26 : undefined}
+            >
+              Госпиталь
+            </text>
+            <Html
+              x={hc[0] - 115}
+              y={(landscape ? 1438 : 1345) + CITY_DY}
+              w={230}
+              h={36}
+              className={styles.stash}
+            >
+              <RichText text="содержание −1 кр" />
+            </Html>
+            {hospital.map((w, i) => (
+              <Token
+                key={w.id}
+                w={w}
+                cx={hc[0] - 60 + (i % 3) * 60}
+                cy={hc[1] + Math.floor(i / 3) * 50}
+              />
+            ))}
+
+            <PrestigeTrack obs={obs} />
+            {/* Приближенное поле читается и так — лупа карточки только мешает. */}
+            {hovered && zoom.k < ZOOM_NO_MAGNIFIER && <Magnified hovered={hovered} obs={obs} />}
+            <rect
+              width={VIEW.width}
+              height={VIEW.height}
+              fill="url(#vignette)"
+              pointerEvents="none"
+            />
+          </g>
         </g>
       </svg>
+      <div className={styles.zoomControls}>
+        <button type="button" onClick={controls.zoomIn} title="Приблизить (или щипок, колёсико)">
+          +
+        </button>
+        <button type="button" onClick={controls.zoomOut} title="Отдалить" disabled={zoom.k === 1}>
+          −
+        </button>
+        <button type="button" onClick={controls.reset} title="Всё поле" disabled={zoom.k === 1}>
+          ⤢
+        </button>
+      </div>
     </Ctx.Provider>
   );
 }

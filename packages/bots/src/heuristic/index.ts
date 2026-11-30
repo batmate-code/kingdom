@@ -12,6 +12,7 @@ import {
 import type { Bot } from '../index';
 import { evaluate } from './evaluate';
 import { SEARCH, WEIGHTS, type Weights } from './weights';
+import { forBots } from '../random';
 
 /** Решения, где скрытое (жетоны боя соперников) влияет на исход: оцениваем по нескольким раскладкам. */
 const HIDDEN_SENSITIVE: ReadonlySet<Decision['kind']> = new Set([
@@ -71,7 +72,7 @@ function settle(state: GameState, me: PlayerId, rng: Rng, w: Weights): GameState
   let s = state;
   for (let step = 0; step < SEARCH.maxChainSteps && s.pending; step++) {
     const p = s.pending;
-    const legal = getLegalActions(s);
+    const legal = forBots(getLegalActions(s));
     if (legal.length === 0) break;
     if (p.player === me && !NEW_TURN.has(p.kind)) {
       s = apply(s, legal.length === 1 ? (legal[0] as Action) : greedy(s, me, legal, w));
@@ -93,7 +94,8 @@ export function createHeuristicBot(seed: number, w: Weights = WEIGHTS, name = 'h
   const rng = new Rng(seed | 0);
   return {
     name,
-    chooseAction(obs: Observation, legal: readonly Action[]): Action {
+    chooseAction(obs: Observation, all: readonly Action[]): Action {
+      const legal = forBots(all);
       if (legal.length === 1) return legal[0] as Action;
       const me = obs.viewer;
       const kind = obs.pending?.kind;

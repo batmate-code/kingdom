@@ -327,6 +327,8 @@ export type Action =
   /** Раскладка квестов: карта — квест, карта — улучшение квеста с номером `quest`, или готово. */
   | { type: 'questScoring'; op: 'quest'; card: QuestCardId }
   | { type: 'questScoring'; op: 'upgrade'; quest: number; card: QuestCardId }
+  /** Убрать выложенный квест: его карта и карты оплаты возвращаются в руку (автор 30.11). */
+  | { type: 'questScoring'; op: 'remove'; quest: number }
   | { type: 'questScoring'; op: 'done' };
 
 /** Причина изменения ресурсов (для журнала и статистики). */

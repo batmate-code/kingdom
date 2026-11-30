@@ -225,6 +225,7 @@
 .watchBoard {
   flex: 1;
   min-height: 0;
+  position: relative;
 }
 
 /* Экран партии: шапка, поле на всю высоту, справа рука и игроки, внизу строка решения. */
@@ -233,6 +234,142 @@
   grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-columns: minmax(0, 1fr) clamp(320px, 26vw, 640px);
   height: 100vh;
+  /* На телефоне — без адресной строки браузера. */
+  height: 100dvh;
+}
+
+/* Панель игроков свёрнута: поле на всю ширину. */
+.game.sideClosed {
+  grid-template-columns: minmax(0, 1fr) 0;
+}
+
+.game.sideClosed > .side {
+  display: none;
+}
+
+.app .sideToggle {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  /* Над затемнением окон (драфт, выбор): свою панель можно открыть в любой момент. */
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid #c9a24a;
+  border-radius: 999px;
+  background: rgba(33, 28, 40, 0.92);
+  font-weight: 700;
+}
+
+.sideBackdrop,
+.app .sideClose,
+.app .menuButton {
+  display: none;
+}
+
+.myRes {
+  display: none;
+}
+
+/* Инструменты шапки на широком экране — прямо в строке шапки. */
+.tools {
+  display: contents;
+}
+
+/* Телефон и узкие окна (NARROW в App.tsx): панель выезжает справа поверх поля, шапка — в меню. */
+@media (max-width: 899px) {
+  .game,
+  .game.sideClosed {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .game > .header {
+    grid-column: 1;
+    position: relative;
+    gap: 10px;
+    padding: 6px 10px;
+  }
+
+  .game > .side,
+  .game.sideClosed > .side {
+    display: flex;
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    width: min(92vw, 440px);
+    box-sizing: border-box;
+    background: var(--bg);
+    border-left: 2px solid #c9a24a;
+    box-shadow: -12px 0 40px rgba(0, 0, 0, 0.7);
+    transition: transform 0.25s ease-out;
+  }
+
+  .game.sideClosed > .side {
+    transform: translateX(105%);
+    box-shadow: none;
+  }
+
+  .sideBackdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 29;
+    background: rgba(7, 5, 10, 0.55);
+  }
+
+  .app .sideClose {
+    display: block;
+    align-self: flex-end;
+    flex-shrink: 0;
+  }
+
+  .app .menuButton {
+    display: inline-block;
+    font-size: 18px;
+    line-height: 1;
+    padding: 4px 12px;
+  }
+
+  .tools {
+    display: none;
+  }
+
+  .deck {
+    display: none;
+  }
+
+  .myRes {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+  }
+
+  .myRes > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .tools.toolsOpen {
+    display: flex;
+    position: absolute;
+    top: 100%;
+    right: 8px;
+    z-index: 40;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px;
+    border: 1px solid #c9a24a;
+    border-radius: 10px;
+    background: var(--panel);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.7);
+  }
 }
 
 .game > .header {
@@ -244,6 +381,8 @@
   grid-column: 1;
   grid-row: 2;
   position: relative;
+  /* Широкие окна не растягивают страницу вбок (телефон). */
+  overflow: hidden;
   min-height: 0;
   min-width: 0;
   background: #07050a;

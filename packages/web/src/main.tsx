@@ -9,6 +9,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { CardsPreview } from './CardsPreview';
 import { closeOnPageHide, watchHosting } from './online/connect';
+import { installLongPress } from './longPress';
 import { inviteFrom } from './online/invite';
 import { useGame } from './store';
 
@@ -57,6 +58,7 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
 
 // Онлайн: хост поднимает комнату, если в партии есть гости.
 watchHosting();
+installLongPress();
 closeOnPageHide();
 // Ссылку-приглашение вставили во вкладку с открытой игрой: меняется только фрагмент (#), страница
 // сама не перезагружается — перезагрузим, чтобы войти гостем.

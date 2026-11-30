@@ -28,7 +28,16 @@ class BotRng {
  * (решение автора). Если выставить рабочего некуда, пас остаётся единственным ходом.
  */
 export function withoutEarlyPass(legal: readonly Action[]): readonly Action[] {
-  return legal.some((a) => a.type === 'place') ? legal.filter((a) => a.type !== 'pass') : legal;
+  const own = forBots(legal);
+  return own.some((a) => a.type === 'place') ? own.filter((a) => a.type !== 'pass') : own;
+}
+
+/**
+ * Ходы для ботов: без «убрать выложенный квест» — это откат для человека, который передумал;
+ * боту он даёт только круги «выложить → убрать» при раскладке.
+ */
+export function forBots(legal: readonly Action[]): readonly Action[] {
+  return legal.filter((a) => !(a.type === 'questScoring' && a.op === 'remove'));
 }
 
 /** Случайный бот A: равновероятно среди всех допустимых ходов (стресс-тест движка). */

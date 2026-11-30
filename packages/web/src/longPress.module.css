@@ -1,0 +1,26 @@
+/* Подсказка по зажатию (longPress.ts): в стиле окон игры. */
+.bubble {
+  position: fixed;
+  z-index: 1000;
+  max-width: min(320px, calc(100vw - 16px));
+  box-sizing: border-box;
+  padding: 8px 12px;
+  border: 1px solid #c9a24a;
+  border-radius: 10px;
+  background: #211c28;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.75);
+  color: #ece6f2;
+  font:
+    13px/1.4 system-ui,
+    sans-serif;
+  pointer-events: none;
+}
+
+/* Тач-экран: зажатие не выделяет текст и не открывает системное меню. */
+@media (pointer: coarse) {
+  :global(body) {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+}

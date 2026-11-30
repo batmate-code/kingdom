@@ -192,7 +192,9 @@ export function actionLabel(s: View, a: Action): string {
         ? 'Закончить раскладку квестов'
         : a.op === 'quest'
           ? `Квест: ${questText(a.card)}`
-          : `Улучшить квест ${a.quest + 1} картой «${questText(a.card)}»`;
+          : a.op === 'remove'
+            ? `Убрать квест ${a.quest + 1} (карты вернутся в руку)`
+            : `Улучшить квест ${a.quest + 1} картой «${questText(a.card)}»`;
     case 'place':
       return `${workerLabel(workerOf(s, a.workerId))} → ${locName(a.location)}, слот ${a.slot}${a.displace ? ' (вытеснить)' : ''}`;
     case 'pass':

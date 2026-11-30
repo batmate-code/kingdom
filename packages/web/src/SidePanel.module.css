@@ -507,6 +507,19 @@
 /* Клик по карте рабочего выбирает его для размещения. */
 .cardPickable {
   cursor: pointer;
+  /* Свой ход размещения: рабочие в запасе пульсируют, как гнёзда-цели на поле. */
+  border-radius: 6px;
+  animation: pickPulse 1.2s ease-in-out infinite;
+}
+
+@keyframes pickPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 3px rgba(255, 233, 168, 1);
+  }
+  50% {
+    box-shadow: 0 0 0 3px rgba(255, 233, 168, 0.3);
+  }
 }
 
 .cardPickable:hover {
@@ -514,6 +527,7 @@
 }
 
 .cardSelected {
+  animation: none;
   outline: 3px solid #ffe9a8;
   outline-offset: 2px;
   border-radius: 6px;
@@ -616,6 +630,16 @@
 
 .questTier + .questTier {
   border-top: 1px solid #c1a185;
+}
+
+/* Раскладка: уровень, который засчитается, — золотой; не оплаченные картами — приглушены. */
+.questTierWon {
+  background: rgba(240, 212, 138, 0.28);
+  box-shadow: inset 0 0 0 1px #f0d48a;
+}
+
+.questTierUnpaid {
+  opacity: 0.4;
 }
 
 .questText {

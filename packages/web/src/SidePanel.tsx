@@ -77,7 +77,7 @@ function costText(obs: Observation, type: BuildingId): string {
 }
 
 /** Награда уровня значками: престиж и ПО. */
-function QuestRewardIcons({ reward }: { reward: QuestReward }) {
+export function QuestRewardIcons({ reward }: { reward: QuestReward }) {
   return (
     <span className={styles.questReward}>
       {reward.prestige ? (
@@ -100,7 +100,17 @@ function QuestRewardIcons({ reward }: { reward: QuestReward }) {
  * Лицо карты компромата (автор 29.11): по строке на уровень — цена улучшения в картах компромата
  * (кроме первого) и требование, награда — в правом нижнем углу; группа в шапке.
  */
-function QuestCardFace({ id }: { id: string }) {
+export function QuestCardFace({
+  id,
+  reached = 0,
+  paid = 3,
+}: {
+  id: string;
+  /** Раскладка в конце партии: уровень, награду за который игрок получит (подсвечен). */
+  reached?: number;
+  /** Оплаченный вложенными картами уровень: выше — приглушены. */
+  paid?: number;
+}) {
   const q = questCard(id);
   const cost = [0, QUEST_UPGRADE_COST[2], QUEST_UPGRADE_COST[3]];
   return (
@@ -111,7 +121,10 @@ function QuestCardFace({ id }: { id: string }) {
       <div className={styles.questHeader}>{QUEST_GROUP_NAMES[q.group]}</div>
       <div className={styles.questTiers}>
         {q.tiers.map((t, k) => (
-          <div key={k} className={styles.questTier}>
+          <div
+            key={k}
+            className={`${styles.questTier} ${reached === k + 1 ? styles.questTierWon : ''} ${k + 1 > paid ? styles.questTierUnpaid : ''}`}
+          >
             {/* Награда — первой в разметке: она плавает в правом нижнем углу, текст её обтекает. */}
             <QuestRewardIcons reward={questReward(id, (k + 1) as QuestTier)} />
             <span className={styles.questText}>

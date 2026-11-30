@@ -22,6 +22,7 @@ import { ResourceToasts } from './ResourceToasts';
 import { useMotionBusy } from './board/tokenMotion';
 import { ChoiceModal } from './ChoiceModal';
 import { DraftModal } from './DraftModal';
+import { QuestScoringModal } from './QuestScoringModal';
 import { RoundModal } from './RoundModal';
 import { GameOverModal } from './GameOverModal';
 import { screenView, targetHint } from './view';
@@ -134,6 +135,10 @@ function Setup() {
   );
 }
 
+/** Узкий экран (телефон): панель игроков выдвижная, шапка свёрнута в меню. Как в App.module.css. */
+const NARROW = '(max-width: 899px)';
+const isNarrow = () => window.matchMedia(NARROW).matches;
+
 function Game() {
   const {
     state,
@@ -157,6 +162,9 @@ function Game() {
   const [delay, setDelay] = useState(400);
   const [paused, setPaused] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
+  // Панель игроков: на широком экране открыта, на телефоне — выдвижная, по кнопке.
+  const [sideOpen, setSideOpen] = useState(() => !isNarrow());
+  const [menuOpen, setMenuOpen] = useState(false);
   const [focus, setFocus] = useState<Action[] | null>(null);
   // Окно начала раунда: какой раунд уже показан; очки на начало каждого раунда — для «+N за раунд».
   const [roundShown, setRoundShown] = useState(0);
@@ -226,6 +234,7 @@ function Game() {
     guest ? { viewer: guest.seat, legal: guest.legal } : null,
   );
   const hasTargets = Object.keys(slots).length + Object.keys(plots).length > 0;
+  const myScore = getScores(state).find((sc) => sc.player === viewer);
   // Окно выбора: варианты одной цели на поле или решение без целей на поле, если вариантов ≥ 2.
   const modalChoice =
     focus ??
@@ -237,8 +246,9 @@ function Game() {
     // Драфт и улучшение решаются в своём окне драфта.
     pending.kind !== 'draftPick' &&
     pending.kind !== 'upgrade' &&
-    // Жетоны боя — в окне жетонов.
+    // Жетоны боя — в окне жетонов, квесты компромата — в окне раскладки.
     pending.kind !== 'combatToken' &&
+    pending.kind !== 'questScoring' &&
     barLegal.length >= 2
       ? barLegal
       : null);
@@ -255,7 +265,7 @@ function Game() {
     : undefined;
 
   return (
-    <div className={styles.game}>
+    <div className={`${styles.game} ${sideOpen ? '' : styles.sideClosed}`}>
       <header className={styles.header}>
         <b>
           Раунд {state.round} / {state.config.rounds}
@@ -263,41 +273,70 @@ function Game() {
         <span>
           <Icon name="cityEntry" /> <EntryPrice view={state} />
         </span>
-        <span>Колода: {obs.deckSize}</span>
+        <span className={styles.deck}>Колода: {obs.deckSize}</span>
         <span className={styles.spacer} />
-        {hostRoom && <InvitePanel room={hostRoom} />}
-        {guest && <GuestStatus />}
-        <label>
-          Скорость ботов{' '}
-          <select value={delay} onChange={(e) => setDelay(Number(e.target.value))}>
-            <option value={1200}>медленно</option>
-            <option value={400}>обычно</option>
-            <option value={60}>быстро</option>
-          </select>
-        </label>
-        <button onClick={() => setPaused(!paused)}>{paused ? '▶ Продолжить' : '⏸ Пауза'}</button>
+        {/* Телефон: свои ресурсы в шапке вместо колоды (автор 30.11). */}
+        <span className={styles.myRes}>
+          {(['gold', 'blood', 'ore', 'compromat'] as const).map((r) => (
+            <span key={r}>
+              {obs.players[viewer]?.resources[r] ?? 0}
+              <Icon name={r} size={16} />
+            </span>
+          ))}
+        </span>
         <button
-          onClick={undo}
-          disabled={!canUndo}
-          title={
-            hostRoom || guest
-              ? 'Попросить отменить ваш последний ход — нужно согласие всех игроков'
-              : 'Отменить ваш последний ход и ходы ботов после него (Ctrl+Z)'
-          }
+          className={styles.menuButton}
+          onClick={() => setMenuOpen(!menuOpen)}
+          aria-expanded={menuOpen}
+          title="Меню"
         >
-          ↶ Отменить ход
+          ⋯
         </button>
-        <button
-          onClick={() => {
-            reset();
-            // Гость уходит из комнаты на экран настройки.
-            if (guest) leavePage();
-          }}
-        >
-          {guest ? 'Выйти' : 'Новая партия'}
-        </button>
+        {/* На телефоне — выпадающее меню «⋯», на широком экране — в строку шапки. */}
+        <div className={`${styles.tools} ${menuOpen ? styles.toolsOpen : ''}`}>
+          {hostRoom && <InvitePanel room={hostRoom} />}
+          {guest && <GuestStatus />}
+          <label>
+            Скорость ботов{' '}
+            <select value={delay} onChange={(e) => setDelay(Number(e.target.value))}>
+              <option value={1200}>медленно</option>
+              <option value={400}>обычно</option>
+              <option value={60}>быстро</option>
+            </select>
+          </label>
+          <button onClick={() => setPaused(!paused)}>{paused ? '▶ Продолжить' : '⏸ Пауза'}</button>
+          <button
+            onClick={undo}
+            disabled={!canUndo}
+            title={
+              hostRoom || guest
+                ? 'Попросить отменить ваш последний ход — нужно согласие всех игроков'
+                : 'Отменить ваш последний ход и ходы ботов после него (Ctrl+Z)'
+            }
+          >
+            ↶ Отменить ход
+          </button>
+          <button
+            onClick={() => {
+              reset();
+              // Гость уходит из комнаты на экран настройки.
+              if (guest) leavePage();
+            }}
+          >
+            {guest ? 'Выйти' : 'Новая партия'}
+          </button>
+        </div>
       </header>
       <main className={styles.boardArea}>
+        <button
+          className={styles.sideToggle}
+          onClick={() => setSideOpen(!sideOpen)}
+          aria-expanded={sideOpen}
+          title={sideOpen ? 'Свернуть панель игроков' : 'Открыть панель игроков'}
+        >
+          {sideOpen ? '»' : '«'} {playerName(viewer)} <Icon name="vp" size={16} />
+          {myScore?.vp ?? 0}
+        </button>
         <UndoVoteModal />
         <ResourceToasts />
         <BoardSvg obs={obs} landscape targets={targets} lastMove={lastMove} strengths={strengths} />
@@ -351,7 +390,11 @@ function Game() {
           />
         )}
         {/* Выборы игры — в окне над полем (автор 24.11); на поле остаются клики по целям. */}
-        {modalChoice && !motionBusy && (
+        {/* Сначала итоги боя, потом следующий выбор (содержание и т. п.). */}
+        {pending?.kind === 'questScoring' && !botTurn && !roundOpen && !combatResult && (
+          <QuestScoringModal state={state} player={viewer} legal={legal} onPick={act} />
+        )}
+        {modalChoice && !motionBusy && !combatResult && !roundOpen && (
           <ChoiceModal
             state={state}
             actions={modalChoice}
@@ -371,7 +414,11 @@ function Game() {
           />
         )}
       </main>
+      {sideOpen && <div className={styles.sideBackdrop} onClick={() => setSideOpen(false)} />}
       <aside className={styles.side}>
+        <button className={styles.sideClose} onClick={() => setSideOpen(false)}>
+          Закрыть ✕
+        </button>
         <PlayersPanel
           obs={obs}
           state={state}
@@ -379,7 +426,14 @@ function Game() {
           seats={seats}
           pick={
             pending?.kind === 'placement' && !botTurn
-              ? { selected, onPick: (id) => setSelected(selected === id ? null : id) }
+              ? {
+                  selected,
+                  onPick: (id) => {
+                    setSelected(selected === id ? null : id);
+                    // На телефоне панель закрывает поле — после выбора рабочего убрать её.
+                    if (isNarrow()) setSideOpen(false);
+                  },
+                }
               : undefined
           }
         />
@@ -396,24 +450,26 @@ function Game() {
       <div className={styles.barArea}>
         <ActionBar
           state={state}
-          legal={modalChoice ? [] : barLegal}
+          legal={modalChoice || combatResult || pending?.kind === 'questScoring' ? [] : barLegal}
           botTurn={botTurn}
           hint={
-            focus
-              ? 'Выберите вариант для этой цели'
-              : pending?.kind === 'placement'
-                ? 'Выберите рабочего на планшете или сразу кликните подсвеченное гнездо'
-                : pending?.kind === 'build'
-                  ? 'Кликните подсвеченный участок или место Цитадели'
-                  : pending?.kind === 'executioner'
-                    ? 'Палач: кликните рабочего, которого вытеснить, или откажитесь'
-                    : pending?.kind === 'spyMove'
-                      ? 'Шпион: кликните подсвеченный слот, куда перейти, или оставьте его на месте'
-                      : pending?.kind === 'draftPick'
-                        ? 'Выберите карту в окне драфта'
-                        : pending?.kind === 'combatToken'
-                          ? 'Выберите жетон боя в окне над полем'
-                          : null
+            combatResult
+              ? 'Закройте итоги боя, чтобы продолжить'
+              : focus
+                ? 'Выберите вариант для этой цели'
+                : pending?.kind === 'placement'
+                  ? 'Выберите рабочего на планшете или сразу кликните подсвеченное гнездо'
+                  : pending?.kind === 'build'
+                    ? 'Кликните подсвеченный участок или место Цитадели'
+                    : pending?.kind === 'executioner'
+                      ? 'Палач: кликните рабочего, которого вытеснить, или откажитесь'
+                      : pending?.kind === 'spyMove'
+                        ? 'Шпион: кликните подсвеченный слот, куда перейти, или оставьте его на месте'
+                        : pending?.kind === 'draftPick'
+                          ? 'Выберите карту в окне драфта'
+                          : pending?.kind === 'combatToken'
+                            ? 'Выберите жетон боя в окне над полем'
+                            : null
           }
           error={error}
           onAct={act}
@@ -445,6 +501,17 @@ function Play() {
     const link = inviteFrom(window.location);
     if (link) {
       joinAsGuest(link.room, link.key);
+      return;
+    }
+    // Dev: ?demo=quests — сразу экран раскладки квестов (проверка на телефоне).
+    const demo = new URLSearchParams(window.location.search).get('demo');
+    if (import.meta.env.DEV && demo) {
+      void import('./demo').then(({ demoState }) => {
+        const state = demoState(demo);
+        if (!state) return;
+        useGame.getState().start(['human', 'heuristic', 'heuristic'], 77, {});
+        useGame.setState({ state, history: [], combatReports: [] });
+      });
       return;
     }
     const seed = autostartSeed();
