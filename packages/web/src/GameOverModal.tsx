@@ -1,3 +1,4 @@
+import { playerName } from '@vampire/core';
 import type { GameState, PlayerScore } from '@vampire/core';
 import { useEffect } from 'react';
 import { Icon } from './Icon';
@@ -8,7 +9,7 @@ import styles from './GameOverModal.module.css';
 
 /** Имя игрока для заголовка: «Игрок 2» или «Вы». */
 function who(player: number, viewer: number): string {
-  return player === viewer ? 'Вы' : `Игрок ${player + 1}`;
+  return player === viewer ? 'Вы' : playerName(player);
 }
 
 /**
@@ -97,7 +98,7 @@ export function GameOverModal({
                   {s.player + 1}
                 </span>
                 <span className={round.name}>
-                  Игрок {s.player + 1}
+                  {playerName(s.player)}
                   <span className={round.seat}>
                     {s.player === viewer ? ' · вы' : seatLabel(seats[s.player])}
                   </span>

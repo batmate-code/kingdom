@@ -92,7 +92,7 @@ describe('OQ-16: Палач при переходе в первый слот в�
     s = place(s, 'witchCircle', 1, { workerId: 'p1w0' });
     s = place(s, 'mine', 1, { workerId: 'p2w0' });
     s = edit(turnTo(s, 0), (d) => {
-      d.locations.mine.professionToken = 'executioner';
+      d.locations.mine.professionTokens = ['executioner'];
     });
     s = setWorker(s, 'p0w0', { profession: 'executioner' });
     return place(s, 'mine', 2, { workerId: 'p0w0', displace: true });

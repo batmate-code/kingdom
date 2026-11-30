@@ -1,6 +1,7 @@
 import {
   LAIR_STASH_PER_ROUND,
   LOCATION_ORDER,
+  LOCATION_PROFESSION_PAIRS,
   LOCATION_PROFESSION_TOKENS,
   REGION_ORDER,
   type LocationId,
@@ -30,13 +31,16 @@ export function startRound(c: Ctx): void {
     d.round > 1 &&
     combatTokensRefreshAfter(d.config.rules, d.round - 1);
   if (!d.config.rules.professionTokensOnce || d.round === 1 || reroll) {
-    const tokens = [...LOCATION_PROFESSION_TOKENS];
-    shuffleInPlace(d, tokens);
-    const dealt = {} as Record<LocationId, ProfessionId>;
+    // Автор 30.11: пары профессий (каждая с каждой); professionPairs=false — по одной.
+    const sets: ProfessionId[][] = d.config.rules.professionPairs
+      ? LOCATION_PROFESSION_PAIRS.map((pair) => [...pair])
+      : LOCATION_PROFESSION_TOKENS.map((t) => [t]);
+    shuffleInPlace(d, sets);
+    const dealt = {} as Record<LocationId, ProfessionId[]>;
     LOCATION_ORDER.forEach((loc, i) => {
-      const token = tokens[i] as ProfessionId;
-      d.locations[loc].professionToken = token;
-      dealt[loc] = token;
+      const set = sets[i] ?? [];
+      d.locations[loc].professionTokens = set;
+      dealt[loc] = set;
     });
     c.events.push({ type: 'professionTokensDealt', tokens: dealt });
   }

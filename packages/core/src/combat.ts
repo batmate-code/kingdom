@@ -256,7 +256,12 @@ export function startCombat(c: Ctx, region: RegionId): void {
         .map((player) => ({ t: 'askCombatToken' as const, player, region }))
     : [];
   // Наёмник решает при размещении (автор 24.11), перед боем вопроса больше нет.
-  d.tasks.unshift(...asks, { t: 'revealCombat', region }, { t: 'combatOutcome', region });
+  d.tasks.unshift(
+    ...asks,
+    { t: 'revealCombat', region },
+    { t: 'combatOutcome', region },
+    { t: 'combatAftermath', region },
+  );
 }
 
 /** Сколько жетонов силы у игрока на картах Наёмников. */
@@ -357,6 +362,18 @@ export function revealCombat(c: Ctx, region: RegionId): void {
     region,
     plays: combat.plays.map((p) => ({ ...p })),
   });
+}
+
+/**
+ * Шаг 4 — после награды победителя (автор 30.11): потери влияния Приманки и Отступления (с их
+ * наградами отметок снизу, например правом стройки) и отступление — по очереди хода. Иначе
+ * проигравший успевал построить здание раньше победителя.
+ */
+export function combatAftermath(c: Ctx, region: RegionId): void {
+  const d = c.draft;
+  const combat = d.combat;
+  d.combat = null;
+  if (!combat || combat.plays.length === 0) return;
   // Эксперимент influenceModel=reverse: Приманка и Отступление снимают выбранное влияние.
   if (isReverse(d)) {
     for (const { player, token, influenceLoss } of combat.plays) {
@@ -400,7 +417,7 @@ export function combatOutcome(c: Ctx, region: RegionId): void {
   const strengths = combatStrengths(d, region, retreated);
   const winner = combatWinner(strengths);
   c.events.push({ type: 'combatResolved', region, strengths, winner });
-  d.combat = null;
+  // Жетоны боя ещё нужны последствиям (combatAftermath) — бой закрывается там.
   d.combatWinners[region] = winner;
   if (winner === null) return;
   // Обелиск: владелец получает компромат, когда бой в его регионе выигрывает соперник.

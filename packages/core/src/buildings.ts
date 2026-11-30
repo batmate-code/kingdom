@@ -2,7 +2,7 @@ import {
   BUILDING_ORDER,
   CITADELS_PER_PLAYER,
   MONUMENTS,
-  OBELISKS_PER_PLAYER,
+  MONUMENTS_PER_PLAYER,
   REVERSE_TRACK,
   BUILDINGS,
   BUILDING_EFFECTS,
@@ -107,13 +107,7 @@ export function buildOptions(
     // Обелиск — только в эксперименте обратных треков; право отметки −4 — только на Обелиск.
     if (building === 'obelisk' && !isReverse(state)) continue;
     if (source.kind === 'obelisk' && building !== 'obelisk') continue;
-    const limit =
-      building === 'citadel'
-        ? CITADELS_PER_PLAYER
-        : building === 'obelisk'
-          ? OBELISKS_PER_PLAYER
-          : MAX_BUILDINGS_PER_TYPE;
-    if (ownedOfType(state, player, building) >= limit) continue;
+    if (atBuildingLimit(state, player, building)) continue;
     for (const region of regions) {
       const candidates: BuildChoice[] = MONUMENTS.includes(building)
         ? monumentAllowed(state, player, building, region)
@@ -137,6 +131,20 @@ export function buildOptions(
     }
   }
   return out;
+}
+
+/**
+ * Лимит зданий у игрока: обычных — MAX_BUILDINGS_PER_TYPE каждого типа; больших в обратных
+ * треках — MONUMENTS_PER_PLAYER на все Шпили и Обелиски вместе (автор 30.11); Цитадель в
+ * классике — CITADELS_PER_PLAYER.
+ */
+export function atBuildingLimit(state: GameState, player: PlayerId, building: BuildingId): boolean {
+  if (!MONUMENTS.includes(building)) {
+    return ownedOfType(state, player, building) >= MAX_BUILDINGS_PER_TYPE;
+  }
+  if (!isReverse(state)) return ownedOfType(state, player, building) >= CITADELS_PER_PLAYER;
+  const big = state.buildings.filter((b) => b.owner === player && MONUMENTS.includes(b.type));
+  return big.length >= MONUMENTS_PER_PLAYER;
 }
 
 /**

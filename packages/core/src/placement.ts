@@ -34,8 +34,8 @@ function canDisplace(
   location: LocationId,
 ): boolean {
   if (occupants.length === 0) return false;
-  const token = state.locations[location].professionToken;
-  if (worker.profession === null || worker.profession !== token) return false;
+  const tokens = state.locations[location].professionTokens;
+  if (worker.profession === null || !tokens.includes(worker.profession)) return false;
   const busy = busyWorkerIds(state);
   return (
     occupants.every((o) => !busy.has(o.id)) &&

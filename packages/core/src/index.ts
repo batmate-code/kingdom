@@ -27,6 +27,7 @@ export {
   eventText,
   locName,
   playerName,
+  setPlayerNames,
   priceText,
   regionName,
   resText,

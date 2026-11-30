@@ -58,7 +58,15 @@ function undergroundRewardLabel(at: number): string {
 
 export const regionName = (r: RegionId) => REGIONS.find((x) => x.id === r)?.name ?? r;
 export const locName = (l: LocationId) => LOCATIONS[l].name;
-export const playerName = (p: number) => `Игрок ${p + 1}`;
+/** Имена игроков текущей партии (config.playerNames) — задаёт интерфейс (setPlayerNames). */
+let names: readonly string[] = [];
+
+/** Имена из настроек партии: подписи «Игрок N» в журнале и интерфейсе заменяются ими. */
+export function setPlayerNames(list: readonly string[]): void {
+  names = list;
+}
+
+export const playerName = (p: number) => names[p] || `Игрок ${p + 1}`;
 
 const RES_SHORT: Record<keyof Resources, string> = {
   gold: 'зол',

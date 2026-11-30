@@ -232,7 +232,9 @@ export function renderView(g: AgentGame, s: GameState, seat: number): string {
     const st = o.locations[l];
     const notes = [
       st.slot2Locked ? 'слот 2 закрыт' : '',
-      st.professionToken ? `жетон профессии: ${PROFESSIONS[st.professionToken].name}` : '',
+      st.professionTokens.length
+        ? `профессии слота 2: ${st.professionTokens.map((p) => PROFESSIONS[p].name).join(', ')}`
+        : '',
       o.blocks.some((b) => b.location === l) ? 'заблокирована' : '',
     ].filter(Boolean);
     out.push(`${locName(l)}: ${at(1)} / ${at(2)}${notes.length ? ` (${notes.join(', ')})` : ''}`);

@@ -1,3 +1,4 @@
+import { playerName } from '@vampire/core';
 import type { Phase } from '@vampire/core';
 import { useEffect, useRef, useState } from 'react';
 import { PLAYER_COLORS } from './players';
@@ -69,9 +70,9 @@ export function TurnToast({
       <span className={styles.text}>
         <span className={styles.phase}>{PHASE_LABEL[toast.phase]}</span>
         {toast.human ? (
-          <b>Игрок {toast.player + 1} — ваш ход</b>
+          <b>{playerName(toast.player)} — ваш ход</b>
         ) : (
-          <span>Ходит Игрок {toast.player + 1}</span>
+          <span>Ходит {playerName(toast.player)}</span>
         )}
       </span>
     </div>

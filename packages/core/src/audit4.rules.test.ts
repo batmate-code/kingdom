@@ -110,7 +110,7 @@ describe('Аудит этапа 4: здания и престиж', () => {
     let s = withBuilding(newGame(), 'abbey', 2, 'forest', 'forest-mine-lair');
     s = moveWorker(s, 'p1w0', { kind: 'slot', location: 'lair', slot: 1 });
     s = edit(turnTo(s, 0), (d) => {
-      d.locations.lair.professionToken = 'guard';
+      d.locations.lair.professionTokens = ['guard'];
     });
     s = setWorker(s, 'p0w0', { profession: 'guard' });
     s = place(s, 'lair', 2, { workerId: 'p0w0', displace: true });
@@ -121,7 +121,7 @@ describe('Аудит этапа 4: здания и престиж', () => {
     let s = withBuilding(newGame(), 'abbey', 2, 'forest', 'forest-mine');
     s = moveWorker(s, 'p1w0', { kind: 'slot', location: 'lair', slot: 1 });
     s = edit(turnTo(s, 0), (d) => {
-      d.locations.lair.professionToken = 'guard';
+      d.locations.lair.professionTokens = ['guard'];
     });
     s = setWorker(s, 'p0w0', { profession: 'guard' });
     s = place(s, 'lair', 2, { workerId: 'p0w0', displace: true });

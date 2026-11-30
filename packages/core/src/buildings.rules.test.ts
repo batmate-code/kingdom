@@ -302,7 +302,7 @@ describe('Аббатство и Лавка', () => {
     let s = withBuilding(newGame(), 'abbey', 2, 'forest', 'forest-mine');
     s = moveWorker(s, 'p1w0', at('mine'));
     s = edit(turnTo(s, 0), (d) => {
-      d.locations.mine.professionToken = 'guard';
+      d.locations.mine.professionTokens = ['guard'];
     });
     s = setWorker(s, 'p0w0', { profession: 'guard' });
     s = place(s, 'mine', 2, { workerId: 'p0w0', displace: true });

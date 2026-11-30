@@ -181,8 +181,8 @@ describe('Палач (Профессии)', () => {
     let s = newGame({ rules }, 1);
     s = setWorker(s, 'p1w0', { profession: 'spy', character: 'officer' });
     s = edit(s, (d) => {
-      d.locations.mine.professionToken = 'guard';
-      d.locations.witchCircle.professionToken = 'spy';
+      d.locations.mine.professionTokens = ['guard'];
+      d.locations.witchCircle.professionTokens = ['spy'];
     });
     s = turnTo(s, 1);
     s = place(s, 'witchCircle', 1, { workerId: 'p1w0' });
@@ -222,7 +222,7 @@ describe('Палач (Профессии)', () => {
     let s = newGame({}, 1);
     s = setWorker(s, 'p0w0', { profession: 'executioner', character: 'bloodsucker' });
     s = edit(s, (d) => {
-      d.locations.mine.professionToken = 'executioner';
+      d.locations.mine.professionTokens = ['executioner'];
       for (const w of d.workers) {
         if (w.id === 'p2w0') w.position = { kind: 'slot', location: 'mine', slot: 1 };
         if (w.id === 'p1w0') w.position = { kind: 'slot', location: 'witchCircle', slot: 1 };
@@ -243,7 +243,7 @@ describe('Палач (Профессии)', () => {
     let s = newGame({ rules: { executionerOnDisplacement: false } }, 1);
     s = setWorker(s, 'p0w0', { profession: 'executioner', character: 'bloodsucker' });
     s = edit(s, (d) => {
-      d.locations.mine.professionToken = 'executioner';
+      d.locations.mine.professionTokens = ['executioner'];
       for (const w of d.workers) {
         if (w.id === 'p2w0') w.position = { kind: 'slot', location: 'mine', slot: 1 };
         if (w.id === 'p1w0') w.position = { kind: 'slot', location: 'witchCircle', slot: 1 };

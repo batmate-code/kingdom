@@ -707,3 +707,17 @@
   align-items: center;
   gap: 1px;
 }
+
+/* Справка по профессиям под карточкой игрока (автор 30.11). */
+.profLegend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 12px;
+}
+
+.profLegend .prof {
+  cursor: help;
+}

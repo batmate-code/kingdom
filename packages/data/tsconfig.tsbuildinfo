@@ -1,0 +1,1 @@
+{"root":["./src/board.ts","./src/buildings.ts","./src/cardtexts.test.ts","./src/characters.ts","./src/combattokens.ts","./src/effects.ts","./src/game.ts","./src/index.test.ts","./src/index.ts","./src/kompromatquests.ts","./src/professions.ts","./src/reverseinfluence.ts","./src/types.ts"],"version":"5.9.3"}

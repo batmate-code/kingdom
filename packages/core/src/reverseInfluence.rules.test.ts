@@ -2,10 +2,16 @@
  * Эксперимент автора 23.11 «обратные треки, Шпиль и Обелиск» (influenceModel=reverse),
  * ответы автора пп. 27–33 (docs/author-answers-2026-11-23.md).
  */
-import { BUILDINGS, REVERSE_TRACK, type LocationId, type RegionId } from '@vampire/data';
+import {
+  BUILDINGS,
+  MONUMENTS_PER_PLAYER,
+  REVERSE_TRACK,
+  type LocationId,
+  type RegionId,
+} from '@vampire/data';
 import { produce } from 'immer';
 import { describe, expect, it } from 'vitest';
-import { buildOptions } from './buildings';
+import { atBuildingLimit, buildOptions } from './buildings';
 import { combatStrengths } from './combat';
 import { changeInfluence } from './economy';
 import { getLegalActions, getObservation } from './engine';
@@ -155,6 +161,26 @@ describe('Шпиль и Обелиск (автор 23.11, пп. 31–33)', () =>
     expect(findInvariantViolations(s).filter((e) => e !== 'нет ожидаемого решения')).toEqual([]);
   });
 
+  it('Запас больших зданий (автор 30.11): 3 на игрока — Шпили и Обелиски в любом сочетании', () => {
+    const owned = (n: number) =>
+      edit(reverse(), (d) => {
+        for (let i = 0; i < n; i++) {
+          d.buildings.push({
+            type: i % 2 ? 'obelisk' : 'citadel',
+            owner: 0,
+            region: 'forest',
+            plot: null,
+          });
+        }
+      });
+    expect(atBuildingLimit(owned(1), 0, 'citadel')).toBe(false);
+    expect(atBuildingLimit(owned(2), 0, 'obelisk')).toBe(false);
+    expect(atBuildingLimit(owned(MONUMENTS_PER_PLAYER), 0, 'citadel')).toBe(true);
+    expect(atBuildingLimit(owned(MONUMENTS_PER_PLAYER), 0, 'obelisk')).toBe(true);
+    // Второй и третий Шпиль приносят престиж, как первый.
+    expect(BUILDINGS.citadel.prestige).toHaveLength(MONUMENTS_PER_PLAYER);
+  });
+
   it('Шпиль: победа в бою своего региона — можно взять 1 ПО вместо награды', () => {
     let s = edit(moveWorker(reverse(), 'p0w0', at('mine')), (d) => {
       d.buildings.push({ type: 'citadel', owner: 0, region: 'forest', plot: null });
@@ -236,10 +262,28 @@ describe('Спуск жетонами боя (автор 23.11, п. 29)', () => 
     s = toDecision(s, 'combatToken', 'forest');
     const me = s.pending?.player ?? 0;
     s = act(s, { type: 'combatToken', token: 'retreat', influenceLoss: 2 });
-    while (s.pending && s.pending.kind !== 'combatReward') {
+    // Автор 30.11: потеря влияния — после награды победителя, перед выбором отступления.
+    while (s.pending && s.pending.kind !== 'retreat') {
       s = act(s, getLegalActions(s)[0] as Action);
     }
     expect(s.players[me]?.influence.forest).toBe(-2);
+  });
+
+  it('Порядок (автор 30.11): победитель забирает награду раньше, чем проигравший теряет влияние', () => {
+    let s = moveWorker(reverse(), 'p0w0', at('mine'));
+    s = moveWorker(s, 'p1w0', at('witchCircle'));
+    s = toDecision(s, 'combatToken', 'forest');
+    const me = s.pending?.player ?? 0;
+    s = act(s, { type: 'combatToken', token: 'decoy', influenceLoss: 1 });
+    // Соперник играет Атаку и побеждает.
+    while (s.pending && s.pending.kind !== 'combatReward') {
+      const legal = getLegalActions(s);
+      const attack = legal.find((a) => a.type === 'combatToken' && a.token === 'attack');
+      s = act(s, (attack ?? legal[0]) as Action);
+    }
+    expect(s.pending?.player).not.toBe(me);
+    // Награда победителя на выборе — Приманка ещё не сняла влияние.
+    expect(s.players[me]?.influence.forest).toBe(0);
   });
 
   it('Обычная игра: Приманка без выбора потери, Отступление влияние не снимает', () => {

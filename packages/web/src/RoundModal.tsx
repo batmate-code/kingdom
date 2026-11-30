@@ -1,3 +1,4 @@
+import { playerName } from '@vampire/core';
 import { seatLabel } from './labels';
 import type { GameState, PlayerScore } from '@vampire/core';
 import { useEffect } from 'react';
@@ -65,7 +66,7 @@ export function RoundModal({
                   {s.player + 1}
                 </span>
                 <span className={styles.name}>
-                  Игрок {s.player + 1}
+                  {playerName(s.player)}
                   <span className={styles.seat}>
                     {s.player === viewer ? ' · вы' : seatLabel(seats[s.player])}
                   </span>

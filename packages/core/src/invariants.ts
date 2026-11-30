@@ -6,7 +6,7 @@ import {
   CITADELS_PER_REGION,
   MAX_BUILDINGS_PER_TYPE,
   MONUMENTS,
-  OBELISKS_PER_PLAYER,
+  MONUMENTS_PER_PLAYER,
   PLOTS,
   PRESTIGE_TRACK,
   PROFESSION_ORDER,
@@ -80,14 +80,16 @@ export function findInvariantViolations(state: GameState): string[] {
     }
     for (const type of BUILDING_ORDER) {
       const n = state.buildings.filter((b) => b.owner === i && b.type === type).length;
-      const limit =
-        type === 'citadel'
-          ? CITADELS_PER_PLAYER
-          : type === 'obelisk'
-            ? OBELISKS_PER_PLAYER
-            : MAX_BUILDINGS_PER_TYPE;
+      const limit = MONUMENTS.includes(type)
+        ? isReverse(state)
+          ? MONUMENTS_PER_PLAYER
+          : CITADELS_PER_PLAYER
+        : MAX_BUILDINGS_PER_TYPE;
       if (n > limit) errors.push(`игрок ${i}: зданий ${type} ${n}`);
     }
+    const big = state.buildings.filter((b) => b.owner === i && MONUMENTS.includes(b.type)).length;
+    if (isReverse(state) && big > MONUMENTS_PER_PLAYER)
+      errors.push(`игрок ${i}: больших зданий ${big}`);
   });
   for (const region of REGION_ORDER) {
     const n = state.buildings.filter((b) => b.type === 'citadel' && b.region === region).length;

@@ -366,3 +366,37 @@
     opacity: 1;
   }
 }
+
+/* Пул Таверны под увеличенной карточкой (автор 30.11). */
+.pool {
+  box-sizing: border-box;
+  height: 100%;
+  padding: 10px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #eadfcf;
+  font-family: system-ui, sans-serif;
+  font-size: 20px;
+  line-height: 1.2;
+}
+
+.pool b {
+  font-family: 'Forum', 'Cormorant SC', Georgia, serif;
+  font-size: 24px;
+  color: #e9c87c;
+  text-transform: uppercase;
+}
+
+.poolProfs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.poolProfs span {
+  padding: 1px 8px;
+  border-radius: 8px;
+  color: #140f12;
+  font-weight: 700;
+}

@@ -142,10 +142,20 @@
   font-weight: 800;
 }
 
-.seatName {
+.app .seatName {
+  min-width: 0;
+  padding: 6px 8px;
   font-weight: 700;
   font-size: 15px;
-  white-space: nowrap;
+  background: transparent;
+  border-color: transparent;
+  cursor: text;
+}
+
+.app .seatName:hover,
+.app .seatName:focus {
+  border-color: #4a3f58;
+  background: #1b1620;
 }
 
 .app .seatRow select {

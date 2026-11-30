@@ -1,3 +1,4 @@
+import { playerName } from '@vampire/core';
 import type { CSSProperties } from 'react';
 import {
   buildingCost,
@@ -14,6 +15,7 @@ import {
   CHARACTERS,
   COMBAT_TOKENS,
   COMBAT_TOKEN_ORDER,
+  PROFESSION_ORDER,
   PROFESSIONS,
   QUEST_GROUP_NAMES,
   QUEST_UPGRADE_COST,
@@ -415,7 +417,7 @@ function PlayerCard({
           {player + 1}
         </span>
         <b className={styles.name}>
-          Игрок {player + 1}
+          {playerName(player)}
           <span className={styles.seat}>{isViewer ? ' · вы' : seatLabel(seat)}</span>
         </b>
         {obs.firstPlayer === player && (
@@ -553,11 +555,11 @@ export function PlayersPanel({
               className={`${styles.tab} ${i === player ? styles.tabActive : ''}`}
               style={{ borderColor: color, ...(i === player ? { background: color } : {}) }}
               onClick={() => setPicked(i === viewer ? null : i)}
-              title={`Игрок ${i + 1}${i === viewer ? ' (вы)' : seats[i] === 'guest' ? ' (гость)' : seats[i] === 'human' || seats[i] === 'remote' ? '' : ' (бот)'}${turn ? ' — сейчас ходит' : ''}`}
+              title={`${playerName(i)}${i === viewer ? ' (вы)' : seats[i] === 'guest' ? ' (гость)' : seats[i] === 'human' || seats[i] === 'remote' ? '' : ' (бот)'}${turn ? ' — сейчас ходит' : ''}`}
             >
               <span className={styles.tabHead}>
                 {turn && <span className={styles.turnMark}>▶</span>}
-                Игрок {i + 1}
+                {playerName(i)}
                 <span className={styles.tabVp}>
                   {scores.find((s) => s.player === i)?.vp ?? 0}
                   <Icon name="vp" size={14} />
@@ -584,6 +586,20 @@ export function PlayersPanel({
         isViewer={player === viewer}
         pick={player === viewer ? pick : undefined}
       />
+      {/* Справка по профессиям (автор 30.11): навести или зажать — эффект. */}
+      <div className={styles.profLegend}>
+        <span className={styles.muted}>Профессии:</span>
+        {PROFESSION_ORDER.map((p) => (
+          <span
+            key={p}
+            className={styles.prof}
+            style={profStyle(p)}
+            title={`${PROFESSIONS[p].name}: ${PROFESSIONS[p].text}`}
+          >
+            {PROFESSIONS[p].name}
+          </span>
+        ))}
+      </div>
     </div>
   );
 }

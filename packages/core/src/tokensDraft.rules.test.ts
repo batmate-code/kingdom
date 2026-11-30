@@ -14,7 +14,8 @@ function toRound(config: GameConfigInput, round: number, seed = 3): GameState {
   return s;
 }
 
-const tokens = (s: GameState) => Object.values(s.locations).map((l) => l.professionToken);
+const tokens = (s: GameState) =>
+  Object.values(s.locations).map((l) => l.professionTokens.join('+'));
 
 describe('Жетоны профессий локаций (автор, 23.11)', () => {
   it('professionTokensReroll=false: раскладываются один раз — во 2-м и 4-м раунде те же', () => {

@@ -5,6 +5,7 @@ import {
   findInvariantViolations,
   getLegalActions,
   getObservation,
+  setPlayerNames,
   type Action,
   type CombatPlay,
   type CombatStrength,
@@ -183,7 +184,7 @@ interface GameStore {
   voteUndo(seats: readonly number[], id: number, accept: boolean): void;
   /** Ответ на просьбу с этого экрана (хост — за своих людей, гость — через хоста). */
   answerUndo(accept: boolean): void;
-  start(seats: Seat[], seed: number, rules?: Partial<RuleToggles>): void;
+  start(seats: Seat[], seed: number, rules?: Partial<RuleToggles>, names?: string[]): void;
   /** Онлайн, гость: принять снимок хоста (уже в виде полного состояния) и его события. */
   loadSnapshot(state: GameState, events: readonly GameEvent[], guest: GuestSeat): void;
   act(action: Action, byHuman?: boolean): void;
@@ -252,8 +253,13 @@ export const useGame = create<GameStore>((set, get) => ({
   sendUndoVote: null,
   undoVote: null,
 
-  start(seats, seed, rules = {}) {
-    const { state, events } = createGameWithEvents({ playerCount: seats.length, rules }, seed);
+  start(seats, seed, rules = {}, names = []) {
+    // Журнал начала партии уже с именами.
+    setPlayerNames(names);
+    const { state, events } = createGameWithEvents(
+      { playerCount: seats.length, rules, playerNames: names },
+      seed,
+    );
     const bots = seats.map((seat, i) => (seat === 'human' ? null : makeBot(seat, seed * 31 + i)));
     const invites = seats.flatMap((seat, i) =>
       seat === 'guest' ? [{ seat: i, key: newKey() }] : [],
@@ -503,7 +509,7 @@ const SAVE_KEY = 'vampire-game-save';
  * Версия формата сохранения: поднимать, когда меняется форма состояния партии или store, — старые
  * сохранения тогда отбрасываются (партия начинается с экрана настройки, а не падает).
  */
-const SAVE_VERSION = 3; // 3: квесты компромата (quests, questVp)
+const SAVE_VERSION = 4; // 4: пары профессий на локациях (professionTokens)
 
 /** Страница открыта по ссылке-приглашению (онлайн-гость). */
 function isGuestPage(): boolean {
@@ -577,4 +583,12 @@ useGame.subscribe((s) => {
   } catch {
     // Нет места или нет доступа — играем без сохранения.
   }
+});
+
+// Имена игроков партии (config.playerNames) — во все подписи «Игрок N»: хост, гость, загрузка.
+const syncNames = (state: GameState | null) => setPlayerNames(state?.config.playerNames ?? []);
+// Сохранённая партия загружается раньше подписки — имена берутся сразу.
+syncNames(useGame.getState().state);
+useGame.subscribe((s, prev) => {
+  if (s.state?.config !== prev.state?.config) syncNames(s.state);
 });

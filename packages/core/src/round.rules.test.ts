@@ -9,10 +9,18 @@ describe('Подготовка раунда', () => {
   it('На каждую локацию открыто кладётся жетон профессии: 10 жетонов, по 2 каждой профессии', () => {
     let s = newGame();
     for (let round = 1; round <= 3; round++) {
-      const tokens = LOCATION_ORDER.map((l) => s.locations[l].professionToken);
+      const tokens = LOCATION_ORDER.flatMap((l) => s.locations[l].professionTokens);
       for (const p of PROFESSION_ORDER) expect(tokens.filter((t) => t === p)).toHaveLength(2);
       s = passAll(s);
     }
+  });
+
+  it('Пары профессий (автор 30.11, по умолчанию): 10 разных пар, каждая профессия — в 4 парах', () => {
+    const s = createGame({ playerCount: 3 }, 5);
+    const pairs = LOCATION_ORDER.map((l) => [...s.locations[l].professionTokens].sort().join('+'));
+    expect(new Set(pairs).size).toBe(LOCATION_ORDER.length);
+    const all = LOCATION_ORDER.flatMap((l) => s.locations[l].professionTokens);
+    for (const p of PROFESSION_ORDER) expect(all.filter((t) => t === p)).toHaveLength(4);
   });
 
   it('Первый игрок в 1-м раунде — Игрок 1 (ответ автора, 22.11)', () => {

@@ -56,6 +56,8 @@ const SEAT_NAME: Record<string, string> = {
 function Setup() {
   const start = useGame((s) => s.start);
   const [seats, setSeats] = useState<Seat[]>(['human', 'heuristic', 'heuristic']);
+  // Имена игроков (автор 30.11): пустое поле — «Игрок N».
+  const [names, setNames] = useState<string[]>([]);
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 100000));
   const [experiments, setExperiments] = useState<boolean[]>(EXPERIMENTS.map(() => false));
   const rules = Object.assign(
@@ -92,9 +94,20 @@ function Setup() {
             <span className={styles.seatNum} style={{ background: PLAYER_COLORS[i] }}>
               {i + 1}
             </span>
-            <span className={styles.seatName}>{playerName(i)}</span>
+            <input
+              className={styles.seatName}
+              aria-label={`Имя игрока ${i + 1}`}
+              placeholder={`Игрок ${i + 1}`}
+              maxLength={16}
+              value={names[i] ?? ''}
+              onChange={(e) => {
+                const next = [...names];
+                next[i] = e.target.value;
+                setNames(next);
+              }}
+            />
             <select
-              aria-label={`Кто играет за ${playerName(i)}`}
+              aria-label={`Кто играет за игрока ${i + 1}`}
               value={seat}
               onChange={(e) => setSeats(seats.map((s, j) => (j === i ? e.target.value : s)))}
             >
@@ -127,7 +140,10 @@ function Setup() {
           Seed
           <input type="number" value={seed} onChange={(e) => setSeed(Number(e.target.value))} />
         </label>
-        <button className={styles.start} onClick={() => start(seats, seed, rules)}>
+        <button
+          className={styles.start}
+          onClick={() => start(seats, seed, rules, names.slice(0, seats.length))}
+        >
           Начать партию
         </button>
       </div>

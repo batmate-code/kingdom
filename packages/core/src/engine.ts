@@ -13,6 +13,7 @@ import { buildOptions } from './buildings';
 import { startCharacterEffect } from './characters';
 import { chooseEffect, professionEffect } from './placement';
 import {
+  combatAftermath,
   combatOutcome,
   combatTokenCount,
   revealCombat,
@@ -66,6 +67,7 @@ const TASKS: { [K in Task['t']]: (c: Ctx, task: Extract<Task, { t: K }>) => void
     c.draft.pending = { kind: 'garrison', player: task.player, region: task.region };
   },
   combatOutcome: (c, task) => combatOutcome(c, task.region),
+  combatAftermath: (c, task) => combatAftermath(c, task.region),
   characterEffect: (c, task) => startCharacterEffect(c, task.player, task.workerId),
   chooseEffect: (c, task) => chooseEffect(c, task),
   professionEffect: (c, task) => professionEffect(c, task.player, task.workerId, task.directSlot1),
@@ -150,7 +152,10 @@ export function createGameWithEvents(input: GameConfigInput, seed: number): Appl
   const config = resolveConfig(input);
   const n = config.playerCount;
   const locations = Object.fromEntries(
-    LOCATION_ORDER.map((l) => [l, { professionToken: null, slot2Locked: false }]),
+    LOCATION_ORDER.map((l): [LocationId, LocationState] => [
+      l,
+      { professionTokens: [], slot2Locked: false },
+    ]),
   ) as Record<LocationId, LocationState>;
   const initial: GameState = {
     config,

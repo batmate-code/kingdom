@@ -17,9 +17,12 @@ export function choiceSteps(state: GameState, a: Action): string[] {
           ? `${oreConv?.compromat ?? ''} комп → ${oreConv ? resText(oreConv.gain) : 'руда'}`
           : `1 комп → ${resText({ gold: x.gold, blood: x.blood })}`,
       );
-      if (c.buildRight) steps.push('1 комп → право стройки');
+      if (c.buildRight) steps.push(chanceryBuildRight());
       return steps;
     }
+    // Только право стройки в первом слоте Канцелярии — тот же шаг, что и в наборе с обменами:
+    // выбрать его можно первым, а обмены — после (иначе выбор кончался на праве стройки).
+    if (c.kind === 'buildRight' && atChancerySlot1(state)) return [chanceryBuildRight()];
     if (c.kind === 'cityHall') {
       const ctx = state.pending?.kind === 'locationAction' ? state.pending.context : undefined;
       const def = LOCATIONS[ctx?.location ?? 'cityHall'].slots[(ctx?.slot ?? 1) - 1];
@@ -46,8 +49,20 @@ export interface StepOption {
 }
 
 /** Канцелярия: действия — набор без порядка (выбрать можно в любой последовательности). */
-function unordered(a: Action): boolean {
-  return a.type === 'locationAction' && a.choice.kind === 'chancery';
+function unordered(state: GameState, a: Action): boolean {
+  if (a.type !== 'locationAction') return false;
+  return a.choice.kind === 'chancery' || (a.choice.kind === 'buildRight' && atChancerySlot1(state));
+}
+
+/** Решается первый слот Канцелярии (там право стройки — одно из действий набора). */
+function atChancerySlot1(state: GameState): boolean {
+  const ctx = state.pending?.kind === 'locationAction' ? state.pending.context : undefined;
+  return ctx?.location === 'chancery' && ctx.slot === 1;
+}
+
+function chanceryBuildRight(): string {
+  const slot = LOCATIONS.chancery.slots[0];
+  return `${slot?.kind === 'chancery' ? slot.buildRightCost : 1} комп → право стройки`;
 }
 
 /**
@@ -81,7 +96,7 @@ export function stepOptions(
   const out: StepOption[] = [];
   const index = new Map<string, number>();
   for (const a of actions) {
-    const anyOrder = unordered(a);
+    const anyOrder = unordered(state, a);
     const left = rest(choiceSteps(state, a), path, anyOrder);
     if (left === null) continue;
     // Упорядоченный выбор (Ратуша: обмен → регион) — только следующий шаг; набор (Канцелярия) — любой.

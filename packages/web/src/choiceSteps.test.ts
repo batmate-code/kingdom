@@ -36,6 +36,19 @@ describe('Окно выбора: шаги вложенного выбора', ()
     expect(second.map((o) => o.label).some((l) => l.includes('зол'))).toBe(true);
   });
 
+  it('Канцелярия: право стройки первым — затем можно взять обмен (партия 30.11)', () => {
+    const s = chancery();
+    s.config = { ...s.config, rules: { ...s.config.rules, buildRightWithoutOptions: true } };
+    s.players[0]!.resources.gold = 10;
+    const legal = getLegalActions(s).filter((a) => a.type === 'locationAction');
+    const build = stepOptions(s, legal, []).find((o) => o.label.includes('право стройки'));
+    expect(build).toBeDefined();
+    expect(build?.action).toBeNull(); // не последний шаг: дальше обмен или «Готово»
+    const second = stepOptions(s, legal, [build!.label]).map((o) => o.label);
+    expect(second).toContain(DONE);
+    expect(second.some((l) => l.includes('руд'))).toBe(true);
+  });
+
   it('Ратуша: сначала обмен, регионы — только на втором шаге', () => {
     const s = chancery();
     s.players[0]!.resources = { gold: 0, blood: 0, ore: 2, compromat: 0 };

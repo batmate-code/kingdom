@@ -65,7 +65,14 @@ export const PROFESSION_ORDER: readonly ProfessionId[] = [
   'spy',
 ];
 
-/** Жетоны профессий локаций: по 2 каждой профессии, всего 10 — по одному на локацию. */
+/**
+ * Пары профессий локаций (автор 30.11): каждая профессия с каждой — 10 пар, по паре на локацию.
+ * Вытеснять во второй слот может рабочий с любой из двух профессий пары.
+ */
+export const LOCATION_PROFESSION_PAIRS: readonly (readonly [ProfessionId, ProfessionId])[] =
+  PROFESSION_ORDER.flatMap((a, i) => PROFESSION_ORDER.slice(i + 1).map((b) => [a, b] as const));
+
+/** Жетоны профессий локаций (до 30.11, professionPairs=false): по 2 каждой, по одному на локацию. */
 export const LOCATION_PROFESSION_TOKENS: readonly ProfessionId[] = PROFESSION_ORDER.flatMap((p) => [
   p,
   p,

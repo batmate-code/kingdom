@@ -8,7 +8,7 @@ function setup(
 ): GameState {
   let s = turnTo(newGame(opts.rules ? { rules: opts.rules } : {}), 0);
   s = edit(s, (d) => {
-    d.locations.mine.professionToken = 'spy';
+    d.locations.mine.professionTokens = ['spy'];
   });
   if (opts.victimProfession) s = setWorker(s, 'p0w0', { profession: opts.victimProfession });
   s = place(s, 'mine', 1, { workerId: 'p0w0' });
@@ -19,6 +19,19 @@ const canDisplaceMine = (s: GameState) =>
   placeActions(s).some((a) => a.location === 'mine' && a.slot === 2 && a.displace);
 
 describe('Вытеснение', () => {
+  it('Пара профессий (автор 30.11): вытесняет рабочий с любой из двух профессий пары', () => {
+    const pair = (profession: 'spy' | 'guard' | 'architect') => {
+      let s = edit(setup(), (d) => {
+        d.locations.mine.professionTokens = ['guard', 'spy'];
+      });
+      s = setWorker(s, 'p1w0', { profession });
+      return canDisplaceMine(s);
+    };
+    expect(pair('spy')).toBe(true);
+    expect(pair('guard')).toBe(true);
+    expect(pair('architect')).toBe(false);
+  });
+
   it('Совпадение профессии и занятый первый слот — можно вытеснить', () => {
     expect(canDisplaceMine(setup())).toBe(true);
   });
@@ -69,7 +82,7 @@ describe('Вытеснение', () => {
   it('Пустой первый слот — вытеснять некого', () => {
     let s = turnTo(newGame(), 1);
     s = edit(s, (d) => {
-      d.locations.mine.professionToken = 'spy';
+      d.locations.mine.professionTokens = ['spy'];
     });
     s = setWorker(s, 'p1w0', { profession: 'spy' });
     expect(canDisplaceMine(s)).toBe(false);
@@ -88,7 +101,7 @@ describe('Вытеснение', () => {
     const own = (allow: boolean) => {
       let s = turnTo(newGame({ rules: { allowDisplaceOwnWorker: allow } }), 0);
       s = edit(s, (d) => {
-        d.locations.mine.professionToken = 'spy';
+        d.locations.mine.professionTokens = ['spy'];
       });
       s = place(s, 'mine', 1, { workerId: 'p0w0' });
       s = setWorker(s, 'p0w1', { profession: 'spy' });

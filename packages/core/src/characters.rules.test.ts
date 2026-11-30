@@ -91,7 +91,7 @@ describe('Персонажи, содержание 0', () => {
   it('Мародёр (автор 24.11): +3 золота за вытеснение чужого рабочего', () => {
     let s = moveWorker(start(), 'p1w0', at('mine'));
     s = edit(s, (d) => {
-      d.locations.mine.professionToken = 'spy';
+      d.locations.mine.professionTokens = ['spy'];
     });
     s = give(s, 'p0w0', 'marauder', 'spy');
     s = place(s, 'mine', 2, { workerId: 'p0w0', displace: true });
@@ -101,7 +101,7 @@ describe('Персонажи, содержание 0', () => {
   it('Мародёр: за вытеснение своего рабочего ничего', () => {
     let s = moveWorker(start(), 'p0w1', at('mine'));
     s = edit(s, (d) => {
-      d.locations.mine.professionToken = 'spy';
+      d.locations.mine.professionTokens = ['spy'];
     });
     s = give(s, 'p0w0', 'marauder', 'spy');
     s = place(s, 'mine', 2, { workerId: 'p0w0', displace: true });
@@ -329,7 +329,7 @@ describe('Персонажи, содержание 2', () => {
     expect(worker(s, 'p0w0')?.position).toEqual(at('mine'));
     expect(res(s, 0).gold).toBe(5);
     s = edit(turnTo(s, 2), (d) => {
-      d.locations.mine.professionToken = 'spy';
+      d.locations.mine.professionTokens = ['spy'];
     });
     s = give(s, 'p2w0', 'bloodsucker', 'spy');
     s = place(s, 'mine', 2, { workerId: 'p2w0', displace: true });
@@ -378,7 +378,7 @@ describe('Персонажи, содержание 2', () => {
     let s = moveWorker(start(), 'p1w0', at('mine'));
     s = edit(s, (d) => {
       d.locations.mine.slot2Locked = true;
-      d.locations.mine.professionToken = 'spy';
+      d.locations.mine.professionTokens = ['spy'];
     });
     s = give(s, 'p0w1', 'bloodsucker');
     expect(placeActions(s).some((a) => a.workerId === 'p0w1' && a.location === 'mine')).toBe(false);

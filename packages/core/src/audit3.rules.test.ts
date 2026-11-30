@@ -103,9 +103,10 @@ describe('Аудит этапа 3 (Бой)', () => {
     while (s.pending?.kind === 'placement') s = act(s, { type: 'pass' });
     s = act(s, { type: 'combatToken', token: 'retreat' }); // p0
     s = act(s, { type: 'combatToken', token: 'decoy' }); // p1
-    s = act(s, { type: 'retreat', to: 'valley' });
-    // p1 победил в Лесу: награда — влияние (у него хватает золота и на Склеп).
+    // p1 победил в Лесу: награда — влияние (у него хватает золота и на Склеп). Автор 30.11:
+    // награда победителя — раньше отступления.
     s = act(s, { type: 'combatReward', choice: 'influence' });
+    s = act(s, { type: 'retreat', to: 'valley' });
     expect(s.pending).toEqual({ kind: 'combatToken', player: 0, region: 'valley' });
     expect(getLegalActions(s).some((a) => a.type === 'combatToken' && a.token === 'retreat')).toBe(
       false,

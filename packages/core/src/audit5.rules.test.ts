@@ -49,7 +49,7 @@ describe('Аудит этапа 5: размещение и вытеснение'
     s = give(s, 'p0w0', 'infiltrator', 'aristocrat');
     s = place(s, 'mine', 1, { workerId: 'p0w0' });
     s = edit(turnTo(s, 2), (d) => {
-      d.locations.mine.professionToken = 'spy';
+      d.locations.mine.professionTokens = ['spy'];
     });
     s = give(s, 'p2w0', 'bloodsucker', 'spy');
     expect(placeActions(s).some((a) => a.location === 'mine' && a.displace)).toBe(false);
@@ -59,7 +59,7 @@ describe('Аудит этапа 5: размещение и вытеснение'
     let s = moveWorker(start(), 'p1w0', at('mine'));
     s = edit(s, (d) => {
       d.locations.mine.slot2Locked = true;
-      d.locations.mine.professionToken = 'spy';
+      d.locations.mine.professionTokens = ['spy'];
     });
     s = give(s, 'p0w0', 'nightHunter', 'aristocrat');
     const actions = placeActions(s).filter((a) => a.workerId === 'p0w0' && a.location === 'mine');
@@ -161,7 +161,7 @@ describe('Аудит этапа 5: Интриган, Комиссар, Обор�
     s = give(s, 'p0w1', 'bloodsucker', 'spy');
     s = moveWorker(s, 'p0w1', { kind: 'hospital' });
     s = edit(s, (d) => {
-      d.locations.lair.professionToken = 'spy';
+      d.locations.lair.professionTokens = ['spy'];
       d.config.rules.allowDisplaceOwnWorker = true;
     });
     s = place(s, 'lair', 1, { workerId: 'p0w0' });

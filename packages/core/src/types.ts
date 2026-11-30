@@ -144,7 +144,8 @@ export interface CombatState {
 
 export interface LocationState {
   /** Жетон профессии локации на этот раунд (открытый). */
-  professionToken: ProfessionId | null;
+  /** Профессии второго слота (автор 30.11: пара; до того — одна). */
+  professionTokens: ProfessionId[];
   /** Второй слот закрыт замком после вытеснения. */
   slot2Locked: boolean;
 }
@@ -216,6 +217,7 @@ export type Task =
   | { t: 'askRetreat'; player: PlayerId; region: RegionId }
   | { t: 'askGarrison'; player: PlayerId; region: RegionId }
   | { t: 'combatOutcome'; region: RegionId }
+  | { t: 'combatAftermath'; region: RegionId }
   | { t: 'askQuestDiscard'; player: PlayerId }
   | { t: 'askQuestScoring'; player: PlayerId }
   /** Конец партии после раскладки квестов. */
@@ -386,7 +388,7 @@ export interface CombatStrength {
 
 export type GameEvent =
   | { type: 'roundStarted'; round: number; firstPlayer: PlayerId }
-  | { type: 'professionTokensDealt'; tokens: Record<LocationId, ProfessionId> }
+  | { type: 'professionTokensDealt'; tokens: Record<LocationId, ProfessionId[]> }
   | {
       type: 'workerPlaced';
       player: PlayerId;

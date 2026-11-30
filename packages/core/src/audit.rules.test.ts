@@ -158,7 +158,7 @@ describe('Данные: числа таблиц против rules.md и изо�
     expect(BUILDINGS.crypt).toMatchObject({ cost: { gold: 2 }, prestige: [1, 3, 8] });
     expect(BUILDINGS.abbey).toMatchObject({ cost: { gold: 4 }, prestige: [4, 4, 4] });
     expect(BUILDINGS.shop).toMatchObject({ cost: { gold: 3, ore: 1 }, prestige: [5, 2, 5] });
-    expect(BUILDINGS.citadel).toMatchObject({ cost: { gold: 7, ore: 3 }, prestige: [10] });
+    expect(BUILDINGS.citadel).toMatchObject({ cost: { gold: 7, ore: 3 }, prestige: [10, 10, 10] }); // автор 30.11: до 3 больших зданий
     const strength = (id: keyof typeof COMBAT_TOKENS) => COMBAT_TOKENS[id].strength;
     // Защита: +1 только при отмене Резни (автор 23.11) — DEFENSE_COUNTER_BONUS.
     expect([strength('attack'), strength('massacre'), strength('defense')]).toEqual([1, 2, 0]);
@@ -195,7 +195,7 @@ describe('Вход в Город: плата при вытеснении и по
   const displaceInCity = (profession: 'spy' | 'aristocrat') => {
     let s = turnTo(newGame(), 0);
     s = edit(s, (d) => {
-      d.locations.chancery.professionToken = profession;
+      d.locations.chancery.professionTokens = [profession];
     });
     s = place(s, 'chancery', 1, { workerId: 'p0w0' });
     expect(s.pending).toMatchObject({ kind: 'placement', player: 1 });
@@ -281,7 +281,7 @@ describe('Бой: ничьи и состав участников', () => {
   it('Вытеснение: вытеснивший считается в бою из первого слота, вытесненный — нет (он в госпитале)', () => {
     let s = turnTo(newGame(), 0);
     s = edit(s, (d) => {
-      d.locations.mine.professionToken = 'spy';
+      d.locations.mine.professionTokens = ['spy'];
     });
     s = place(s, 'mine', 1, { workerId: 'p0w0' });
     s = setWorker(s, 'p1w0', { profession: 'spy' });

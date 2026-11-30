@@ -72,6 +72,8 @@ export interface RuleToggles {
    * (в начале следующего раунда); false — только как велит professionTokensOnce.
    */
   professionTokensReroll: boolean;
+  /** Автор 30.11: на локации пара профессий (10 пар); false — одна профессия, как до 30.11. */
+  professionPairs: boolean;
   /** Автор 24.11: первый круг драфта начинает последний игрок ('last'); 'first' — прежнее. */
   draftStart: 'first' | 'last';
   /**
@@ -110,6 +112,8 @@ export interface GameConfig {
    * до полного размера колоды (см. characterDeck). null — все персонажи (правила).
    */
   characterPool: CharacterId[] | null;
+  /** Имена игроков (автор 30.11): задаются перед партией; пустое — «Игрок N». */
+  playerNames: string[];
 }
 
 export interface GameConfigInput {
@@ -118,6 +122,7 @@ export interface GameConfigInput {
   checkInvariants?: boolean;
   rules?: Partial<RuleToggles>;
   characterPool?: readonly CharacterId[] | null;
+  playerNames?: readonly string[];
 }
 
 /** Допустимые значения строковых переключателей (для проверки ввода в симуляторе и интерфейсе). */
@@ -156,6 +161,7 @@ export const DEFAULT_RULES: RuleToggles = {
   trackBoosts: true,
   professionTokensOnce: true,
   professionTokensReroll: true,
+  professionPairs: true,
   draftStart: 'last',
   draftSize: 'fixed',
   // Автор 23.11: 6 жетонов (по одному каждого вида), возврат каждые 2 раунда — по умолчанию.
@@ -198,6 +204,7 @@ export function resolveConfig(input: GameConfigInput = {}): GameConfig {
     checkInvariants: input.checkInvariants ?? true,
     rules: { ...DEFAULT_RULES, ...input.rules },
     characterPool: input.characterPool ? [...input.characterPool] : null,
+    playerNames: (input.playerNames ?? []).map((n) => n.trim()).slice(0, playerCount),
   };
 }
 
@@ -232,6 +239,7 @@ export const RULE_OPTIONS: Readonly<Record<keyof RuleToggles, readonly RuleOptio
   trackBoosts: [],
   professionTokensOnce: [],
   professionTokensReroll: [],
+  professionPairs: [{ value: false, label: 'Одна профессия на локацию (без пар)' }],
   draftStart: [],
   draftSize: [
     {

@@ -32,6 +32,7 @@ export function newGame(
         influenceModel: 'classic',
         draftStart: 'first',
         professionTokensReroll: false,
+        professionPairs: false,
         executionerAnySlot: false,
         ...config.rules,
       },

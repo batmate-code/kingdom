@@ -1,3 +1,4 @@
+import { playerName } from '@vampire/core';
 import { plotSurcharge, type Action, type Observation, type Worker } from '@vampire/core';
 import {
   BUILDINGS,
@@ -28,7 +29,7 @@ import {
 } from 'react';
 import { PLAYER_COLORS } from '../players';
 import { slotLines } from '../slotLines';
-import { profColor } from '../colors';
+import { profColor, profStyle } from '../colors';
 import { EntryPrice } from '../EntryPrice';
 import { Icon, RichText } from '../Icon';
 import { locName, regionName } from '../labels';
@@ -259,7 +260,7 @@ function LocationCard({
   const x = cx - CARD.width / 2;
   const y = cy - CARD.height / 2;
   const loc = obs.locations[id];
-  const token = loc.professionToken;
+  const tokens = loc.professionTokens;
   const blocked = obs.blocks.some((b) => b.location === id);
   const def = LOCATIONS[id];
   // Центры гнёзд слотов внутри карточки (совпадают с вёрсткой .slot в CSS).
@@ -328,17 +329,24 @@ function LocationCard({
       {sockets.map(([sx, sy], i) => (
         <g key={i}>
           <circle cx={sx} cy={sy} r={34} fill="url(#socket)" stroke={GOLD} strokeWidth={2} />
-          {i === 1 && token && (
-            <circle
-              cx={sx}
-              cy={sy}
-              r={39}
-              fill="none"
-              stroke={profColor(token)}
-              strokeWidth={6}
-              strokeOpacity={0.9}
-            />
-          )}
+          {/* Пара профессий (автор 30.11): кольцо из двух половин — по цвету каждой. */}
+          {i === 1 &&
+            tokens.map((t, k) => (
+              <path
+                key={t}
+                d={
+                  tokens.length === 1
+                    ? `M ${sx - 39} ${sy} a 39 39 0 1 0 78 0 a 39 39 0 1 0 -78 0`
+                    : `M ${sx} ${sy - 39} a 39 39 0 0 ${k} 0 78`
+                }
+                fill="none"
+                stroke={profColor(t)}
+                strokeWidth={6}
+                strokeOpacity={0.9}
+              >
+                <title>{`Вытеснять во второй слот: ${tokens.map((p) => PROFESSIONS[p].name).join(' или ')}`}</title>
+              </path>
+            ))}
           {i === 1 && loc.slot2Locked && (
             <text x={sx} y={sy + 10} textAnchor="middle" className={styles.lockGlyph}>
               ✕
@@ -857,7 +865,7 @@ function InfluenceTrack({ region, obs }: { region: RegionId; obs: Observation })
                   key={`t${pi}`}
                   className={styles.takenDot}
                   style={{ background: PLAYER_COLORS[pi] }}
-                  title={`Игрок ${pi + 1} уже получил эту награду`}
+                  title={`${playerName(pi)} уже получил эту награду`}
                 />,
               );
             }
@@ -1036,10 +1044,13 @@ function Magnified({ hovered, obs }: { hovered: Hovered; obs: Observation }) {
   const ownW = hovered.kind === 'location' ? CARD.width / 2 : HEX_R;
   const halfW = (hovered.kind === 'location' ? CARD.width / 2 : HEX_R) * k + 12;
   const halfH = (hovered.kind === 'location' ? CARD.height / 2 : HEX_R) * k + 12;
+  // Таверна: под увеличенной карточкой — пул (автор 30.11), его высота тоже должна поместиться.
+  const pool = hovered.kind === 'location' && hovered.id === 'tavern';
+  const below = pool ? (TAVERN_POOL_H + 10) * k : 0;
   // Сбоку от объекта: справа, если помещается, иначе слева — не закрывает гнёзда под курсором.
   const right = cx + ownW + 16 + halfW;
   const x = right + halfW <= VIEW.width ? right : cx - ownW - 16 - halfW;
-  const y = Math.min(Math.max(cy, halfH), VIEW.height - halfH);
+  const y = Math.min(Math.max(cy, halfH), VIEW.height - halfH - below);
   return (
     <g
       data-no-motion
@@ -1052,7 +1063,44 @@ function Magnified({ hovered, obs }: { hovered: Hovered; obs: Observation }) {
       ) : (
         <Plot id={hovered.id} obs={obs} />
       )}
+      {pool && <TavernPool obs={obs} x={cx - CARD.width / 2} y={cy + CARD.height / 2 + 10} />}
     </g>
+  );
+}
+
+/** Высота блока пула Таверны под увеличенной карточкой. */
+const TAVERN_POOL_H = 165;
+
+/** Пул Таверны: персонажи и профессии, оставшиеся после драфта, — их и меняют в Таверне. */
+function TavernPool({ obs, x, y }: { obs: Observation; x: number; y: number }) {
+  return (
+    <>
+      <rect
+        x={x}
+        y={y}
+        width={CARD.width}
+        height={TAVERN_POOL_H}
+        rx={12}
+        fill="url(#cardFill)"
+        stroke={GOLD}
+        strokeWidth={2}
+      />
+      <Html x={x} y={y} w={CARD.width} h={TAVERN_POOL_H} className={styles.pool}>
+        <b>Пул Таверны</b>
+        <div>
+          {obs.offer.characters.map((c) => CHARACTERS[c].name).join(', ') || 'персонажей нет'}
+        </div>
+        <div className={styles.poolProfs}>
+          {obs.offer.professions.length
+            ? obs.offer.professions.map((p) => (
+                <span key={p} style={profStyle(p)}>
+                  {PROFESSIONS[p].name}
+                </span>
+              ))
+            : 'профессий нет'}
+        </div>
+      </Html>
+    </>
   );
 }
 
