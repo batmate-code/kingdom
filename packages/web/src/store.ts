@@ -19,6 +19,7 @@ import { eventText } from './labels';
 import { inviteFrom } from './online/invite';
 import type { UndoVote } from './online/protocol';
 import { newKey } from './online/keys';
+import { chooseInWorker } from './botClient';
 
 /**
  * Кто сидит в кресле: человек за этим компьютером, гость по ссылке (онлайн, ходит через хоста),
@@ -131,11 +132,26 @@ export function undoIndex(history: readonly Snapshot[], seat: number): number {
 
 export type { UndoVote } from './online/protocol';
 
+interface SeatBot {
+  bot: Bot;
+  seat: string;
+  seed: number;
+}
+
+function makeBot(seat: string, seed: number): SeatBot | null {
+  const bot = BOT_FACTORIES[seat]?.(seed);
+  return bot ? { bot, seat, seed } : null;
+}
+
+/** Партия, для которой бот уже думает в фоне: повторный вызов не запускает второй расчёт. */
+let thinkingFor: GameState | null = null;
+
 interface GameStore {
   state: GameState | null;
   history: Snapshot[];
   seats: Seat[];
-  bots: (Bot | null)[];
+  /** Боты по креслам: сам бот (для расчёта на месте) и имя с зерном — для фонового потока. */
+  bots: (SeatBot | null)[];
   log: LogLine[];
   error: string | null;
   /** Последний ход бота с размещением или постройкой — подсвечивается на поле. */
@@ -238,11 +254,7 @@ export const useGame = create<GameStore>((set, get) => ({
 
   start(seats, seed, rules = {}) {
     const { state, events } = createGameWithEvents({ playerCount: seats.length, rules }, seed);
-    const bots = seats.map((seat, i) => {
-      if (seat === 'human') return null;
-      const factory = BOT_FACTORIES[seat];
-      return factory ? factory(seed * 31 + i) : null;
-    });
+    const bots = seats.map((seat, i) => (seat === 'human' ? null : makeBot(seat, seed * 31 + i)));
     const invites = seats.flatMap((seat, i) =>
       seat === 'guest' ? [{ seat: i, key: newKey() }] : [],
     );
@@ -324,10 +336,25 @@ export const useGame = create<GameStore>((set, get) => ({
     const { state, bots } = get();
     const player = state?.pending?.player;
     if (!state || player === undefined) return false;
-    const bot = bots[player];
-    if (!bot) return false;
-    const action = bot.chooseAction(getObservation(state, player), getLegalActions(state));
-    get().act(action, false);
+    const seatBot = bots[player];
+    if (!seatBot) return false;
+    // Уже думает над этой позицией — второй расчёт не нужен.
+    if (thinkingFor === state) return true;
+    const observation = getObservation(state, player);
+    const legal = getLegalActions(state);
+    // Браузер: бот думает в фоновом потоке, страница не замирает (поле двигается и зумится).
+    const remote = chooseInWorker(seatBot.seat, seatBot.seed, observation, legal);
+    if (remote) {
+      thinkingFor = state;
+      void remote.then((action) => {
+        if (thinkingFor === state) thinkingFor = null;
+        // Пока бот думал, партия могла измениться (отмена, новая партия) — ход уже не к месту.
+        if (!action || get().state !== state) return;
+        get().act(action, false);
+      });
+      return true;
+    }
+    get().act(seatBot.bot.chooseAction(observation, legal), false);
     return true;
   },
 
@@ -500,7 +527,7 @@ try {
     // Гость по ссылке не подхватывает своё сохранение: его партия — у хоста.
     if (compatible && saved.state && !isGuestPage()) {
       const bots = saved.seats.map((seat, i) =>
-        seat === 'human' ? null : (BOT_FACTORIES[seat]?.(saved.state!.round * 31 + i) ?? null),
+        seat === 'human' ? null : makeBot(seat, saved.state!.round * 31 + i),
       );
       // Счётчики id продолжаются после перезагрузки: иначе новые итоги боёв получат id уже
       // просмотренных и окно итогов их не покажет.

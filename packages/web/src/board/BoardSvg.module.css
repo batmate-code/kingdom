@@ -5,6 +5,8 @@
   font-family: 'Cormorant SC', 'Forum', Georgia, serif;
   /* Щипок и перетаскивание пальцем — зум поля (zoom.ts), а не прокрутка страницы. */
   touch-action: none;
+  /* Во время жеста двигается картинка поля целиком (zoom.ts: cssBetween) — от левого верхнего угла. */
+  transform-origin: 0 0;
 }
 
 /* Кнопки зума поля: правый нижний угол. Родитель поля — position: relative. */

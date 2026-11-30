@@ -39,6 +39,8 @@ const BUILD_ID = Date.now().toString(36);
 
 export default defineConfig({
   plugins: [react(), agentGames()],
+  // Боты в фоновом потоке (src/botWorker.ts) — ES-модулем, как и сама игра.
+  worker: { format: 'es' },
   define: { 'import.meta.env.VITE_BUILD_ID': JSON.stringify(BUILD_ID) },
   // Онлайн-проверка с другом: собранная версия (`vite preview`) через временный https-туннель
   // Cloudflare (адрес *.trycloudflare.com). Постоянный сервер — Render (*.onrender.com, render.yaml).

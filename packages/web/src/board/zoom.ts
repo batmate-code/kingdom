@@ -6,6 +6,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type MouseEvent,
@@ -71,17 +72,52 @@ export function panBy(z: Zoom, dx: number, dy: number, scr: Screen): Zoom {
 
 type Pt = { x: number; y: number };
 
-/** Жесты поля: возвращает зум, обработчики для <svg> и кнопки «+», «−», «весь экран». */
+/**
+ * CSS-трансформация картинки поля, которая из нарисованного зума `from` даёт вид `to`.
+ * Точка на экране (от левого верхнего угла поля): s·(k·q + t − x0); отсюда масштаб r = k₂/k₁
+ * и сдвиг s·(t₂ − r·t₁ − x0·(1 − r)).
+ */
+export function cssBetween(from: Zoom, to: Zoom, scr: Screen): string {
+  const r = to.k / from.k;
+  const bx = scr.s * (to.x - r * from.x - scr.x0 * (1 - r));
+  const by = scr.s * (to.y - r * from.y - scr.y0 * (1 - r));
+  return `translate(${bx}px, ${by}px) scale(${r})`;
+}
+
+/** Колёсико затихло — столько мс, и поле перерисовывается в итоговом положении. */
+const WHEEL_SETTLE_MS = 150;
+
+/**
+ * Жесты поля: возвращает зум, обработчики для <svg> и кнопки «+», «−», «весь экран».
+ * Поле тяжёлое (сотни элементов, фильтры теней): перерисовывать его на каждый сдвиг пальца
+ * — 50–150 мс на кадр на телефоне. Поэтому во время жеста двигается готовая картинка поля
+ * (CSS-трансформация, считает видеокарта), а SVG перерисовывается один раз — когда жест кончился.
+ */
 export function useBoardZoom(svg: RefObject<SVGSVGElement | null>) {
   const [zoom, setZoom] = useState<Zoom>(NO_ZOOM);
+  /** Вид во время жеста (ещё не нарисованный в SVG). */
+  const live = useRef<Zoom>(NO_ZOOM);
+  /** Размер и место поля на экране — замер в начале жеста: трансформация меняет его рамку. */
+  const box = useRef<DOMRect | null>(null);
+  const frame = useRef(0);
+  const wheelTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const pointers = useRef(new Map<number, Pt>());
   const drag = useRef({ moved: false, start: { x: 0, y: 0 } });
 
+  // Нарисован новый зум — картинку поля вернуть на место (в одном кадре, без мигания).
+  useLayoutEffect(() => {
+    live.current = zoom;
+    if (svg.current) {
+      svg.current.style.transform = '';
+      svg.current.style.willChange = '';
+    }
+  }, [zoom, svg]);
+
   const measure = useCallback(() => {
-    const r = svg.current?.getBoundingClientRect();
+    const r = box.current ?? svg.current?.getBoundingClientRect() ?? null;
     return { rect: r, scr: screenOf(r?.width ?? 0, r?.height ?? 0) };
   }, [svg]);
-  /** Точка экрана → координаты viewBox. */
+  /** Точка экрана → координаты viewBox (в нарисованном виде, без трансформации жеста). */
   const toView = useCallback(
     (p: Pt) => {
       const { rect, scr } = measure();
@@ -92,6 +128,30 @@ export function useBoardZoom(svg: RefObject<SVGSVGElement | null>) {
     },
     [measure],
   );
+  const begin = useCallback(() => {
+    if (!box.current) box.current = svg.current?.getBoundingClientRect() ?? null;
+  }, [svg]);
+  /** Показать вид жеста: одна CSS-трансформация на кадр. */
+  const show = useCallback(
+    (next: Zoom) => {
+      live.current = next;
+      if (frame.current) return;
+      frame.current = requestAnimationFrame(() => {
+        frame.current = 0;
+        const el = svg.current;
+        if (!el) return;
+        // Готовый растр поля масштабируется видеокартой, без перерастрирования на каждом кадре.
+        el.style.willChange = 'transform';
+        el.style.transform = cssBetween(zoom, live.current, measure().scr);
+      });
+    },
+    [svg, zoom, measure],
+  );
+  /** Жест кончился: нарисовать итог в SVG. */
+  const commit = useCallback(() => {
+    box.current = null;
+    setZoom(live.current);
+  }, []);
 
   // Колёсико — только с preventDefault, иначе прокрутится страница: слушатель не пассивный.
   useEffect(() => {
@@ -99,16 +159,20 @@ export function useBoardZoom(svg: RefObject<SVGSVGElement | null>) {
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
+      begin();
+      // Точка экрана в единицах viewBox одна и та же в нарисованном виде и в виде жеста.
       const p = toView({ x: e.clientX, y: e.clientY });
-      const { scr } = measure();
-      setZoom((z) => zoomAt(z, Math.exp(-e.deltaY * 0.0015), p.x, p.y, scr));
+      show(zoomAt(live.current, Math.exp(-e.deltaY * 0.0015), p.x, p.y, measure().scr));
+      clearTimeout(wheelTimer.current);
+      wheelTimer.current = setTimeout(commit, WHEEL_SETTLE_MS);
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
-  }, [svg, toView, measure]);
+  }, [svg, toView, measure, begin, show, commit]);
 
   const handlers = {
     onPointerDown(e: PointerEvent<SVGSVGElement>) {
+      begin();
       pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pointers.current.size === 1)
         drag.current = { moved: false, start: { x: e.clientX, y: e.clientY } };
@@ -126,26 +190,28 @@ export function useBoardZoom(svg: RefObject<SVGSVGElement | null>) {
           d.moved = true;
           e.currentTarget.setPointerCapture(e.pointerId);
         }
-        setZoom((z) => panBy(z, (cur.x - prev.x) / scr.s, (cur.y - prev.y) / scr.s, scr));
+        show(panBy(live.current, (cur.x - prev.x) / scr.s, (cur.y - prev.y) / scr.s, scr));
       } else {
         const other = [...pointers.current].find(([id]) => id !== e.pointerId)?.[1];
         if (other) {
           const factor =
             Math.hypot(cur.x - other.x, cur.y - other.y) /
             (Math.hypot(prev.x - other.x, prev.y - other.y) || 1);
-          const mid = toView({ x: (cur.x + other.x) / 2, y: (cur.y + other.y) / 2 });
           const dx = (cur.x - prev.x) / 2 / scr.s;
           const dy = (cur.y - prev.y) / 2 / scr.s;
-          setZoom((z) => zoomAt(panBy(z, dx, dy, scr), factor, mid.x, mid.y, scr));
+          const mid = toView({ x: (cur.x + other.x) / 2, y: (cur.y + other.y) / 2 });
+          show(zoomAt(panBy(live.current, dx, dy, scr), factor, mid.x, mid.y, scr));
         }
       }
       pointers.current.set(e.pointerId, cur);
     },
     onPointerUp(e: PointerEvent<SVGSVGElement>) {
       pointers.current.delete(e.pointerId);
+      if (pointers.current.size === 0) commit();
     },
     onPointerCancel(e: PointerEvent<SVGSVGElement>) {
       pointers.current.delete(e.pointerId);
+      if (pointers.current.size === 0) commit();
     },
     /** После перетаскивания клик не выставляет рабочего и не выбирает цель. */
     onClickCapture(e: MouseEvent) {
