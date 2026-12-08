@@ -56,7 +56,8 @@ describe('Симулятор', () => {
     });
     expect(summary.games).toBe(5);
     expect(summary.errors).toBe(0);
-    expect(summary.winRateBySeat.reduce((a, b) => a + b, 0)).toBeCloseTo(1);
+    // v2: партии, выигранные Правителем, ни одному креслу победу не дают.
+    expect(summary.winRateBySeat.reduce((a, b) => a + b, 0) + summary.rulerWinRate).toBeCloseTo(1);
     const csv = toCsv(results).trim().split('\n');
     expect(csv).toHaveLength(6);
     expect(csv[0]).toBe(
@@ -71,7 +72,16 @@ describe('Симулятор', () => {
   });
 
   it('Сводка: ничья делит победу поровну, партии с ошибкой не считаются', () => {
-    const base = { playerCount: 2, bots: ['x', 'y'], actions: 1, ms: 1, scores: [] };
+    const base = {
+      playerCount: 2,
+      bots: ['x', 'y'],
+      actions: 1,
+      ms: 1,
+      scores: [],
+      rulerWon: false,
+      rulerVp: null,
+      round: 6,
+    };
     const results: GameResult[] = [
       { ...base, seed: 1, winners: [0, 1], error: null },
       { ...base, seed: 2, winners: [0], error: null },
@@ -80,6 +90,19 @@ describe('Симулятор', () => {
     const s = summarize(results, 2);
     expect(s).toMatchObject({ games: 3, errors: 1, draws: 1 });
     expect(s.winRateBySeat).toEqual([0.75, 0.25]);
+  });
+
+  it('Сводка v2: партия, выигранная Правителем, никому из кресел победу не даёт', () => {
+    const base = { playerCount: 2, bots: ['x', 'y'], actions: 1, ms: 1, scores: [], error: null };
+    const s = summarize(
+      [
+        { ...base, seed: 1, winners: [], rulerWon: true, rulerVp: 15, round: 4 },
+        { ...base, seed: 2, winners: [1], rulerWon: false, rulerVp: 9, round: 6 },
+      ],
+      2,
+    );
+    expect(s.winRateBySeat).toEqual([0, 0.5]);
+    expect(s).toMatchObject({ rulerWinRate: 0.5, avgRulerVp: 12, avgRulerWinRound: 4 });
   });
 
   it('CSV экранирует запятые и кавычки в тексте ошибки', () => {
@@ -92,6 +115,9 @@ describe('Симулятор', () => {
         ms: 0,
         scores: [],
         winners: [],
+        rulerWon: false,
+        rulerVp: null,
+        round: 6,
         error: 'плохо, "очень"',
       },
     ]);

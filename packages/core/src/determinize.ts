@@ -1,4 +1,9 @@
-import { COMBAT_TOKEN_ORDER, QUEST_CARDS } from '@vampire/data';
+import {
+  BATTLE_CARD_ORDER,
+  BATTLE_CARD_REGIONS,
+  COMBAT_TOKEN_ORDER,
+  QUEST_CARDS,
+} from '@vampire/data';
 import { characterDeck } from './config';
 import { randomInt, seedToState, shuffleInPlace } from './rng';
 import type { GameState, Observation } from './types';
@@ -72,6 +77,22 @@ export function determinize(obs: Observation, seed: number): GameState {
     };
   }
 
+  // Правитель: закрытые карты битвы — случайные из не вскрытых в этом раунде.
+  let ruler: GameState['ruler'] = null;
+  if (obs.ruler) {
+    const shown = Object.values(obs.ruler.battle);
+    const unseen = BATTLE_CARD_ORDER.filter((c) => !shown.includes(c));
+    shuffleInPlace(holder, unseen);
+    const battle = { ...obs.ruler.battle };
+    for (const r of BATTLE_CARD_REGIONS) {
+      if (battle[r] !== undefined || obs.ruler.strength[r] === undefined) continue;
+      const card = unseen.shift();
+      if (!card) throw new Error('Не хватает карт битвы для догадки');
+      battle[r] = card;
+    }
+    ruler = { ...obs.ruler, battle };
+  }
+
   return {
     config: { ...obs.config, checkInvariants: false },
     round: obs.round,
@@ -99,6 +120,7 @@ export function determinize(obs: Observation, seed: number): GameState {
     tasks: obs.tasks,
     pending: obs.pending,
     quests,
+    ruler,
     rng: holder.rng,
   };
 }

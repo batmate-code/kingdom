@@ -75,6 +75,8 @@ export interface CombatReport {
   /** Силы без отступивших (как считает ядро). */
   strengths: CombatStrength[];
   winner: PlayerId | null;
+  /** v2: карта битвы и места (Лес и Долина с Правителем). */
+  battle?: Omit<Extract<GameEvent, { type: 'battleResolved' }>, 'type' | 'region' | 'strengths'>;
 }
 
 /** Собрать итоги боёв из событий хода (жетоны вскрываются раньше, чем бой разрешается). */
@@ -86,7 +88,12 @@ function collectCombat(
 ): { combatReports: CombatReport[]; revealed: Partial<Record<RegionId, CombatPlay[]>> } {
   let r = reports;
   let v = revealed;
+  let battle: CombatReport['battle'];
   for (const e of events) {
+    if (e.type === 'battleResolved') {
+      const { type: _t, region: _r, strengths: _s, ...rest } = e;
+      battle = rest;
+    }
     if (e.type === 'combatTokensRevealed') v = { ...v, [e.region]: e.plays };
     if (e.type === 'combatResolved' && e.strengths.length > 0) {
       r = [
@@ -98,9 +105,11 @@ function collectCombat(
           plays: v[e.region] ?? [],
           strengths: e.strengths,
           winner: e.winner,
+          ...(battle ? { battle } : {}),
         },
       ];
     }
+    if (e.type === 'combatResolved') battle = undefined;
     if (e.type === 'roundStarted') v = {};
   }
   return { combatReports: r, revealed: v };

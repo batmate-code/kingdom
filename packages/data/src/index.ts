@@ -9,3 +9,4 @@ export * from './effects';
 export * from './game';
 export * from './reverseInfluence';
 export * from './kompromatQuests';
+export * from './ruler';

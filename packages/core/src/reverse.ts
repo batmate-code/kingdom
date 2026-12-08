@@ -13,6 +13,8 @@ export function isReverse(state: Pick<GameState, 'config'>): boolean {
 
 /** Нижний предел влияния: 0 в обычной игре, −4 в эксперименте. */
 export function influenceMin(state: Pick<GameState, 'config'>): number {
+  // v2 (автор 8.12, п. 85): спуска по треку нет.
+  if (state.config.rules.conflictModel === 'ruler') return 0;
   return isReverse(state) ? REVERSE_TRACK.min : 0;
 }
 

@@ -1,4 +1,5 @@
 import type {
+  BattleCardId,
   BuildingId,
   CharacterId,
   CombatTokenId,
@@ -337,6 +338,8 @@ export type Action =
 /** Причина изменения ресурсов (для журнала и статистики). */
 export type ResourceReason =
   | 'location'
+  /** v2: награда за место на карте битвы. */
+  | 'battle'
   /** Квесты компромата: стартовые карты. */
   | 'questStart'
   | 'lairStash'
@@ -385,6 +388,22 @@ export interface CombatStrength {
   player: PlayerId;
   strength: number;
   workers: number;
+}
+
+/** Место в конфликте с картой битвы: игрок, Правитель или пусто (ничья аннулирует место). */
+export type BattlePlace = PlayerId | 'ruler' | null;
+
+/**
+ * v2 (conflictModel = 'ruler'): Правитель. Сила по регионам открыта с начала раунда, карты битвы
+ * закрыты до разрешения (`revealed`).
+ */
+export interface RulerState {
+  vp: number;
+  /** Правитель дошёл до порога: партия окончена, все игроки проиграли. */
+  won: boolean;
+  strength: Partial<Record<RegionId, number>>;
+  battle: Partial<Record<RegionId, BattleCardId>>;
+  revealed: RegionId[];
 }
 
 export type GameEvent =
@@ -510,6 +529,17 @@ export type GameEvent =
       tier: QuestTier | 0;
       reward: QuestReward;
     }
+  | {
+      type: 'battleResolved';
+      region: RegionId;
+      card: BattleCardId;
+      rulerStrength: number;
+      rulerWorkers: number;
+      strengths: CombatStrength[];
+      places: BattlePlace[];
+    }
+  | { type: 'rulerVp'; vp: number; total: number; reason: 'round' | 'battle' }
+  | { type: 'rulerWon'; vp: number }
   | { type: 'gameOver' };
 
 export interface GameState {
@@ -558,6 +588,8 @@ export interface GameState {
   pending: Decision | null;
   /** Квесты компромата (kompromatQuests); null — выключены. */
   quests: QuestState | null;
+  /** v2: Правитель (conflictModel = 'ruler'); null — прежний бой жетонами. */
+  ruler: RulerState | null;
   /** Состояние генератора случайных чисел. Скрыто от игроков. */
   rng: number;
 }
@@ -607,6 +639,8 @@ export interface Observation {
     scored: QuestScore[][];
     done: boolean[];
   } | null;
+  /** Правитель: карты битвы видны только вскрытые. */
+  ruler: RulerState | null;
 }
 
 export interface ApplyResult {

@@ -61,7 +61,8 @@ describe('Квесты компромата: карты = компромат', (
 
   it('партия случайными ходами доходит до конца: раскладка квестов, инварианты целы', () => {
     for (const seed of [1, 2, 3]) {
-      let s = createGame({}, seed);
+      // Раскладка квестов — в конце 6-го раунда; Правитель у случайных ходов выиграл бы раньше.
+      let s = createGame({ rules: { conflictModel: 'tokens' } }, seed);
       let rng = seed;
       for (let i = 0; i < 5000 && s.phase !== 'gameOver'; i++) {
         const legal = getLegalActions(s);

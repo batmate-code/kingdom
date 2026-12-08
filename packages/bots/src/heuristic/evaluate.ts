@@ -1,5 +1,6 @@
 import {
   atBuildingLimit,
+  battlePlaces,
   cityEntryPrice,
   combatStrengths,
   getScores,
@@ -14,6 +15,8 @@ import {
   type Phase,
 } from '@vampire/core';
 import {
+  BATTLE_CARD_ORDER,
+  BATTLE_CARDS,
   BUILDINGS,
   BUILDING_ORDER,
   CHARACTERS,
@@ -21,6 +24,7 @@ import {
   PRESTIGE_TRACK,
   REGION_ORDER,
   REVERSE_TRACK,
+  RULER,
   TRACKS,
   UPKEEP_TIERS,
   type CharacterId,
@@ -242,6 +246,21 @@ export function playerValue(state: GameState, player: PlayerId, w: Weights = WEI
       const strengths = combatStrengths(state, region);
       const mine = strengths.find((s) => s.player === player);
       if (!mine) continue;
+      const rulerStrength = state.ruler?.strength[region];
+      if (state.ruler && rulerStrength !== undefined) {
+        // v2: карта битвы закрыта — ожидание по колоде (карту из determinize не подсматриваем).
+        const shown = state.ruler.revealed.flatMap((r) => state.ruler?.battle[r] ?? []);
+        const deck = BATTLE_CARD_ORDER.filter((c) => !shown.includes(c));
+        const side = { strength: rulerStrength, workers: RULER.workers };
+        let sum = 0;
+        for (const c of deck) {
+          const places = battlePlaces(BATTLE_CARDS[c].criterion, strengths, side);
+          if (places[0] === player) sum += w.combatWinValue;
+          else if (places[1] === player) sum += w.battleSecondValue;
+        }
+        value += sum / Math.max(1, deck.length);
+        continue;
+      }
       const rivals = strengths.filter((s) => s.player !== player);
       const chance =
         rivals.length === 0
@@ -283,11 +302,17 @@ export function playerValue(state: GameState, player: PlayerId, w: Weights = WEI
 
 /** Оценка для игрока: своя ценность против сильнейшего и среднего соперника. */
 export function evaluate(state: GameState, player: PlayerId, w: Weights = WEIGHTS): number {
+  // v2: победа Правителя — проигрыш всех; у порога его очки дороги каждому.
+  const ruler = state.ruler;
+  if (ruler?.won) return -w.rulerWonPenalty;
+  const pressure = ruler
+    ? Math.max(0, ruler.vp - (RULER.vpTarget - w.rulerPressureWindow)) * w.rulerPressure
+    : 0;
   const values = state.players.map((_, i) => playerValue(state, i, w));
   const mine = values[player] ?? 0;
   const rivals = values.filter((_, i) => i !== player);
-  if (rivals.length === 0) return mine;
+  if (rivals.length === 0) return mine - pressure;
   const best = Math.max(...rivals);
   const mean = rivals.reduce((a, b) => a + b, 0) / rivals.length;
-  return mine - w.versusBest * best - w.versusMean * mean;
+  return mine - w.versusBest * best - w.versusMean * mean - pressure;
 }

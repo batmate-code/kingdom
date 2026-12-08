@@ -63,6 +63,15 @@ export const WEIGHTS = {
   combatSharpness: 1.2,
   /** Вероятность победы без соперников. */
   combatUncontested: 0.95,
+  /** v2: второе место на карте битвы (ресурсы карты), в ПО. */
+  battleSecondValue: 0.25,
+  /**
+   * v2: Правитель у порога — все проиграют. За каждое его очко ближе rulerPressureWindow к порогу
+   * оценка снижается на rulerPressure; победа Правителя — rulerWonPenalty.
+   */
+  rulerPressure: 0.5,
+  rulerPressureWindow: 6,
+  rulerWonPenalty: 50,
 
   /** Будущая ценность зданий за весь остаток партии. */
   building: { crypt: 0.3, abbey: 0.3, shop: 0.5, citadel: 1, obelisk: 0.4 },

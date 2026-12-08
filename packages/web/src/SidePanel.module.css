@@ -721,3 +721,17 @@
 .profLegend .prof {
   cursor: help;
 }
+
+/* v2: полоса Правителя над вкладками игроков. */
+.ruler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+  margin-bottom: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(120, 20, 30, 0.12);
+  font-size: 12px;
+  cursor: help;
+}

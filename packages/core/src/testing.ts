@@ -34,6 +34,8 @@ export function newGame(
         professionTokensReroll: false,
         professionPairs: false,
         executionerAnySlot: false,
+        // v2: бой жетонами v1.0 — новые правила Правителя проверяются в ruler.rules.test.ts.
+        conflictModel: 'tokens',
         ...config.rules,
       },
     },

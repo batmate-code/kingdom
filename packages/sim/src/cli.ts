@@ -236,6 +236,11 @@ const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 console.log(`Партий: ${summary.games}, ошибок: ${summary.errors}, ничьих: ${summary.draws}`);
 console.log(`Боты: ${args.bots.join(', ')}; правила: ${JSON.stringify(args.rules)}`);
 console.log(`Победы по креслам: ${summary.winRateBySeat.map(pct).join(' / ')}`);
+if (summary.avgRulerVp > 0) {
+  console.log(
+    `Правитель: побед ${pct(summary.rulerWinRate)} (в среднем в ${summary.avgRulerWinRound.toFixed(1)}-м раунде), очков ${summary.avgRulerVp.toFixed(1)}`,
+  );
+}
 console.log(
   `Средние ПО: ${summary.avgVp.toFixed(2)}, ходов за партию: ${summary.avgActions.toFixed(0)}`,
 );

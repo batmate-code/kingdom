@@ -104,8 +104,9 @@ export function buildOptions(
   const taken = new Set(state.buildings.map((b) => b.plot));
   const out: BuildChoice[] = [];
   for (const building of BUILDING_ORDER) {
-    // Обелиск — только в эксперименте обратных треков; право отметки −4 — только на Обелиск.
-    if (building === 'obelisk' && !isReverse(state)) continue;
+    // Обелиск — только в эксперименте обратных треков (и не в v2, п. 85); право отметки −4 — только на Обелиск.
+    const noObelisk = !isReverse(state) || state.config.rules.conflictModel === 'ruler';
+    if (building === 'obelisk' && noObelisk) continue;
     if (source.kind === 'obelisk' && building !== 'obelisk') continue;
     if (atBuildingLimit(state, player, building)) continue;
     for (const region of regions) {

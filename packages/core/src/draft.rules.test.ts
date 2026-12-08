@@ -195,7 +195,8 @@ describe('Персонажи между раундами', () => {
   });
 
   it('Колоды хватает на 6 раундов по 5 (лишние карты остаются в колоде)', () => {
-    let s = createGame({ playerCount: 3 }, 8);
+    // Все пасуют — Правитель выиграл бы к 3-му раунду; проверяем ход раундов без него.
+    let s = createGame({ playerCount: 3, rules: { conflictModel: 'tokens' } }, 8);
     for (let round = 1; round <= 6; round++) {
       expect(s.round).toBe(round);
       expect(s.offer.characters).toHaveLength(5);

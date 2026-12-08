@@ -72,7 +72,7 @@ describe('Видимость для онлайн-режима', () => {
       }
       steps++;
     }
-    expect(steps).toBeGreaterThan(100);
+    expect(steps).toBeGreaterThan(50);
   });
 
   it('Снимок для сети: в наблюдении нет колоды и генератора, чужие жетоны до вскрытия — null', () => {

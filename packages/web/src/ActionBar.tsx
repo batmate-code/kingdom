@@ -14,10 +14,12 @@ import { useEffect, useMemo } from 'react';
 import styles from './ActionBar.module.css';
 import { Icon, RichText, type IconName } from './Icon';
 
-/** События, после которых ход уже закончился (конец раунда, вскрытие жетонов). */
+/** События, после которых ход уже закончился (конец раунда, вскрытие жетонов или карты битвы). */
 const STOP: ReadonlySet<GameEvent['type']> = new Set([
   'roundStarted',
   'combatTokensRevealed',
+  // v2: вскрытие карты битвы — дальше скрытое.
+  'battleResolved',
   'workerReturned',
 ]);
 

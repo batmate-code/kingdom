@@ -53,8 +53,11 @@ export function GameOverModal({
   const tiedOnVp = top !== undefined && ladder.some((s) => s.rank > 1 && s.vp === top.vp);
   const viewerWon = winners.some((s) => s.player === viewer);
 
-  const headline =
-    winners.length > 1
+  // v2: Правитель дошёл до порога — проиграли все (п. 90).
+  const rulerWon = state.ruler?.won === true;
+  const headline = rulerWon
+    ? `Победил Правитель (${state.ruler?.vp ?? 0} очков) — все проиграли`
+    : winners.length > 1
       ? `Ничья: ${winners.map((s) => who(s.player, viewer)).join(' и ')}`
       : top
         ? top.player === viewer
@@ -72,12 +75,16 @@ export function GameOverModal({
       >
         <div className={round.kicker}>Партия окончена · {state.config.rounds} раундов</div>
         <h2
-          className={`${round.round} ${viewerWon ? styles.won : ''}`}
-          style={top && winners.length === 1 ? { color: PLAYER_COLORS[top.player] } : undefined}
+          className={`${round.round} ${viewerWon && !rulerWon ? styles.won : ''}`}
+          style={
+            top && !rulerWon && winners.length === 1
+              ? { color: PLAYER_COLORS[top.player] }
+              : undefined
+          }
         >
           {headline}
         </h2>
-        {top && (
+        {top && !rulerWon && (
           <div className={styles.sub}>
             {top.vp} ПО
             {tiedOnVp && winners.length === 1 ? ' · при равных ПО решил престиж' : ''}

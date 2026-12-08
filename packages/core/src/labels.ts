@@ -7,9 +7,11 @@ import type {
   GameEvent,
   GameState,
   LocationChoice,
+  PlayerId,
   Worker,
 } from './types';
 import {
+  BATTLE_CARDS,
   BUILDINGS,
   CHARACTERS,
   COMBAT_TOKENS,
@@ -18,6 +20,7 @@ import {
   PROFESSIONS,
   REGIONS,
   REVERSE_TRACK,
+  type BattleCriterion,
   type BuildingId,
   type LocationId,
   type RegionId,
@@ -321,6 +324,26 @@ export function decisionTitle(s: View): string {
   }
 }
 
+/** Условие победы карты битвы (v2). */
+export function battleCriterionText(c: BattleCriterion): string {
+  switch (c.kind) {
+    case 'maxStrength':
+      return 'больше всех силы';
+    case 'minStrength':
+      return 'меньше всех силы';
+    case 'closest':
+      return `сила ближе всех к ${c.target}`;
+    case 'maxWorkers':
+      return 'больше всех рабочих';
+  }
+}
+
+/** Место на карте битвы: игрок, Правитель или «ничья». */
+function placeName(p: PlayerId | 'ruler' | null | undefined): string {
+  if (p === 'ruler') return 'Правитель';
+  return p === null || p === undefined ? 'ничья' : playerName(p);
+}
+
 /** Событие журнала по-русски (null — не показывать). */
 export function eventText(s: View, e: GameEvent): string | null {
   switch (e.type) {
@@ -341,7 +364,17 @@ export function eventText(s: View, e: GameEvent): string | null {
     case 'combatTokensRevealed':
       return `Бой ${regionName(e.region)}: ${e.plays.map((p) => `${playerName(p.player)} — ${COMBAT_TOKENS[p.token].name}`).join(', ')}`;
     case 'combatResolved':
+      // v2: исход конфликта с картой битвы описывает battleResolved (там и Правитель).
+      if (s.config?.rules.conflictModel === 'ruler' && e.region !== 'city') return null;
       return `Бой ${regionName(e.region)}: ${e.strengths.map((x) => `${playerName(x.player)} ${x.strength}`).join(', ') || 'никого'} → ${e.winner === null ? 'победителя нет' : `побеждает ${playerName(e.winner)}`}`;
+    case 'battleResolved': {
+      const card = BATTLE_CARDS[e.card];
+      return `Карта битвы ${regionName(e.region)}: «${card.name}» — ${battleCriterionText(card.criterion)}. Правитель ${e.rulerStrength}; 1-е место — ${placeName(e.places[0])}, 2-е — ${placeName(e.places[1])}`;
+    }
+    case 'rulerVp':
+      return `Правитель: +${e.vp} (${e.reason === 'round' ? 'конец раунда' : 'победа в конфликте'}), всего ${e.total}`;
+    case 'rulerWon':
+      return `Правитель набрал ${e.vp} очков — все игроки проиграли`;
     case 'workerMoved':
       return `${playerName(e.player)}: ${workerLabel(workerOf(s, e.workerId))} → ${regionName(e.to)} (${e.method === 'spy' ? 'Шпион' : 'Отступление'})`;
     case 'buildingBuilt':

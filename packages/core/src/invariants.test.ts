@@ -61,7 +61,11 @@ describe('Инварианты ловят испорченное состоян�
 
 describe('Нестандартное число раундов', () => {
   it('7 раундов: колода кончается, драфт пропускается, партия доигрывается', () => {
-    let s: GameState = createGame({ playerCount: 3, rounds: 7 }, 3);
+    // Без Правителя: первыми допустимыми ходами он выиграл бы раньше 7-го раунда.
+    let s: GameState = createGame(
+      { playerCount: 3, rounds: 7, rules: { conflictModel: 'tokens' } },
+      3,
+    );
     let guard = 0;
     while (s.phase !== 'gameOver') {
       s = act(s, getLegalActions(s)[0] as Action);

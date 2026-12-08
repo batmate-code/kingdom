@@ -29,6 +29,7 @@ import { randomInt, seedToState, shuffleInPlace } from './rng';
 import { draftOptions, upgradeOptions } from './draft';
 import { initQuests } from './quests';
 import { finishRound, placementTurn, startRound } from './round';
+import { newRuler } from './ruler';
 import { startUpkeep } from './upkeep';
 import type {
   Action,
@@ -213,6 +214,7 @@ export function createGameWithEvents(input: GameConfigInput, seed: number): Appl
     tasks: [{ t: 'startRound' }],
     pending: null,
     quests: null,
+    ruler: config.rules.conflictModel === 'ruler' ? newRuler() : null,
     rng: seedToState(seed),
   };
   const events: GameEvent[] = [];
@@ -328,6 +330,16 @@ export function getObservation(state: GameState, player: PlayerId): Observation 
       discardSize: state.quests.discard.length,
       scored: state.quests.scored,
       done: state.quests.done,
+    },
+    // Правитель: закрытые карты битвы видны только после вскрытия.
+    ruler: state.ruler && {
+      ...state.ruler,
+      battle: Object.fromEntries(
+        state.ruler.revealed.flatMap((r) => {
+          const card = state.ruler?.battle[r];
+          return card ? [[r, card]] : [];
+        }),
+      ),
     },
   };
 }

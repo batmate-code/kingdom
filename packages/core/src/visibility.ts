@@ -54,6 +54,9 @@ const EVENT_VISIBILITY: VisibilityTable = {
   questCardsDrawn: 'own',
   questCardDiscarded: 'own',
   questScored: 'public',
+  battleResolved: 'public',
+  rulerVp: 'public',
+  rulerWon: 'public',
   gameOver: 'public',
 };
 

@@ -99,6 +99,11 @@ export interface RuleToggles {
    * false — только при размещении в первый слот (или переходе туда вытеснением, OQ-16).
    */
   executionerAnySlot: boolean;
+  /**
+   * v2 (автор 8.12, пп. 85–94): 'ruler' — Правитель и закрытые карты битвы в Лесу и Долине,
+   * без жетонов боя и без спуска по треку (влияние от 0, Обелиска нет); 'tokens' — бой v1.0.
+   */
+  conflictModel: 'tokens' | 'ruler';
 }
 
 export interface GameConfig {
@@ -136,6 +141,7 @@ export const RULE_CHOICES: Partial<Record<keyof RuleToggles, readonly string[]>>
   draftStart: ['first', 'last'],
   combatTokenSet: ['base', 'six'],
   influenceModel: ['classic', 'reverse'],
+  conflictModel: ['tokens', 'ruler'],
 };
 
 export const DEFAULT_RULES: RuleToggles = {
@@ -169,6 +175,7 @@ export const DEFAULT_RULES: RuleToggles = {
   disabledCharacters: true,
   influenceModel: 'reverse', // автор 24.11: обратные треки — режим по умолчанию
   executionerAnySlot: true,
+  conflictModel: 'ruler', // ветка v2
 };
 
 /**
@@ -261,4 +268,5 @@ export const RULE_OPTIONS: Readonly<Record<keyof RuleToggles, readonly RuleOptio
     },
   ],
   executionerAnySlot: [],
+  conflictModel: [{ value: 'tokens', label: 'Бой жетонами, как в v1.0 (без Правителя)' }],
 };

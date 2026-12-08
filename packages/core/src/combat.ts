@@ -27,6 +27,7 @@ import type { Ctx } from './context';
 import { turnOrder } from './draft';
 import { changeInfluence, changeResources } from './economy';
 import { influenceMin, isReverse, monumentsAt, ownsSpire } from './reverse';
+import { hasRuler, resolveBattle } from './ruler';
 import type { CombatPlay, CombatStrength, GameState, PlayerId, Worker } from './types';
 
 function workerStrength(w: Worker): number {
@@ -249,7 +250,9 @@ export function startCombat(c: Ctx, region: RegionId): void {
   const d = c.draft;
   d.combat = { region, plays: [], revealed: false };
   const participants = combatParticipants(d, region);
-  const play = participants.length >= 2 || d.config.rules.combatTokensWithoutOpponents;
+  // v2: жетонов боя нет (п. 85).
+  const play =
+    !hasRuler(d) && (participants.length >= 2 || d.config.rules.combatTokensWithoutOpponents);
   const asks = play
     ? turnOrder(d)
         .filter((p) => participants.includes(p) && combatTokenOptions(d, p).length > 0)
@@ -415,8 +418,11 @@ export function combatOutcome(c: Ctx, region: RegionId): void {
   const effects = tokenEffects(d.combat?.plays ?? []);
   const retreated = [...effects].flatMap(([player, e]) => (e.retreats ? [player] : []));
   const strengths = combatStrengths(d, region, retreated);
-  const winner = combatWinner(strengths);
+  // v2: в Лесу и Долине места решает закрытая карта битвы, Правитель участвует.
+  const battle = d.ruler?.battle[region] !== undefined;
+  const winner = battle ? resolveBattle(c, region, strengths) : combatWinner(strengths);
   c.events.push({ type: 'combatResolved', region, strengths, winner });
+  if (d.ruler?.won) return;
   // Жетоны боя ещё нужны последствиям (combatAftermath) — бой закрывается там.
   d.combatWinners[region] = winner;
   if (winner === null) return;

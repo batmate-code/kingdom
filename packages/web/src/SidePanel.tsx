@@ -1,6 +1,7 @@
 import { playerName } from '@vampire/core';
 import type { CSSProperties } from 'react';
 import {
+  battleCriterionText,
   buildingCost,
   getScores,
   questCard,
@@ -10,6 +11,8 @@ import {
   type Worker,
 } from '@vampire/core';
 import {
+  BATTLE_CARD_REGIONS,
+  BATTLE_CARDS,
   BUILDING_EFFECTS,
   BUILDINGS,
   CHARACTERS,
@@ -19,6 +22,7 @@ import {
   PROFESSIONS,
   QUEST_GROUP_NAMES,
   QUEST_UPGRADE_COST,
+  RULER,
   type QuestReward,
   type QuestTier,
   REGION_ORDER,
@@ -455,8 +459,8 @@ function PlayerCard({
       <Planshet obs={obs} player={player} pick={pick} />
 
       <div className={styles.tokens}>
-        {/* Жетоны боя: в руке — ярко, потраченные (в сбросе) — тускло и зачёркнуто. */}
-        {COMBAT_TOKEN_ORDER.flatMap((t) => {
+        {/* Жетоны боя: в руке — ярко, потраченные (в сбросе) — тускло и зачёркнуто. v2: их нет. */}
+        {(obs.ruler ? [] : COMBAT_TOKEN_ORDER).flatMap((t) => {
           const { hand, discard } = p.combatTokens;
           const chip = (n: number, spent: boolean) => (
             <span
@@ -520,6 +524,41 @@ function Monument({
 }
 
 /**
+ * v2: Правитель — очки до порога и конфликты раунда: сила открыта, карта битвы закрыта до вскрытия.
+ */
+function RulerStrip({ obs }: { obs: Observation }) {
+  const ruler = obs.ruler;
+  if (!ruler) return null;
+  return (
+    <div
+      className={styles.ruler}
+      title={`Правитель: +${RULER.vpPerRound} в конце раунда, +${RULER.vpPerWin} за первое место в конфликте. Наберёт ${RULER.vpTarget} — все проиграли`}
+    >
+      <b>
+        Правитель {ruler.vp}/{RULER.vpTarget}
+      </b>
+      {BATTLE_CARD_REGIONS.map((r) => {
+        const card = ruler.battle[r];
+        const strength = ruler.strength[r];
+        if (strength === undefined) return null;
+        return (
+          <span
+            key={r}
+            title={
+              card
+                ? `«${BATTLE_CARDS[card].name}»: ${battleCriterionText(BATTLE_CARDS[card].criterion)}`
+                : 'Карта битвы закрыта до конфликта'
+            }
+          >
+            {regionName(r)}: сила {strength}, {card ? `«${BATTLE_CARDS[card].name}»` : 'карта ?'}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
  * Игроки вкладками (решение автора: без длинной прокрутки): на вкладке — номер, очки и отметка хода,
  * под вкладками — карточка выбранного игрока; по умолчанию — смотрящий. Тексты зданий — в подсказках планшета.
  */
@@ -542,6 +581,7 @@ export function PlayersPanel({
   const scores = getScores(state);
   return (
     <div className={styles.panel}>
+      <RulerStrip obs={obs} />
       <div className={styles.tabs} role="tablist">
         {obs.players.map((_, i) => {
           const color = PLAYER_COLORS[i];

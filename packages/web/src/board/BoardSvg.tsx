@@ -1,5 +1,11 @@
 import { playerName } from '@vampire/core';
-import { plotSurcharge, type Action, type Observation, type Worker } from '@vampire/core';
+import {
+  influenceMin,
+  plotSurcharge,
+  type Action,
+  type Observation,
+  type Worker,
+} from '@vampire/core';
 import {
   BUILDINGS,
   CHARACTERS,
@@ -737,7 +743,9 @@ function StarSlot({
     ? null
     : building
       ? `${buildingName(obs, building.type)} игрока ${building.owner + 1}: ${building.type === 'citadel' ? SPIRE_TEXT : OBELISK_TEXT}`
-      : `Место для Шпиля (влияние +${TRACKS[region].citadelAt}) или Обелиска (влияние ${REVERSE_TRACK.min}) — кто построит первым`;
+      : obs.ruler
+        ? `Место для Шпиля (влияние +${TRACKS[region].citadelAt}) — кто построит первым`
+        : `Место для Шпиля (влияние +${TRACKS[region].citadelAt}) или Обелиска (влияние ${REVERSE_TRACK.min}) — кто построит первым`;
   const icon = r * 1.03;
   return (
     <g>
@@ -790,8 +798,9 @@ function InfluenceTrack({ region, obs }: { region: RegionId; obs: Observation })
   const base = TRACK_BOXES[region];
   const track = TRACKS[region];
   // Эксперимент: трек уходит в минус, клетки ниже, чтобы колонка поместилась на поле.
-  const reverse = isReverseView(obs);
-  const min = reverse ? REVERSE_TRACK.min : 0;
+  // v2: спуска нет (п. 85) — трек от 0 и обычного размера.
+  const min = influenceMin(obs);
+  const reverse = min < 0;
   const box = reverse ? { ...base, cell: Math.round(base.cell * REVERSE_CELL_SCALE) } : base;
   const values = Array.from({ length: track.max - min + 1 }, (_, i) => track.max - i);
   const boosts = TRACK_BOOSTS[region];

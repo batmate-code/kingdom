@@ -3,6 +3,7 @@ import {
   LOCATION_ORDER,
   LOCATION_PROFESSION_PAIRS,
   LOCATION_PROFESSION_TOKENS,
+  RULER,
   REGION_ORDER,
   type LocationId,
   type ProfessionId,
@@ -13,6 +14,7 @@ import { clearOffer, dealDraft, turnOrder } from './draft';
 import { canTakePlacementTurn } from './placement';
 import { awardCharacterPrestige } from './prestige';
 import { shuffleInPlace } from './rng';
+import { addRulerVp, dealBattles } from './ruler';
 import type { GameState, PlayerId } from './types';
 
 /**
@@ -45,6 +47,7 @@ export function startRound(c: Ctx): void {
     c.events.push({ type: 'professionTokensDealt', tokens: dealt });
   }
 
+  dealBattles(c);
   for (const p of d.players) p.passed = false;
   d.placementCurrent = d.firstPlayer;
   d.tasks.unshift(...dealDraft(c), { t: 'placementTurn', first: true });
@@ -119,6 +122,9 @@ export function finishRound(c: Ctx): void {
   if (!d.lair.slot2Taken) d.lair.stash += LAIR_STASH_PER_ROUND;
   d.lair.slot2Taken = false;
   c.events.push({ type: 'roundEnded', round: d.round });
+  // v2: прирост Правителя в конце раунда (п. 91); дошёл до порога — партия окончена.
+  addRulerVp(c, RULER.vpPerRound, 'round');
+  if (d.ruler?.won) return;
 
   if (d.round >= d.config.rounds) {
     awardCharacterPrestige(c);

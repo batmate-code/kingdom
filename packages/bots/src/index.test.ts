@@ -22,6 +22,7 @@ describe('firstLegalBot', () => {
       steps++;
       expect(steps).toBeLessThan(10_000);
     }
-    expect(state.round).toBe(6);
+    // v2: Правитель может выиграть раньше 6-го раунда (п. 90).
+    expect(state.ruler?.won === true || state.round === 6).toBe(true);
   });
 });
