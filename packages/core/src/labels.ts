@@ -25,6 +25,7 @@ import {
   CHARACTER_PARAMS,
   COMBAT_REWARD,
 } from '@vampire/data';
+import { massRate } from './locationActions';
 import { questCard } from './quests';
 
 /**
@@ -113,7 +114,7 @@ export function buildLabel(b: BuildChoice, s?: Pick<View, 'config'>): string {
 /** Обмен во втором слоте Логова: сколько крови за руду (из данных локации). */
 const LAIR_BLOOD_PER_ORE = LOCATIONS.lair.slots.find((s) => s.kind === 'lairStash')?.bloodPerOre;
 
-function locationChoiceLabel(c: LocationChoice): string {
+function locationChoiceLabel(s: View, c: LocationChoice): string {
   switch (c.kind) {
     case 'skip':
       return 'Пропустить действие';
@@ -123,8 +124,19 @@ function locationChoiceLabel(c: LocationChoice): string {
       return c.exchanges
         ? `Забрать копилку + ${c.exchanges}× ${LAIR_BLOOD_PER_ORE} крови → руда`
         : 'Забрать копилку';
-    case 'mass':
-      return `Месса: ${c.times}× ${c.from === 'gold' ? 'золото → кровь' : 'кровь → золото'}`;
+    case 'mass': {
+      // Реальный обмен (2 → 6), а не «1×»: агенты путались в числе раз.
+      const slot = LOCATIONS.mass.slots.find((x) => x.kind === 'mass');
+      const unit = slot?.kind === 'mass' ? slot.unit : 0;
+      const rate =
+        slot?.kind !== 'mass'
+          ? 0
+          : s.config
+            ? massRate({ config: s.config }, slot.rate, c.from)
+            : slot.rate;
+      const to = c.from === 'gold' ? 'blood' : 'gold';
+      return `Месса: ${priceText({ [c.from]: unit * c.times })} → ${priceText({ [to]: rate * c.times })}`;
+    }
     case 'powerToken':
       return `Жетон силы → ${regionName(c.region)}`;
     case 'marketBuy':
@@ -165,7 +177,9 @@ function characterChoiceLabel(s: View, c: CharacterChoice): string {
     case 'blackmailer':
       return `Шантажист: забрать влияние у ${playerName(c.target)}`;
     case 'hypocrite':
-      return `Лицемер: ${workerLabel(workerOf(s, c.workerId))} → ${PROFESSIONS[c.profession].name}`;
+      return c.profession
+        ? `Лицемер: ${workerLabel(workerOf(s, c.workerId))} → ${PROFESSIONS[c.profession].name}`
+        : 'Лицемер: не менять профессию';
     case 'intriguer':
       return `Интриган: заблокировать ${locName(c.location)}`;
     case 'madman':
@@ -208,7 +222,7 @@ export function actionLabel(s: View, a: Action): string {
     case 'pass':
       return 'Пас';
     case 'locationAction':
-      return locationChoiceLabel(a.choice);
+      return locationChoiceLabel(s, a.choice);
     case 'combatReward': {
       if (a.choice === 'vp')
         return `Награда: ${REVERSE_TRACK.spireVp} ПО навсегда (вместо влияния)`;

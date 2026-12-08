@@ -1,4 +1,5 @@
 import {
+  atBuildingLimit,
   cityEntryPrice,
   combatStrengths,
   getScores,
@@ -16,6 +17,7 @@ import {
   BUILDINGS,
   BUILDING_ORDER,
   CHARACTERS,
+  MONUMENTS,
   PRESTIGE_TRACK,
   REGION_ORDER,
   REVERSE_TRACK,
@@ -120,15 +122,19 @@ export function playerValue(state: GameState, player: PlayerId, w: Weights = WEI
   let value = (score?.firstVp ?? 0) + (score?.spireVp ?? 0);
   const reverse = state.config.rules.influenceModel === 'reverse';
   const hope = Math.min(1, 0.5 + future);
+  // Запас больших зданий кончился (3 на игрока, п. 81) — порог звезды больше ничего не даёт.
+  const monumentsLeft = !atBuildingLimit(state, player, 'citadel');
   for (const region of REGION_ORDER) {
     const track = TRACKS[region];
     const inf = p.influence[region];
     value += trackValue(inf, track.vpMarks, w) * hope;
     value += inf * w.influenceExtraVp * hope;
     // Порог Цитадели, пока на звезде есть место (обратные треки: Шпиль и Обелиск, до 2 мест).
-    const citadelFree = reverse
-      ? monumentsAt(state, region).length < monumentSlots(state)
-      : !state.buildings.some((b) => b.type === 'citadel' && b.region === region);
+    const citadelFree =
+      monumentsLeft &&
+      (reverse
+        ? monumentsAt(state, region).length < monumentSlots(state)
+        : !state.buildings.some((b) => b.type === 'citadel' && b.region === region));
     if (citadelFree && inf >= track.citadelAt) value += w.citadelAccess * future;
     if (reverse && citadelFree && inf <= REVERSE_TRACK.min) value += w.citadelAccess * future;
     // Постоянная сила отметки −3 работает в боях до конца партии.
@@ -252,9 +258,11 @@ export function playerValue(state: GameState, player: PlayerId, w: Weights = WEI
       value += w.spireVpPerRound * roundsLeft(state);
     }
   }
-  // Начатая цепочка зданий обещает престиж следующего здания того же типа.
+  // Начатая цепочка зданий обещает престиж следующего здания того же типа. Большие здания — не
+  // цепочка: следующее зависит от порога влияния на звезде (citadelAccess выше).
   if (w.buildingChain > 0) {
     for (const type of BUILDING_ORDER) {
+      if (MONUMENTS.includes(type)) continue;
       const owned = state.buildings.filter((b) => b.owner === player && b.type === type).length;
       const next = BUILDINGS[type].prestige[owned];
       if (owned === 0 || next === undefined) continue;

@@ -285,7 +285,8 @@ export type CharacterChoice =
   /** Наёмник (автор 24.11): сразу выложить жетоны с карты в текущий регион или копить дальше. */
   | { kind: 'mercenary'; deploy: boolean }
   | { kind: 'blackmailer'; target: PlayerId }
-  | { kind: 'hypocrite'; workerId: string; profession: ProfessionId }
+  /** profession null — не менять (автор 7.12: эффект Лицемера можно пропустить). */
+  | { kind: 'hypocrite'; workerId: string; profession: ProfessionId | null }
   | { kind: 'intriguer'; location: LocationId }
   /** null — не использовать эффект (ответ автора 23.11). */
   | { kind: 'madman'; location: LocationId | null }

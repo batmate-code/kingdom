@@ -12,7 +12,7 @@ export type { GameConfig, GameConfigInput, RuleOption, RuleToggles } from './con
 export { cityEntryCost, cityEntryPrice } from './economy';
 export { determinize } from './determinize';
 export { combatStrengths } from './combat';
-export { buildCost, buildingCost, buildOptions, plotSurcharge } from './buildings';
+export { atBuildingLimit, buildCost, buildingCost, buildOptions, plotSurcharge } from './buildings';
 export { massRate } from './locationActions';
 export { monumentSlots, monumentsAt } from './reverse';
 export { questCard, questConditionMet, questLevel, questReward, questTierReached } from './quests';

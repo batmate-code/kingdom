@@ -272,8 +272,8 @@ const EFFECTS: Record<CharacterId, CharacterEffect> = {
   },
   nightHunter: passive, // закрытый второй слот — placementsFor
   hypocrite: {
-    options: (state, e) =>
-      distinctWorkers(
+    options(state, e) {
+      const changes = distinctWorkers(
         state.workers.filter((w) => w.owner === e.player && w.profession !== null),
       ).flatMap((w) =>
         PROFESSION_ORDER.filter(
@@ -286,9 +286,14 @@ const EFFECTS: Record<CharacterId, CharacterEffect> = {
           workerId: w.id,
           profession,
         })),
-      ),
+      );
+      // Автор 7.12: смену можно пропустить (агенты теряли Архитектора по обязательному эффекту).
+      const skip: CharacterChoice = { kind: 'hypocrite', workerId: e.workerId, profession: null };
+      return changes.length > 0 ? [...changes, skip] : [];
+    },
     apply(c, e, choice) {
       const { workerId, profession } = expect(choice, 'hypocrite');
+      if (profession === null) return;
       const w = getWorker(c.draft, workerId);
       if (w.owner !== e.player || w.profession === null) {
         throw new Error(`Нельзя сменить профессию ${workerId}`);

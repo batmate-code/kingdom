@@ -396,10 +396,18 @@ describe('Персонажи, содержание 2', () => {
     let s = give(start(), 'p0w0', 'hypocrite');
     s = give(s, 'p0w1', 'bloodsucker', 'guard');
     s = place(s, 'lair', 1, { workerId: 'p0w0' });
-    // 2 рабочих с профессией × 4 другие профессии.
-    expect(characterChoices(s)).toHaveLength(8);
+    // 2 рабочих с профессией × 4 другие профессии + «не менять».
+    expect(characterChoices(s)).toHaveLength(9);
     s = pick(s, { kind: 'hypocrite', workerId: 'p0w1', profession: 'spy' });
     expect(worker(s, 'p0w1')?.profession).toBe('spy');
+  });
+
+  it('Лицемер (автор 7.12): смену профессии можно пропустить — профессии остаются прежними', () => {
+    let s = give(start(), 'p0w0', 'hypocrite');
+    const before = worker(s, 'p0w0')?.profession;
+    s = place(s, 'lair', 1, { workerId: 'p0w0' });
+    s = pick(s, { kind: 'hypocrite', workerId: 'p0w0', profession: null });
+    expect(worker(s, 'p0w0')?.profession).toBe(before);
   });
 
   it('Лицемер: новая профессия самого Лицемера срабатывает в этом же размещении (OQ-36)', () => {

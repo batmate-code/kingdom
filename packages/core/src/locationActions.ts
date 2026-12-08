@@ -111,7 +111,7 @@ function canAffordBuildRightAfter(
 
 /** Курс Мессы: сколько получаешь за единицу (кровь → золото ослаблена переключателем massBloodToGold). */
 export function massRate(
-  state: Pick<GameState, 'config'>,
+  state: { config: Pick<GameState['config'], 'rules'> },
   baseRate: number,
   from: 'gold' | 'blood',
 ): number {
