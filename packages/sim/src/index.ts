@@ -1,4 +1,5 @@
 import { BOT_FACTORIES, type Bot } from '@vampire/bots';
+import { LOCATIONS, REGION_ORDER, type RegionId } from '@vampire/data';
 import {
   applyAction,
   createGame,
@@ -55,6 +56,11 @@ export interface GameResult {
   cityRulerWins: number;
   /** v2, Город: поставлено карт компромата за стороны (все игроки). */
   intrigue: number;
+  /** v2, тест Д: выставлено рабочих по регионам — когда там стоит Правитель и когда нет. */
+  placedWithRuler: Partial<Record<RegionId, number>>;
+  placedWithout: Partial<Record<RegionId, number>>;
+  /** Раундов, когда Правитель стоял в регионе. */
+  presenceRounds: Partial<Record<RegionId, number>>;
   error: string | null;
   /** Есть только у партий с ошибкой. */
   record?: GameRecord;
@@ -110,8 +116,22 @@ export function playWithBots(
   let error: string | null = null;
   let cityConflicts = 0;
   let cityRulerWins = 0;
-  const countCity = (events: readonly GameEvent[]) => {
+  const placedWithRuler: Partial<Record<RegionId, number>> = {};
+  const placedWithout: Partial<Record<RegionId, number>> = {};
+  const presenceRounds: Partial<Record<RegionId, number>> = {};
+  const add = (m: Partial<Record<RegionId, number>>, r: RegionId) => (m[r] = (m[r] ?? 0) + 1);
+  // Регион Правителя — по событию раунда, а не по состоянию после хода (ход может открыть новый раунд).
+  let presence: RegionId | null = null;
+  const countEvents = (events: readonly GameEvent[]) => {
     for (const e of events) {
+      if (e.type === 'decreeRevealed') {
+        presence = e.presence;
+        if (presence) add(presenceRounds, presence);
+      }
+      if (e.type === 'workerPlaced') {
+        const r = LOCATIONS[e.location].region;
+        add(presence === r ? placedWithRuler : placedWithout, r);
+      }
       if (e.type !== 'cityResolved') continue;
       cityConflicts++;
       if (e.winner === 'ruler') cityRulerWins++;
@@ -121,7 +141,7 @@ export function playWithBots(
     const created = createGameWithEvents(config, seed);
     state = created.state;
     collector?.onEvents(created.events, state);
-    countCity(created.events);
+    countEvents(created.events);
     while (!isTerminal(state)) {
       if (actions.length >= MAX_ACTIONS_PER_GAME) throw new Error('Превышен предел ходов');
       const current: GameState = state;
@@ -137,7 +157,7 @@ export function playWithBots(
       const applied = applyAction(current, action);
       state = applied.state;
       collector?.onEvents(applied.events, state);
-      countCity(applied.events);
+      countEvents(applied.events);
       if (checkEvery > 0 && actions.length % checkEvery === 0) assertValid(state);
     }
     assertValid(state);
@@ -159,6 +179,9 @@ export function playWithBots(
     peeks: actions.filter((a) => a.type === 'peek').length,
     cityConflicts,
     cityRulerWins,
+    placedWithRuler,
+    placedWithout,
+    presenceRounds,
     intrigue: actions.reduce((sum, a) => sum + (a.type === 'cityIntrigue' ? a.count : 0), 0),
     error,
   };
@@ -223,6 +246,11 @@ export interface SimulationSummary {
   cityRulerShare: number;
   /** v2, Город: карт компромата поставлено на игрока за партию. */
   avgIntriguePerPlayer: number;
+  /**
+   * v2, тест Д: рабочих за раунд в регионе, когда там стоит Правитель и когда нет. Меньше «с ним» —
+   * регион избегают.
+   */
+  placementsPerRound: Partial<Record<RegionId, { withRuler: number; without: number }>>;
 }
 
 /** Прогнать N партий подряд: seed партии = baseSeed + номер. */
@@ -257,6 +285,21 @@ export function runSimulation(opts: SimulationOptions): {
   return { results, summary: summarize(results, opts.bots.length), stats };
 }
 
+function placementsPerRound(ok: readonly GameResult[]): SimulationSummary['placementsPerRound'] {
+  const out: SimulationSummary['placementsPerRound'] = {};
+  for (const r of REGION_ORDER) {
+    const sum = (f: (g: GameResult) => number) => ok.reduce((s, g) => s + f(g), 0);
+    const present = sum((g) => g.presenceRounds[r] ?? 0);
+    const absent = sum((g) => g.round) - present;
+    if (present === 0) continue;
+    out[r] = {
+      withRuler: sum((g) => g.placedWithRuler[r] ?? 0) / present,
+      without: absent > 0 ? sum((g) => g.placedWithout[r] ?? 0) / absent : 0,
+    };
+  }
+  return out;
+}
+
 export function summarize(results: readonly GameResult[], seats: number): SimulationSummary {
   const ok = results.filter((r) => !r.error);
   const wins = Array.from({ length: seats }, () => 0);
@@ -279,6 +322,7 @@ export function summarize(results: readonly GameResult[], seats: number): Simula
     avgPeeksPerPlayer: ok.length
       ? ok.reduce((s, r) => s + r.peeks / Math.max(1, r.playerCount), 0) / ok.length
       : 0,
+    placementsPerRound: placementsPerRound(ok),
     cityRulerShare: (() => {
       const n = ok.reduce((s, r) => s + r.cityConflicts, 0);
       return n ? ok.reduce((s, r) => s + r.cityRulerWins, 0) / n : 0;

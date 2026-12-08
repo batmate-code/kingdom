@@ -1,4 +1,5 @@
-import { battleCriterionText, placeRewardsText } from '@vampire/core';
+import { battleCriterionText, placeRewardsText, resText } from '@vampire/core';
+import type { BattleReward } from '@vampire/data';
 import {
   BATTLE_CARDS,
   CITY_CARDS,
@@ -78,15 +79,25 @@ export function CombatResultModal({
   const battle = report.battle;
   // v2, Город: стороны и места победившей стороны.
   const city = report.city;
-  const cityPlace = (p: number) => {
-    const i = city?.places.indexOf(p) ?? -1;
-    return i < 0 ? '' : `${i + 1}-е`;
-  };
   const card = battle ? BATTLE_CARDS[battle.card] : null;
-  const placeOf = (p: number | 'ruler') => {
-    const i = battle?.places.indexOf(p) ?? -1;
-    return i < 0 ? '' : `${i + 1}-е`;
+  // Место и его награда с карты: «2-е · +2 кр». Правителю ресурсы не положены.
+  const placeText = (
+    places: readonly (number | 'ruler' | null)[],
+    rewards: readonly (readonly BattleReward[])[],
+    p: number | 'ruler',
+  ) => {
+    const i = places.indexOf(p);
+    if (i < 0) return '';
+    const list = p === 'ruler' ? [] : (rewards[i] ?? []);
+    const prize = list
+      .map((r) => (r.kind === 'combatChoice' ? 'награда боя' : resText(r.resources)))
+      .join(', ');
+    return prize ? `${i + 1}-е · ${prize}` : `${i + 1}-е`;
   };
+  const cityPlace = (p: number) =>
+    city ? placeText(city.places, CITY_CARDS[city.card].places, p) : '';
+  const placeOf = (p: number | 'ruler') =>
+    battle && card ? placeText(battle.places, card.places, p) : '';
   const verdict = city
     ? city.winner === 'ruler'
       ? `Равенство сторон — побеждает Правитель: +${RULER.vpPerWin} к его очкам, наград нет`
@@ -214,7 +225,12 @@ export function CombatResultModal({
           )}
         </ul>
 
-        <p className={styles.verdict}>{verdict}</p>
+        <p className={styles.verdict}>
+          {verdict}
+          {report.presenceVp && winner !== null
+            ? `. Здесь стоит Правитель: ${who(winner)} +${report.presenceVp} ПО`
+            : ''}
+        </p>
         <button type="button" className={styles.go} onClick={onClose} autoFocus>
           Дальше ▸
         </button>

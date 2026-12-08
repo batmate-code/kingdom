@@ -6,7 +6,12 @@ import {
   CITY_CARDS,
   CITY_CONFLICT,
   CITY_SIDES,
+  DECREE_EFFECT,
+  DECREE_ORDER,
+  DECREES,
   LOCATIONS,
+  PRESENCE,
+  REGION_ORDER,
   RECON,
   RECON_CARD_ORDER,
   RECON_CARDS,
@@ -14,6 +19,7 @@ import {
   type BattleCriterion,
   type BattleReward,
   type CitySide,
+  type Resources,
   type ReconTrigger,
   type RegionId,
 } from '@vampire/data';
@@ -101,6 +107,79 @@ export function dealBattles(c: Ctx): void {
     if (t === undefined) throw new Error('Не хватает жетонов Правителя');
     ruler.cityTokens[side] = t;
   });
+  dealDecree(c);
+}
+
+/**
+ * Этап 4: указ раунда и регион присутствия Правителя (пп. 103–105). Сила Правителя открыта —
+ * «Мобилизация» и её присутствие прибавляются к ней сразу.
+ */
+function dealDecree(c: Ctx): void {
+  const d = c.draft;
+  const ruler = d.ruler;
+  if (!ruler) return;
+  delete ruler.decree;
+  delete ruler.presence;
+  if (d.config.rules.royalDecree) {
+    const deck = [...DECREE_ORDER];
+    shuffleInPlace(d, deck);
+    const decree = deck[0];
+    if (decree) ruler.decree = decree;
+  }
+  if (d.config.rules.rulerPresence) {
+    // Сила Правителя и разведка есть только в Лесу и Долине — туда и встаёт фигурка такого указа.
+    const kind = ruler.decree ? DECREES[ruler.decree].presence.kind : null;
+    const regions =
+      kind === 'rulerStrength' || kind === 'noRecon' ? [...BATTLE_CARD_REGIONS] : [...REGION_ORDER];
+    shuffleInPlace(d, regions);
+    const presence = regions[0];
+    if (presence) ruler.presence = presence;
+  }
+  if (ruler.decree === 'mobilization') {
+    for (const r of BATTLE_CARD_REGIONS) {
+      ruler.strength[r] = (ruler.strength[r] ?? 0) + DECREE_EFFECT.mobilizationStrength;
+    }
+  }
+  const penalty = presencePenalty(d, ruler.presence);
+  if (penalty?.kind === 'rulerStrength' && ruler.presence) {
+    ruler.strength[ruler.presence] = (ruler.strength[ruler.presence] ?? 0) + penalty.amount;
+  }
+  c.events.push({
+    type: 'decreeRevealed',
+    decree: ruler.decree ?? null,
+    presence: ruler.presence ?? null,
+  });
+}
+
+/** Штраф присутствия в регионе: есть, только если там стоит Правитель и открыт указ. */
+export function presencePenalty(state: Pick<GameState, 'ruler'>, region: RegionId | undefined) {
+  const ruler = state.ruler;
+  if (!ruler?.decree || region === undefined || ruler.presence !== region) return null;
+  return DECREES[ruler.decree].presence;
+}
+
+/** Пошлина за рабочего, выставленного в регион присутствия (или null). */
+export function presenceToll(
+  state: Pick<GameState, 'ruler'>,
+  region: RegionId,
+): Partial<Resources> | null {
+  const p = presencePenalty(state, region);
+  return p?.kind === 'toll' ? p.resources : null;
+}
+
+/** «Комендантский час»: вытеснять нельзя весь раунд. */
+export function curfew(state: Pick<GameState, 'ruler'>): boolean {
+  return state.ruler?.decree === 'curfew';
+}
+
+/** +ПО игроку на 1-м месте в регионе присутствия (п. 106). */
+export function presenceWin(c: Ctx, region: RegionId, winner: PlayerId): void {
+  const d = c.draft;
+  if (!d.ruler || d.ruler.presence !== region) return;
+  const p = d.players[winner];
+  if (!p) return;
+  p.bonusVp += PRESENCE.winVp;
+  c.events.push({ type: 'presenceVp', player: winner, region, vp: PRESENCE.winVp });
 }
 
 interface Entry {
@@ -381,6 +460,8 @@ export function scanRecon(c: Ctx, from: number): void {
     for (const hit of triggerHits(c.draft, e)) {
       const cardId = ruler.reconCards[hit.region];
       if (cardId === undefined || ruler.revealed.includes(hit.region)) continue;
+      // «Комендантский час» в регионе присутствия: разведка там не копится.
+      if (presencePenalty(c.draft, hit.region)?.kind === 'noRecon') continue;
       const card = RECON_CARDS[cardId];
       if (card.trigger !== hit.trigger) continue;
       const track = ruler.recon[hit.player];

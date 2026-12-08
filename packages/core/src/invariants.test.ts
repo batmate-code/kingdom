@@ -84,6 +84,8 @@ describe('События начала партии', () => {
       ...[0, 1, 2].flatMap(() => ['resourcesChanged', 'questCardsDrawn']),
       'roundStarted',
       'professionTokensDealt',
+      // v2: указ раунда и регион Правителя (этап 4).
+      'decreeRevealed',
       'draftOffered',
     ]);
     expect(state).toEqual(createGame({ playerCount: 3 }, 1));

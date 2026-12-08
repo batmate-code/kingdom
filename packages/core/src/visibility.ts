@@ -63,6 +63,8 @@ const EVENT_VISIBILITY: VisibilityTable = {
   citySideChosen: 'public',
   cityIntriguePlayed: 'public',
   cityResolved: 'public',
+  decreeRevealed: 'public',
+  presenceVp: 'public',
   gameOver: 'public',
 };
 

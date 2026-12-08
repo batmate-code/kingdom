@@ -20,8 +20,14 @@ import { BOT_FACTORIES } from '@vampire/bots';
 import {
   actionLabel,
   applyAction,
+  battleCriterionText,
   buildLabel,
+  cityContributions,
   cityEntryPrice,
+  decreeText,
+  placeRewardsText,
+  presenceText,
+  reconTriggerText,
   createGame,
   decisionTitle,
   eventText,
@@ -45,6 +51,17 @@ import {
   resolveConfig,
 } from '@vampire/core';
 import {
+  BATTLE_CARD_REGIONS,
+  BATTLE_CARDS,
+  CITY_CARDS,
+  CITY_CONFLICT,
+  CITY_SIDE_NAMES,
+  CITY_SIDES,
+  DECREES,
+  PRESENCE,
+  RECON,
+  RECON_CARDS,
+  RULER,
   CHARACTERS,
   COMBAT_TOKENS,
   COMBAT_TOKEN_ORDER,
@@ -150,7 +167,62 @@ function where(o: Observation, id: string): string {
   if (p.kind === 'reserve') return 'в запасе';
   if (p.kind === 'hospital') return 'в госпитале';
   if (p.kind === 'citadelSpot') return `у звезды ${regionName(p.region)}`;
-  return `${locName(p.location)}, слот ${p.slot}`;
+  return `${locName(p.location)}, слот ${p.slot}${w.side ? `, сторона ${CITY_SIDE_NAMES[w.side]}` : ''}`;
+}
+
+/** v2: Правитель — очки, конфликты раунда, указ, присутствие, Город и разведка (как в веб-панели). */
+function rulerLines(s: GameState, o: Observation): string[] {
+  const r = o.ruler;
+  if (!r) return [];
+  const out = [
+    `ПРАВИТЕЛЬ: ${r.vp}/${RULER.vpTarget} ПО (+${RULER.vpPerRound} в конце раунда, +${RULER.vpPerWin} за 1-е место в конфликте; дойдёт до ${RULER.vpTarget} — проиграли все)`,
+  ];
+  const recon = o.config.rules.reconTracks;
+  const track = r.recon[o.viewer] ?? {};
+  for (const reg of BATTLE_CARD_REGIONS) {
+    const strength = r.strength[reg];
+    if (strength === undefined) continue;
+    const card = r.battle[reg];
+    const rc = r.reconCards[reg];
+    out.push(
+      `  ${regionName(reg)}: сила Правителя ${strength}; карта битвы ` +
+        (card
+          ? `«${BATTLE_CARDS[card].name}» — ${battleCriterionText(BATTLE_CARDS[card].criterion)}; награды: ${placeRewardsText(BATTLE_CARDS[card].places)}`
+          : 'закрыта до конфликта') +
+        (recon !== 'off' && rc
+          ? `; разведка +${RECON_CARDS[rc].gain}, если ${reconTriggerText(RECON_CARDS[rc].trigger)}` +
+            (recon === 'perRegion' ? ` (ваш трек ${track[reg] ?? 0}/${RECON.threshold})` : '')
+          : ''),
+    );
+  }
+  if (r.decree) out.push(`  Указ «${DECREES[r.decree].name}»: ${decreeText(r.decree)}`);
+  if (r.presence) {
+    out.push(
+      `  Правитель стоит в регионе ${regionName(r.presence)}` +
+        (r.decree ? `: ${presenceText(DECREES[r.decree].presence)}` : '') +
+        `; 1-е место там — +${PRESENCE.winVp} ПО`,
+    );
+  }
+  if (r.cityCard) {
+    const bag = CITY_CONFLICT.rulerTokenBag;
+    const sides = CITY_SIDES.map((side) => {
+      const strength = cityContributions(s)
+        .filter((x) => x.side === side)
+        .reduce((sum, x) => sum + x.strength, 0);
+      const token = r.cityTokens[side] ?? `?(${Math.min(...bag)}–${Math.max(...bag)})`;
+      return `${CITY_SIDE_NAMES[side]}: рабочие ${strength} + жетон Правителя ${token}`;
+    });
+    out.push(
+      `  Город, карта «${CITY_CARDS[r.cityCard].name}»: награды победившей стороны ${placeRewardsText(CITY_CARDS[r.cityCard].places)}. ${sides.join('; ')}. ` +
+        `Перед вскрытием каждый участник тайно ставит до ${CITY_CONFLICT.intrigueMax} компромата за сторону; равенство сторон — победа Правителя.`,
+    );
+  }
+  if (recon === 'shared') {
+    out.push(
+      `  Ваша разведка: ${track.shared ?? 0}/${RECON.threshold} (на пороге можно тайно посмотреть карту битвы Леса или Долины)`,
+    );
+  }
+  return out;
 }
 
 /** Квесты компромата: своя рука (карта = 1 компромат) и раскладка в конце; руки соперников — числом. */
@@ -245,6 +317,7 @@ export function renderView(g: AgentGame, s: GameState, seat: number): string {
   out.push(
     `Жетоны первенства: ${REGION_ORDER.map((r) => `${regionName(r)} — ${o.firstToMax[r] === undefined ? 'свободен' : playerName(o.firstToMax[r]!)}`).join(', ')}.`,
   );
+  if (o.ruler) out.push('', ...rulerLines(s, o));
   if (o.commissariat) out.push(`Жетон Комиссариата: ${JSON.stringify(o.commissariat)}`);
   out.push('', 'ЗДАНИЯ');
   out.push(
@@ -335,7 +408,8 @@ function hints(s: GameState, o: Observation, seat: number): string[] {
   );
   for (const r of REGION_ORDER) {
     const at = TRACKS[r].cityEntryRaiseAt;
-    if (at === null || o.cityEntryRaisedRegions.includes(r)) continue;
+    // В режиме Правителя вход поднимает только указ (п. 104).
+    if (at === null || o.ruler || o.cityEntryRaisedRegions.includes(r)) continue;
     out.push(
       `Первый, кто дойдёт до ${at} влияния в регионе ${regionName(r)} (вы тоже), поднимет вход в Город на ${CITY_ENTRY.raiseStep}${o.config.rules.cityEntryResource === 'mixed' ? ' зол' : ''}.`,
     );

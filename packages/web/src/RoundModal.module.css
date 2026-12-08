@@ -185,3 +185,17 @@
     min-width: 0;
   }
 }
+
+/* v2: Правитель, указ раунда и где он стоит. */
+.ruler {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 14px 0 4px;
+  padding: 10px 14px;
+  border: 1px solid #8d7f95;
+  border-radius: 10px;
+  background: rgba(42, 34, 48, 0.7);
+  font-size: 14px;
+  text-align: left;
+}

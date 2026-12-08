@@ -110,6 +110,16 @@ export interface RuleToggles {
    * OQ-57: по умолчанию 'shared' до плейтеста. Работает только при conflictModel = 'ruler'.
    */
   reconTracks: 'off' | 'perRegion' | 'shared';
+  /**
+   * v2, этап 4: королевский указ на раунд (п. 103). Только при conflictModel = 'ruler'. Удорожания
+   * входа в Город при 5 влияния при Правителе нет (п. 104), так что без указов вход не дорожает.
+   */
+  royalDecree: boolean;
+  /**
+   * v2, этап 4: фигурка Правителя в случайном регионе на раунд, штраф по указу и +ПО за 1-е место
+   * там (пп. 105–106). Без указа штрафа нет, остаётся только награда. OQ-64.
+   */
+  rulerPresence: boolean;
 }
 
 export interface GameConfig {
@@ -184,6 +194,8 @@ export const DEFAULT_RULES: RuleToggles = {
   executionerAnySlot: true,
   conflictModel: 'ruler', // ветка v2
   reconTracks: 'shared', // OQ-57
+  royalDecree: true, // OQ-63
+  rulerPresence: true, // OQ-64
 };
 
 /**
@@ -281,4 +293,6 @@ export const RULE_OPTIONS: Readonly<Record<keyof RuleToggles, readonly RuleOptio
     { value: 'perRegion', label: 'Разведка: отдельный трек для Леса и Долины' },
     { value: 'off', label: 'Без разведки' },
   ],
+  royalDecree: [{ value: false, label: 'Без королевских указов' }],
+  rulerPresence: [{ value: false, label: 'Без присутствия Правителя' }],
 };

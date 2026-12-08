@@ -7,7 +7,16 @@ import { act, edit, newGame, passAll, place, setWorker, turnTo } from './testing
 import type { GameEvent, GameState } from './types';
 
 const game = (rules: Partial<RuleToggles> = {}) =>
-  newGame({ rules: { conflictModel: 'ruler', reconTracks: 'shared', ...rules } });
+  newGame({
+    rules: {
+      conflictModel: 'ruler',
+      reconTracks: 'shared',
+      // Указ и присутствие (этап 4) проверяются отдельно.
+      royalDecree: false,
+      rulerPresence: false,
+      ...rules,
+    },
+  });
 
 /** Задать открытую карту разведки Леса (и Долины). */
 function reconCards(s: GameState, forest: ReconCardId, valley: ReconCardId = forest): GameState {

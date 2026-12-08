@@ -1,14 +1,20 @@
 import { playerName } from '@vampire/core';
 import {
+  battleCriterionText,
   influenceMin,
   plotSurcharge,
+  presenceText,
   type Action,
   type Observation,
   type Worker,
 } from '@vampire/core';
 import {
+  BATTLE_CARDS,
   BUILDINGS,
   CHARACTERS,
+  CITY_SIDE_NAMES,
+  DECREES,
+  PRESENCE,
   PROFESSIONS,
   LOCATIONS,
   LOCATION_ORDER,
@@ -62,6 +68,8 @@ const SPIRE_VP_DY = 70;
 const TRACK_MARKS_X = 58;
 /** Строка силы в бою под треком влияния региона. */
 const STATUS_H = 76;
+/** v2: высота флажка «Правитель здесь» у колонки трека. */
+const RULER_FLAG_H = 56;
 import { CityWall, Ground, HospitalGarden, LandscapeDefs, Scenery, smooth } from './Landscape';
 import {
   CARD,
@@ -177,6 +185,9 @@ export function Html({
   );
 }
 
+/** Цвет стороны Города на фишке (v2): жёлтая и синяя метка. */
+const SIDE_COLOR = { gold: '#e8c25a', blue: '#4a86d8' } as const;
+
 /**
  * Фишка рабочего (решение автора Г2): заливка цветом игрока, внутри порядковый номер,
  * снаружи рамка цвета профессии и тень — чтобы отделяться от кольца слота той же профессии.
@@ -221,6 +232,18 @@ export function Token({ w, cx, cy, r = 30 }: { w: Worker; cx: number; cy: number
       >
         {num}
       </text>
+      {w.side && (
+        <circle
+          cx={cx + r * 0.75}
+          cy={cy - r * 0.75}
+          r={r * 0.42}
+          fill={SIDE_COLOR[w.side]}
+          stroke="#0d090c"
+          strokeWidth={2}
+        >
+          <title>{`Сторона в Городе: ${CITY_SIDE_NAMES[w.side]}`}</title>
+        </circle>
+      )}
     </g>
   );
 }
@@ -445,10 +468,38 @@ function RegionStatus({
   const rows = strengths?.[region] ?? [];
   const power = obs.powerTokens.filter((t) => t.region === region && t.count > 0);
   const commissar = obs.commissariat?.region === region ? obs.commissariat.owner : null;
-  if (rows.length === 0 && power.length === 0 && commissar === null) return null;
+  // v2: сила Правителя и его фигурка (присутствие) — прямо у трека региона.
+  const ruler = obs.ruler;
+  const rulerStrength = ruler?.strength[region];
+  const here = ruler?.presence === region;
+  const card = ruler?.battle[region];
+  const rulerTitle = [
+    rulerStrength !== undefined ? `Сила Правителя в регионе: ${rulerStrength}` : 'Правитель',
+    card
+      ? `карта битвы «${BATTLE_CARDS[card].name}»: ${battleCriterionText(BATTLE_CARDS[card].criterion)}`
+      : rulerStrength !== undefined
+        ? 'карта битвы закрыта до конфликта'
+        : '',
+    here
+      ? `Правитель здесь${ruler?.decree ? ` — ${presenceText(DECREES[ruler.decree].presence)}` : ''}; 1-е место +${PRESENCE.winVp} ПО`
+      : '',
+  ]
+    .filter(Boolean)
+    .join('; ');
+  const showRuler = rulerStrength !== undefined || here;
+  if (rows.length === 0 && power.length === 0 && commissar === null && !showRuler) return null;
   return (
     <Html x={x} y={y} w={w} h={STATUS_H} className={styles.statusWrap}>
       <div className={styles.status}>
+        {showRuler && (
+          <span
+            className={`${styles.statusPill} ${styles.rulerPill} ${here ? styles.rulerHere : ''}`}
+            title={rulerTitle}
+          >
+            ♜{rulerStrength !== undefined ? ` ${rulerStrength}` : ''}
+            {here ? ' ★' : ''}
+          </span>
+        )}
         {rows.map((r) => (
           <span
             key={`s${r.player}`}
@@ -965,6 +1016,27 @@ function InfluenceTrack({ region, obs }: { region: RegionId; obs: Observation })
         y={box.y + 44 + box.cell * values.length}
         w={box.w - 8}
       />
+      {obs.ruler?.presence === region && (
+        // v2: фигурка Правителя — над колонкой (в Городе — под ней, там сверху край поля).
+        <Html
+          x={box.x}
+          y={
+            region === 'city'
+              ? box.y + 44 + box.cell * values.length + STATUS_H + 6
+              : box.y - RULER_FLAG_H - 6
+          }
+          w={box.w}
+          h={RULER_FLAG_H}
+          className={styles.statusWrap}
+        >
+          <div
+            className={styles.rulerFlag}
+            title={`Правитель стоит здесь в этом раунде${obs.ruler.decree ? `: ${presenceText(DECREES[obs.ruler.decree].presence)}` : ''}; 1-е место +${PRESENCE.winVp} ПО`}
+          >
+            ♜ Правитель
+          </div>
+        </Html>
+      )}
     </g>
   );
 }

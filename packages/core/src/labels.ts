@@ -15,6 +15,7 @@ import {
   BUILDINGS,
   CITY_CARDS,
   CITY_SIDE_NAMES,
+  DECREES,
   CHARACTERS,
   COMBAT_TOKENS,
   LOCATIONS,
@@ -24,6 +25,8 @@ import {
   REVERSE_TRACK,
   type BattleCriterion,
   type BattleReward,
+  type DecreeId,
+  type PresencePenalty,
   type ReconTrigger,
   type BuildingId,
   type LocationId,
@@ -31,6 +34,7 @@ import {
   type Resources,
   CHARACTER_PARAMS,
   COMBAT_REWARD,
+  DECREE_EFFECT,
 } from '@vampire/data';
 import { massRate } from './locationActions';
 import { questCard } from './quests';
@@ -88,6 +92,32 @@ export function resText(r: Partial<Resources>): string {
     .filter((k) => r[k])
     .map((k) => `${r[k]! > 0 ? '+' : ''}${r[k]} ${RES_SHORT[k]}`);
   return parts.join(', ') || '—';
+}
+
+/** Правило указа на весь раунд. */
+export function decreeText(id: DecreeId): string {
+  switch (id) {
+    case 'cityToll':
+      return `вход в Город +${DECREE_EFFECT.cityTollExtra}`;
+    case 'buildTax':
+      return `все здания +${DECREE_EFFECT.buildTaxGold} зол`;
+    case 'curfew':
+      return 'вытеснять нельзя';
+    case 'mobilization':
+      return `сила Правителя в Лесу и Долине +${DECREE_EFFECT.mobilizationStrength}`;
+  }
+}
+
+/** Штраф там, где стоит Правитель. */
+export function presenceText(p: PresencePenalty): string {
+  switch (p.kind) {
+    case 'toll':
+      return `пошлина ${priceText(p.resources)} за каждого рабочего`;
+    case 'noRecon':
+      return 'разведка не копится';
+    case 'rulerStrength':
+      return `сила Правителя +${p.amount}`;
+  }
 }
 
 /** Награды за места с карты битвы или Города: «1-е — награда боя; 2-е — +3 зол; 3-е — +1 зол». */
@@ -275,7 +305,9 @@ export function actionLabel(s: View, a: Action): string {
     case 'upgrade':
       return a.choice.kind === 'discard'
         ? 'Сбросить пару за отступные'
-        : `Улучшить: ${workerLabel(workerOf(s, a.choice.workerId))}`;
+        : workerOf(s, a.choice.workerId)?.character
+          ? `Заменить пару ${workerLabel(workerOf(s, a.choice.workerId))} новой (старая — за отступные)`
+          : `Улучшить: ${workerLabel(workerOf(s, a.choice.workerId))}`;
     case 'upkeep':
       return a.choice === 'pay' ? 'Оплатить содержание' : 'Сбросить за отступные';
     case 'executioner':
@@ -415,6 +447,10 @@ export function eventText(s: View, e: GameEvent): string | null {
     }
     case 'citySideChosen':
       return `${playerName(e.player)}: ${workerLabel(workerOf(s, e.workerId))} — за ${CITY_SIDE_NAMES[e.side]}`;
+    case 'decreeRevealed':
+      return `Указ раунда: ${e.decree ? `«${DECREES[e.decree].name}» — ${decreeText(e.decree)}` : 'нет'}${e.presence ? `; Правитель в регионе ${regionName(e.presence)}${e.decree ? ` — ${presenceText(DECREES[e.decree].presence)}` : ''}` : ''}`;
+    case 'presenceVp':
+      return `${playerName(e.player)}: +${e.vp} ПО — первое место там, где стоит Правитель (${regionName(e.region)})`;
     case 'cityIntriguePlayed':
       return `${playerName(e.player)} делает ставку компроматом`;
     case 'cityResolved': {

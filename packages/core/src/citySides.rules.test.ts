@@ -13,7 +13,9 @@ import { findInvariantViolations } from './invariants';
 import { act, edit, moveWorker, newGame, passAll, res, setResources } from './testing';
 import type { GameEvent, GameState } from './types';
 
-const game = () => newGame({ rules: { conflictModel: 'ruler' } });
+// Указ и присутствие (этап 4) проверяются отдельно.
+const game = () =>
+  newGame({ rules: { conflictModel: 'ruler', royalDecree: false, rulerPresence: false } });
 
 const at = (location: LocationId, slot: 1 | 2 = 1) => ({
   kind: 'slot' as const,

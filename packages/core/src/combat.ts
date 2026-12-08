@@ -31,6 +31,7 @@ import { influenceMin, isReverse, monumentsAt, ownsSpire } from './reverse';
 import {
   cityIntrigueAsks,
   hasRuler,
+  presenceWin,
   resolveBattle,
   resolveCity,
   type CityContribution,
@@ -473,6 +474,7 @@ export function combatOutcome(c: Ctx, region: RegionId): void {
   // Жетоны боя ещё нужны последствиям (combatAftermath) — бой закрывается там.
   d.combatWinners[region] = winner;
   if (winner === null) return;
+  presenceWin(c, region, winner);
   // Обелиск: владелец получает компромат, когда бой в его регионе выигрывает соперник.
   for (const monument of isReverse(d) ? monumentsAt(d, region) : []) {
     if (monument.type !== 'obelisk' || monument.owner === winner) continue;

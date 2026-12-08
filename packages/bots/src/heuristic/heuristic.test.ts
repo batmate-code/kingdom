@@ -161,4 +161,12 @@ describe('Оценка v2: Правитель и разведка', () => {
     // Ставка стоит компромата: за чужую сторону — хуже, чем не ставить.
     expect(rival).toBeLessThan(playerValue(city(null), 0));
   });
+
+  it('Присутствие Правителя: 1-е место в его регионе ценнее на бонус ПО (п. 106)', () => {
+    const base = forest(false);
+    const there = structuredClone(base);
+    if (there.ruler) there.ruler.presence = 'forest';
+    if (base.ruler) delete base.ruler.presence;
+    expect(playerValue(there, 0)).toBeGreaterThan(playerValue(base, 0));
+  });
 });

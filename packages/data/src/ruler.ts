@@ -195,3 +195,62 @@ export const CITY_CARDS: Readonly<Record<CityCardId, CityCardDef>> = {
 };
 
 export const CITY_CARD_ORDER = Object.keys(CITY_CARDS) as CityCardId[];
+
+/**
+ * v2, этап 4: королевский указ и присутствие Правителя (диздок §8–9, пп. 103–106). В начале раунда
+ * открывается карта указа: правило на весь раунд и штраф там, где стоит фигурка Правителя.
+ */
+export type DecreeId = 'cityToll' | 'buildTax' | 'curfew' | 'mobilization';
+
+/** Штраф в регионе присутствия Правителя (п. 105: свой у каждого указа). */
+export type PresencePenalty =
+  /** Пошлина за каждого рабочего, выставленного в регион. */
+  | { kind: 'toll'; resources: Partial<Resources> }
+  /** Разведка в регионе не копится. */
+  | { kind: 'noRecon' }
+  /** Сила Правителя в регионе выше (только Лес и Долина). */
+  | { kind: 'rulerStrength'; amount: number };
+
+export interface DecreeDef {
+  id: DecreeId;
+  name: string;
+  presence: PresencePenalty;
+}
+
+/** OQ-63: колода указов и штрафы присутствия — черновик, по ответу автора 8.12. */
+export const DECREES: Readonly<Record<DecreeId, DecreeDef>> = {
+  cityToll: {
+    id: 'cityToll',
+    name: 'Пошлина Города',
+    presence: { kind: 'toll', resources: { gold: 1 } },
+  },
+  buildTax: {
+    id: 'buildTax',
+    name: 'Налог на стройку',
+    presence: { kind: 'toll', resources: { blood: 1 } },
+  },
+  curfew: { id: 'curfew', name: 'Комендантский час', presence: { kind: 'noRecon' } },
+  mobilization: {
+    id: 'mobilization',
+    name: 'Мобилизация',
+    presence: { kind: 'rulerStrength', amount: 2 },
+  },
+};
+
+export const DECREE_ORDER = Object.keys(DECREES) as DecreeId[];
+
+/** Числа указов (OQ-63). */
+export const DECREE_EFFECT = {
+  /** «Пошлина Города»: вход в Город дороже (заменяет удорожание при 5 влияния, п. 104). */
+  cityTollExtra: 1,
+  /** «Налог на стройку»: все здания дороже золотом. */
+  buildTaxGold: 1,
+  /** «Мобилизация»: сила Правителя в Лесу и Долине. */
+  mobilizationStrength: 1,
+} as const;
+
+/** Присутствие Правителя (OQ-64). */
+export const PRESENCE = {
+  /** ПО игроку на 1-м месте в регионе присутствия (п. 106). */
+  winVp: 1,
+} as const;

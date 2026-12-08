@@ -25,6 +25,8 @@ export {
   actionLabel,
   battleCriterionText,
   placeRewardsText,
+  decreeText,
+  presenceText,
   reconTriggerText,
   buildLabel,
   decisionTitle,

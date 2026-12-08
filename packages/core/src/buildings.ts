@@ -1,6 +1,7 @@
 import {
   BUILDING_ORDER,
   CITADELS_PER_PLAYER,
+  DECREE_EFFECT,
   MONUMENTS,
   MONUMENTS_PER_PLAYER,
   REVERSE_TRACK,
@@ -50,10 +51,14 @@ export function buildingCost(
 
 /** Цена постройки: цена здания + доплата двойного участка. */
 export function buildCost(
-  state: Pick<GameState, 'config'>,
+  state: Pick<GameState, 'config' | 'ruler'>,
   choice: BuildChoice,
 ): Partial<Resources> {
   const cost: Partial<Resources> = { ...buildingCost(state, choice.building) };
+  // v2: указ «Налог на стройку» — все здания дороже золотом.
+  if (state.ruler?.decree === 'buildTax') {
+    cost.gold = (cost.gold ?? 0) + DECREE_EFFECT.buildTaxGold;
+  }
   for (const [r, v] of Object.entries(choice.surcharge ?? plotSurcharge(state, choice.plot)) as [
     keyof Resources,
     number,

@@ -36,6 +36,8 @@ export const REASON_NAME: Record<string, string> = {
   revive: 'Комиссариат (возврат)',
   cityHall: 'Ратуша',
   cityEntry: 'вход в Город',
+  battle: 'места на карте битвы',
+  presenceToll: 'пошлина Правителя',
   displaced: 'компенсация за вытеснение',
   executioner: 'компенсация от Палача',
   severance: 'отступные',

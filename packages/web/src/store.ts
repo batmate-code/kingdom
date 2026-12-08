@@ -79,6 +79,8 @@ export interface CombatReport {
   battle?: Omit<Extract<GameEvent, { type: 'battleResolved' }>, 'type' | 'region' | 'strengths'>;
   /** v2: Город — стороны, ставки, жетоны Правителя и места победившей стороны. */
   city?: Omit<Extract<GameEvent, { type: 'cityResolved' }>, 'type'>;
+  /** v2: +ПО за 1-е место там, где стоит Правитель (п. 106). */
+  presenceVp?: number;
 }
 
 /** Собрать итоги боёв из событий хода (жетоны вскрываются раньше, чем бой разрешается). */
@@ -102,6 +104,11 @@ function collectCombat(
       battle = rest;
     }
     if (e.type === 'combatTokensRevealed') v = { ...v, [e.region]: e.plays };
+    // Событие идёт сразу после combatResolved своего региона — дописываем в последний отчёт.
+    const last = r[r.length - 1];
+    if (e.type === 'presenceVp' && last?.region === e.region && last.round === round) {
+      r = [...r.slice(0, -1), { ...last, presenceVp: e.vp }];
+    }
     if (e.type === 'combatResolved' && e.strengths.length > 0) {
       r = [
         ...r,
@@ -529,7 +536,7 @@ const SAVE_KEY = 'vampire-game-save';
  * Версия формата сохранения: поднимать, когда меняется форма состояния партии или store, — старые
  * сохранения тогда отбрасываются (партия начинается с экрана настройки, а не падает).
  */
-const SAVE_VERSION = 6; // 6: v2 — Город на две стороны (ruler.cityTokens)
+const SAVE_VERSION = 7; // 7: v2 — указ и присутствие Правителя
 
 /** Страница открыта по ссылке-приглашению (онлайн-гость). */
 function isGuestPage(): boolean {

@@ -86,6 +86,9 @@ describe('Симулятор', () => {
       cityConflicts: 0,
       cityRulerWins: 0,
       intrigue: 0,
+      placedWithRuler: {},
+      placedWithout: {},
+      presenceRounds: {},
     };
     const results: GameResult[] = [
       { ...base, seed: 1, winners: [0, 1], error: null },
@@ -109,6 +112,9 @@ describe('Симулятор', () => {
       cityConflicts: 0,
       cityRulerWins: 0,
       intrigue: 0,
+      placedWithRuler: {},
+      placedWithout: {},
+      presenceRounds: {},
     };
     const s = summarize(
       [
@@ -138,6 +144,9 @@ describe('Симулятор', () => {
         cityConflicts: 0,
         cityRulerWins: 0,
         intrigue: 0,
+        placedWithRuler: {},
+        placedWithout: {},
+        presenceRounds: {},
         error: 'плохо, "очень"',
       },
     ]);

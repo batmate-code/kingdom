@@ -1,4 +1,3 @@
-import { BOT_FACTORIES } from '@vampire/bots';
 import {
   getScores,
   RULE_OPTIONS,
@@ -40,11 +39,6 @@ const EXPERIMENTS: { label: string; rules: Partial<RuleToggles> }[] = (
   options.map((o) => ({ label: o.label, rules: { [key]: o.value } as Partial<RuleToggles> })),
 );
 
-const BOT_OPTIONS = [
-  'human',
-  'guest',
-  ...Object.keys(BOT_FACTORIES).filter((b) => b !== 'first-legal'),
-];
 const SEAT_NAME: Record<string, string> = {
   human: 'Человек',
   guest: 'Гость по ссылке',
@@ -52,6 +46,8 @@ const SEAT_NAME: Record<string, string> = {
   random: 'Случайный бот',
   'random-grouped': 'Случайный бот (по ступеням)',
 };
+// В меню — только места из SEAT_NAME; служебные версии эвристики остаются для симулятора.
+const BOT_OPTIONS = Object.keys(SEAT_NAME);
 
 function Setup() {
   const start = useGame((s) => s.start);

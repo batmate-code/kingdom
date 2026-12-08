@@ -3,6 +3,8 @@ import type { CSSProperties } from 'react';
 import {
   battleCriterionText,
   cityContributions,
+  decreeText,
+  presenceText,
   placeRewardsText,
   reconTriggerText,
   buildingCost,
@@ -30,6 +32,8 @@ import {
   CITY_CONFLICT,
   CITY_SIDE_NAMES,
   CITY_SIDES,
+  DECREES,
+  PRESENCE,
   RECON_CARDS,
   RULER,
   type QuestReward,
@@ -534,7 +538,7 @@ function Monument({
 
 /** Город (v2): открытая карта наград и сила рабочих по сторонам; жетоны Правителя скрыты. */
 // Стороны рабочих открыты всем; жетоны Правителя — из наблюдения (скрыты до вскрытия).
-function CityLine({ obs, state }: { obs: Observation; state: GameState }) {
+export function cityInfo(obs: Observation, state: GameState) {
   const card = obs.ruler?.cityCard;
   if (!card) return null;
   const tokens = obs.ruler?.cityTokens ?? {};
@@ -546,11 +550,19 @@ function CityLine({ obs, state }: { obs: Observation; state: GameState }) {
       .reduce((sum, x) => sum + x.strength, 0);
     return `${CITY_SIDE_NAMES[side]} ${strength} + ${tokens[side] ?? `?(${range})`}`;
   });
+  return {
+    name: CITY_CARDS[card].name,
+    sides: sides.join(' против '),
+    rewards: `Награды победившей стороны: ${placeRewardsText(CITY_CARDS[card].places)}. Равенство сторон — победа Правителя`,
+  };
+}
+
+function CityLine({ obs, state }: { obs: Observation; state: GameState }) {
+  const info = cityInfo(obs, state);
+  if (!info) return null;
   return (
-    <span
-      title={`Награды победившей стороны: ${placeRewardsText(CITY_CARDS[card].places)}. Равенство сторон — победа Правителя`}
-    >
-      Город: «{CITY_CARDS[card].name}» · {sides.join(' против ')}
+    <span title={info.rewards}>
+      Город: «{info.name}» · {info.sides}
     </span>
   );
 }
@@ -598,6 +610,15 @@ function RulerStrip({ obs, state }: { obs: Observation; state: GameState }) {
           </span>
         );
       })}
+      {(ruler.decree || ruler.presence) && (
+        <span title={`Первое место там, где стоит Правитель, — +${PRESENCE.winVp} ПО`}>
+          {ruler.decree
+            ? `Указ «${DECREES[ruler.decree].name}»: ${decreeText(ruler.decree)}`
+            : 'Указа нет'}
+          {ruler.presence &&
+            ` · Правитель: ${regionName(ruler.presence)}${ruler.decree ? ` — ${presenceText(DECREES[ruler.decree].presence)}` : ''}, 1-е место +${PRESENCE.winVp} ПО`}
+        </span>
+      )}
       {ruler.cityCard && <CityLine obs={obs} state={state} />}
       {recon === 'shared' && (
         <span title="Дошёл до порога — в свой ход можно тайно посмотреть карту битвы Леса или Долины">

@@ -25,6 +25,7 @@ import {
   CITY_SIDES,
   CHARACTERS,
   MONUMENTS,
+  PRESENCE,
   PRESTIGE_TRACK,
   REGION_ORDER,
   REVERSE_TRACK,
@@ -32,6 +33,7 @@ import {
   TRACKS,
   UPKEEP_TIERS,
   type CharacterId,
+  type RegionId,
   type Resources,
 } from '@vampire/data';
 import { CHARACTER_EFFECT_VP } from './characterValues';
@@ -95,6 +97,11 @@ function winChance(diff: number, w: Weights): number {
   return 1 / (1 + Math.exp(-w.combatSharpness * diff));
 }
 
+/** v2: +ПО за 1-е место там, где стоит Правитель (п. 106). */
+function presenceVp(state: GameState, region: RegionId): number {
+  return state.ruler?.presence === region ? PRESENCE.winVp : 0;
+}
+
 /**
  * v2, Город: шанс своей стороны (суммы сторон, известные ставки, жетон Правителя — среднее мешка,
  * пока не вскрыт) × ценность своего места на стороне. Своя ставка компромата уже потрачена.
@@ -120,7 +127,8 @@ function cityValue(state: GameState, player: PlayerId, w: Weights): number {
     ).length;
     const card = state.ruler?.cityCard;
     const paid = card ? CITY_CARDS[card].places.length : 0;
-    const place = ahead === 0 ? w.combatWinValue : ahead < paid ? w.battleSecondValue : 0;
+    const first = w.combatWinValue + presenceVp(state, 'city');
+    const place = ahead === 0 ? first : ahead < paid ? w.battleSecondValue : 0;
     value += chance * place;
   }
   const spent = intrigues.filter((x) => x.player === player).reduce((s, x) => s + x.count, 0);
@@ -307,7 +315,7 @@ export function playerValue(
         let sum = 0;
         for (const c of deck) {
           const places = battlePlaces(BATTLE_CARDS[c].criterion, strengths, side);
-          if (places[0] === player) sum += w.combatWinValue;
+          if (places[0] === player) sum += w.combatWinValue + presenceVp(state, region);
           else if (places[1] === player) sum += w.battleSecondValue;
         }
         value += sum / Math.max(1, deck.length);

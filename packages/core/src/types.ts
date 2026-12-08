@@ -2,6 +2,7 @@ import type {
   BattleCardId,
   CityCardId,
   CitySide,
+  DecreeId,
   ReconCardId,
   BuildingId,
   CharacterId,
@@ -373,6 +374,8 @@ export type ResourceReason =
   | 'battle'
   /** v2: ставка компромата за сторону Города. */
   | 'intrigue'
+  /** v2: пошлина за рабочего в регионе присутствия Правителя. */
+  | 'presenceToll'
   /** Квесты компромата: стартовые карты. */
   | 'questStart'
   | 'lairStash'
@@ -448,6 +451,10 @@ export interface RulerState {
   cityCard?: CityCardId;
   /** Этап 3: жетоны Правителя на стороны Города — в закрытую до вскрытия (OQ-58). */
   cityTokens: Partial<Record<CitySide, number>>;
+  /** Этап 4: открытый королевский указ раунда (п. 103). */
+  decree?: DecreeId;
+  /** Этап 4: регион, где на раунд стоит фигурка Правителя (п. 105). */
+  presence?: RegionId;
 }
 
 /** Ключ трека разведки: регион (вариант А) или общий трек (вариант Б). */
@@ -587,6 +594,8 @@ export type GameEvent =
     }
   | { type: 'rulerVp'; vp: number; total: number; reason: 'round' | 'battle' }
   | { type: 'citySideChosen'; player: PlayerId; workerId: string; side: CitySide }
+  | { type: 'decreeRevealed'; decree: DecreeId | null; presence: RegionId | null }
+  | { type: 'presenceVp'; player: PlayerId; region: RegionId; vp: number }
   /** Ставка сделана; сколько и за кого — видно только после вскрытия. */
   | { type: 'cityIntriguePlayed'; player: PlayerId }
   | {

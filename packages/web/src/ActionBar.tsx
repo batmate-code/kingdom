@@ -29,6 +29,8 @@ export interface Effect {
   resources: Partial<Resources>;
   influence: Partial<Record<RegionId, number>>;
   prestige: number;
+  /** v2: шаги разведки по регионам (карта-триггер сработала). */
+  recon?: Partial<Record<RegionId, number>>;
 }
 
 /** Что ход даст игроку сразу: ресурсы, влияние, престиж (примерка на копии партии). */
@@ -54,6 +56,8 @@ export function previewEffect(state: GameState, action: Action, player: PlayerId
       effect.influence[e.region] = (effect.influence[e.region] ?? 0) + e.to - e.from;
     } else if (e.type === 'prestigeChanged') {
       effect.prestige += e.to - e.from;
+    } else if (e.type === 'reconGained') {
+      effect.recon = { ...effect.recon, [e.region]: (effect.recon?.[e.region] ?? 0) + e.gain };
     }
   }
   return effect;
@@ -77,6 +81,9 @@ export function effectText(effect: Effect | null): string {
     if (n) parts.push(`${signed(n)} влияния (${regionName(region)})`);
   }
   if (effect.prestige) parts.push(`${signed(effect.prestige)} престижа`);
+  for (const [region, n] of Object.entries(effect.recon ?? {}) as [RegionId, number][]) {
+    parts.push(`${signed(n)} разведки (${regionName(region)})`);
+  }
   return parts.join(', ');
 }
 
@@ -85,7 +92,7 @@ function signed(n: number): string {
 }
 
 export function EffectLine({ effect }: { effect: Effect }) {
-  const parts: { key: string; n: number; icon: IconName; note?: string }[] = [];
+  const parts: { key: string; n: number; icon?: IconName; note?: string }[] = [];
   for (const r of RES) {
     const n = effect.resources[r];
     if (n) parts.push({ key: r, n, icon: r });
@@ -94,12 +101,15 @@ export function EffectLine({ effect }: { effect: Effect }) {
     if (n) parts.push({ key: region, n, icon: 'influence', note: regionName(region) });
   }
   if (effect.prestige) parts.push({ key: 'prestige', n: effect.prestige, icon: 'prestige' });
+  for (const [region, n] of Object.entries(effect.recon ?? {}) as [RegionId, number][]) {
+    parts.push({ key: `recon-${region}`, n, note: `разведки · ${regionName(region)}` });
+  }
   if (parts.length === 0) return null;
   return (
     <div className={styles.effect}>
       {parts.map((p) => (
         <span key={p.key} className={p.n > 0 ? styles.gain : styles.loss}>
-          {signed(p.n)} <Icon name={p.icon} size={20} />
+          {signed(p.n)} {p.icon && <Icon name={p.icon} size={20} />}
           {p.note && <span className={styles.note}>{p.note}</span>}
         </span>
       ))}

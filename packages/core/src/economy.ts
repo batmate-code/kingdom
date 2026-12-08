@@ -2,6 +2,7 @@ import {
   ALCHEMY,
   CITY_ENTRY,
   CITY_ENTRY_MIXED,
+  DECREE_EFFECT,
   TRACKS,
   TRACK_BOOSTS,
   type RegionId,
@@ -108,13 +109,17 @@ export function paymentVariants(
   return out;
 }
 
-type CityEntryView = Pick<GameState, 'config' | 'cityEntryRaisedRegions'>;
+type CityEntryView = Pick<GameState, 'config' | 'cityEntryRaisedRegions' | 'ruler'>;
 
 /** Общая цена входа в Город (сумма ресурсов): база + шаг за каждый рубеж, не выше максимума. */
 export function cityEntryCost(state: CityEntryView): number {
-  return Math.min(
-    CITY_ENTRY.base + CITY_ENTRY.raiseStep * state.cityEntryRaisedRegions.length,
-    CITY_ENTRY.max,
+  // v2: указ «Пошлина Города» поверх базы (п. 104; удорожаний по влиянию при Правителе нет).
+  const decree = state.ruler?.decree === 'cityToll' ? DECREE_EFFECT.cityTollExtra : 0;
+  return (
+    Math.min(
+      CITY_ENTRY.base + CITY_ENTRY.raiseStep * state.cityEntryRaisedRegions.length,
+      CITY_ENTRY.max,
+    ) + decree
   );
 }
 
@@ -158,7 +163,9 @@ export function changeInfluence(
   });
 
   const raiseAt = track.cityEntryRaiseAt;
-  if (raiseAt !== null && to >= raiseAt && !c.draft.cityEntryRaisedRegions.includes(region)) {
+  // v2: при Правителе вход дорожает только указом (п. 104).
+  const raises = raiseAt !== null && c.draft.config.rules.conflictModel !== 'ruler';
+  if (raises && to >= raiseAt && !c.draft.cityEntryRaisedRegions.includes(region)) {
     c.draft.cityEntryRaisedRegions.push(region);
     c.events.push({ type: 'cityEntryRaised', region, cost: cityEntryCost(c.draft) });
   }

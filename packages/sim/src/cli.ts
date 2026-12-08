@@ -20,7 +20,7 @@
  */
 import { writeFileSync } from 'node:fs';
 import { BOT_FACTORIES } from '@vampire/bots';
-import { CHARACTERS, type CharacterId } from '@vampire/data';
+import { CHARACTERS, REGIONS, type CharacterId } from '@vampire/data';
 import { DEFAULT_RULES, RULE_CHOICES, resolveConfig, type RuleToggles } from '@vampire/core';
 import { runSimulation, toCsv, type GameResult } from './index';
 import { renderReport } from './report';
@@ -245,6 +245,17 @@ if (summary.avgRulerVp > 0) {
   );
   console.log(
     `Город: Правитель берёт ${(summary.cityRulerShare * 100).toFixed(1)}% конфликтов, компромата в ставках ${summary.avgIntriguePerPlayer.toFixed(2)} на игрока за партию`,
+  );
+}
+const presence = Object.entries(summary.placementsPerRound);
+if (presence.length > 0) {
+  console.log(
+    `Тест Д, рабочих за раунд (с Правителем / без): ${presence
+      .map(
+        ([r, x]) =>
+          `${REGIONS.find((g) => g.id === r)?.name ?? r} ${x.withRuler.toFixed(2)} / ${x.without.toFixed(2)}`,
+      )
+      .join(', ')}`,
   );
 }
 console.log(
