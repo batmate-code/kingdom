@@ -72,6 +72,9 @@ export const WEIGHTS = {
   rulerPressure: 0.5,
   rulerPressureWindow: 6,
   rulerWonPenalty: 50,
+  /** v2, разведка (черновик): очко трека и подсмотренная карта битвы, пока она не вскрыта. */
+  reconPoint: 0.1,
+  peekValue: 0.5,
 
   /** Будущая ценность зданий за весь остаток партии. */
   building: { crypt: 0.3, abbey: 0.3, shop: 0.5, citadel: 1, obelisk: 0.4 },

@@ -108,3 +108,45 @@ export const BATTLE_CARDS: Readonly<Record<BattleCardId, BattleCardDef>> = {
 };
 
 export const BATTLE_CARD_ORDER = Object.keys(BATTLE_CARDS) as BattleCardId[];
+
+/**
+ * v2, этап 2: разведка (диздок §5). Открытая карта разведки региона говорит, что продвигает
+ * личный трек в этом раунде; на пороге игрок вправе в свой ход тайно посмотреть карту битвы.
+ */
+export const RECON = {
+  /** Порог трека (диздок: «предварительный порог = 3»); он же ёмкость — лишнее сгорает (OQ-55). */
+  threshold: 3,
+  /** «Засада в тылу»: номер слота, занятие которого срабатывает (OQ-56). */
+  secondSlot: 2,
+  /** «Облава»: сколько своих рабочих в регионе нужно для срабатывания (OQ-56). */
+  secondWorkerCount: 2,
+} as const;
+
+/**
+ * Триггер карты разведки — только реальные события движка (диздок §5):
+ * place — выставить рабочего в регион; displace — вытеснить в регионе; build — построить в регионе;
+ * secondSlot — занять второй слот; secondWorker — выставить второго (и далее) своего рабочего в регион.
+ * Последние два — кандидаты диздока, не утверждены (OQ-56).
+ */
+export type ReconTrigger = 'place' | 'displace' | 'build' | 'secondSlot' | 'secondWorker';
+
+export type ReconCardId = ReconTrigger;
+
+export interface ReconCardDef {
+  id: ReconCardId;
+  name: string;
+  trigger: ReconTrigger;
+  /** На сколько продвигается трек за срабатывание. */
+  gain: number;
+}
+
+/** OQ-56: колода разведки — по карте на триггер, общая для Леса и Долины. */
+export const RECON_CARDS: Readonly<Record<ReconCardId, ReconCardDef>> = {
+  place: { id: 'place', name: 'Следы', trigger: 'place', gain: 1 },
+  displace: { id: 'displace', name: 'Допрос', trigger: 'displace', gain: 2 },
+  build: { id: 'build', name: 'Чертежи', trigger: 'build', gain: 2 },
+  secondSlot: { id: 'secondSlot', name: 'Засада в тылу', trigger: 'secondSlot', gain: 1 },
+  secondWorker: { id: 'secondWorker', name: 'Облава', trigger: 'secondWorker', gain: 1 },
+};
+
+export const RECON_CARD_ORDER = Object.keys(RECON_CARDS) as ReconCardId[];

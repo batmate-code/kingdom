@@ -24,6 +24,7 @@ export { nextRandom, randomInt, shuffleInPlace } from './rng';
 export {
   actionLabel,
   battleCriterionText,
+  reconTriggerText,
   buildLabel,
   decisionTitle,
   eventText,

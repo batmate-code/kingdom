@@ -97,3 +97,39 @@ describe('Оценка: большие здания (автор 30.11, п. 81)',
     );
   });
 });
+
+describe('Оценка v2: Правитель и разведка', () => {
+  /** Размещение 1-го раунда: рабочий игрока 0 в Руднике, Правитель в Лесу с силой 4, карта «Тень». */
+  function forest(peeked: boolean): GameState {
+    let s = createGame({ playerCount: 3 }, 1);
+    while (s.phase !== 'placement') s = applyAction(s, getLegalActions(s)[0] as Action).state;
+    const d = structuredClone(s);
+    const w = d.workers.find((x) => x.id === 'p0w0');
+    if (w) w.position = { kind: 'slot', location: 'mine', slot: 1 };
+    if (d.ruler) {
+      d.ruler.battle.forest = 'shadow'; // меньше всех силы: 1 против 4 — первое место у игрока
+      d.ruler.strength.forest = 4;
+      d.ruler.peeks = peeked ? [{ player: 0, region: 'forest' }] : [];
+    }
+    return d;
+  }
+
+  it('Подсмотренная карта учитывается как известная, догадка determinize — нет', () => {
+    const blind = playerValue(forest(false), 0);
+    const seen = playerValue(forest(true), 0);
+    // Знание победы ценнее ожидания по колоде (плюс надбавка за подсмотренную карту).
+    expect(seen - blind).toBeGreaterThan(WEIGHTS.peekValue);
+    // Карта, которую подсмотрел не он, для оценки игрока 0 остаётся догадкой.
+    expect(playerValue(forest(true), 0, WEIGHTS, 1)).toBeCloseTo(blind + WEIGHTS.peekValue);
+  });
+
+  it('Правитель у порога снижает оценку; победа Правителя — штраф', () => {
+    const base = forest(false);
+    const near = structuredClone(base);
+    if (near.ruler) near.ruler.vp = 17;
+    expect(evaluate(near, 0)).toBeLessThan(evaluate(base, 0));
+    const won = structuredClone(base);
+    if (won.ruler) won.ruler.won = true;
+    expect(evaluate(won, 0)).toBe(-WEIGHTS.rulerWonPenalty);
+  });
+});

@@ -29,7 +29,7 @@ import { randomInt, seedToState, shuffleInPlace } from './rng';
 import { draftOptions, upgradeOptions } from './draft';
 import { initQuests } from './quests';
 import { finishRound, placementTurn, startRound } from './round';
-import { newRuler } from './ruler';
+import { newRuler, scanRecon } from './ruler';
 import { startUpkeep } from './upkeep';
 import type {
   Action,
@@ -113,7 +113,14 @@ const TASKS: { [K in Task['t']]: (c: Ctx, task: Extract<Task, { t: K }>) => void
 
 /** Выполнять шаги партии, пока не потребуется решение игрока. */
 function run(c: Ctx): void {
+  // Разведка (v2): события каждого шага продвигают треки до следующего шага — пока лежат те же карты.
+  let scanned = 0;
+  const scan = () => {
+    scanRecon(c, scanned);
+    scanned = c.events.length;
+  };
   for (;;) {
+    scan();
     const pending = c.draft.pending;
     if (pending) {
       if (autoResolves(pending)) {
@@ -214,7 +221,7 @@ export function createGameWithEvents(input: GameConfigInput, seed: number): Appl
     tasks: [{ t: 'startRound' }],
     pending: null,
     quests: null,
-    ruler: config.rules.conflictModel === 'ruler' ? newRuler() : null,
+    ruler: config.rules.conflictModel === 'ruler' ? newRuler(n) : null,
     rng: seedToState(seed),
   };
   const events: GameEvent[] = [];
@@ -335,7 +342,11 @@ export function getObservation(state: GameState, player: PlayerId): Observation 
     ruler: state.ruler && {
       ...state.ruler,
       battle: Object.fromEntries(
-        state.ruler.revealed.flatMap((r) => {
+        // Вскрытые всем и подсмотренные этим игроком (разведка).
+        [
+          ...state.ruler.revealed,
+          ...state.ruler.peeks.filter((p) => p.player === player).map((p) => p.region),
+        ].flatMap((r) => {
           const card = state.ruler?.battle[r];
           return card ? [[r, card]] : [];
         }),

@@ -15,6 +15,7 @@ import {
   DRAFT_BY_PLAYERS,
   GAME,
   LOCATION_ORDER,
+  RECON,
   REGION_ORDER,
   TRACKS,
   type CharacterId,
@@ -110,6 +111,12 @@ export function findInvariantViolations(state: GameState): string[] {
   }
   if (state.combat !== null && state.phase !== 'combat') errors.push('бой идёт вне фазы боёв');
   if (state.lair.stash < 0) errors.push('копилка Логова отрицательна');
+  // v2: треки разведки в пределах 0…порог.
+  state.ruler?.recon.forEach((t, i) => {
+    for (const [k, v] of Object.entries(t)) {
+      if (v < 0 || v > RECON.threshold) errors.push(`игрок ${i}: разведка ${k} = ${v}`);
+    }
+  });
   // Квесты компромата: компромат — это карты в руке (минус ещё не сброшенные за трату).
   state.players.forEach((p, i) => {
     const q = state.quests;

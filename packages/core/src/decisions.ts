@@ -30,6 +30,7 @@ import {
   placementActions,
 } from './placement';
 import { applyExecutioner, executionerTargets } from './professions';
+import { applyPeek, peekOptions } from './ruler';
 import type { Action, Decision, GameState } from './types';
 import { applyUpkeep, upkeepOptions } from './upkeep';
 
@@ -55,9 +56,17 @@ function expectAction<T extends Action['type']>(action: Action, type: T): Action
 const DECISIONS: { [K in Decision['kind']]: DecisionHandler<DecisionOf<K>> } = {
   placement: {
     autoResolve: false,
-    legal: (state, d) => [...placementActions(state, d.player), { type: 'pass' }],
+    legal: (state, d) => [
+      ...placementActions(state, d.player),
+      ...peekOptions(state, d.player),
+      { type: 'pass' },
+    ],
     apply(c, d, action) {
-      if (action.type === 'pass') applyPass(c, d.player);
+      if (action.type === 'peek') {
+        // Разведка не тратит ход: решение размещения остаётся за игроком.
+        applyPeek(c, d.player, action.region);
+        c.draft.pending = d;
+      } else if (action.type === 'pass') applyPass(c, d.player);
       else applyPlace(c, d.player, expectAction(action, 'place'));
     },
   },

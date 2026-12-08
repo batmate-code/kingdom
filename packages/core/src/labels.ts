@@ -21,6 +21,7 @@ import {
   REGIONS,
   REVERSE_TRACK,
   type BattleCriterion,
+  type ReconTrigger,
   type BuildingId,
   type LocationId,
   type RegionId,
@@ -224,6 +225,8 @@ export function actionLabel(s: View, a: Action): string {
       return `${workerLabel(workerOf(s, a.workerId))} → ${locName(a.location)}, слот ${a.slot}${a.displace ? ' (вытеснить)' : ''}`;
     case 'pass':
       return 'Пас';
+    case 'peek':
+      return `Разведка: посмотреть карту битвы (${regionName(a.region)})`;
     case 'locationAction':
       return locationChoiceLabel(s, a.choice);
     case 'combatReward': {
@@ -338,6 +341,22 @@ export function battleCriterionText(c: BattleCriterion): string {
   }
 }
 
+/** Что продвигает трек разведки по карте (v2, этап 2). */
+export function reconTriggerText(t: ReconTrigger): string {
+  switch (t) {
+    case 'place':
+      return 'выставить рабочего в регион';
+    case 'displace':
+      return 'вытеснить в регионе';
+    case 'build':
+      return 'построить в регионе';
+    case 'secondSlot':
+      return 'занять второй слот в регионе';
+    case 'secondWorker':
+      return 'выставить второго своего рабочего в регион';
+  }
+}
+
 /** Место на карте битвы: игрок, Правитель или «ничья». */
 function placeName(p: PlayerId | 'ruler' | null | undefined): string {
   if (p === 'ruler') return 'Правитель';
@@ -373,6 +392,10 @@ export function eventText(s: View, e: GameEvent): string | null {
     }
     case 'rulerVp':
       return `Правитель: +${e.vp} (${e.reason === 'round' ? 'конец раунда' : 'победа в конфликте'}), всего ${e.total}`;
+    case 'reconGained':
+      return `${playerName(e.player)}: разведка +${e.gain} (${regionName(e.region)}), трек ${e.total}`;
+    case 'battlePeeked':
+      return `${playerName(e.player)} смотрит карту битвы: ${regionName(e.region)}`;
     case 'rulerWon':
       return `Правитель набрал ${e.vp} очков — все игроки проиграли`;
     case 'workerMoved':

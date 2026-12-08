@@ -92,7 +92,13 @@ function winChance(diff: number, w: Weights): number {
 }
 
 /** Абсолютная ценность позиции игрока в «ПО». */
-export function playerValue(state: GameState, player: PlayerId, w: Weights = WEIGHTS): number {
+export function playerValue(
+  state: GameState,
+  player: PlayerId,
+  w: Weights = WEIGHTS,
+  /** Чьими глазами (кто что подсмотрел разведкой); по умолчанию — сам игрок. */
+  viewer: PlayerId = player,
+): number {
   const p = state.players[player];
   if (!p) return 0;
   const future = futureShare(state);
@@ -248,9 +254,15 @@ export function playerValue(state: GameState, player: PlayerId, w: Weights = WEI
       if (!mine) continue;
       const rulerStrength = state.ruler?.strength[region];
       if (state.ruler && rulerStrength !== undefined) {
-        // v2: карта битвы закрыта — ожидание по колоде (карту из determinize не подсматриваем).
-        const shown = state.ruler.revealed.flatMap((r) => state.ruler?.battle[r] ?? []);
-        const deck = BATTLE_CARD_ORDER.filter((c) => !shown.includes(c));
+        // v2: карта битвы закрыта — ожидание по колоде (догадку determinize не подсматриваем);
+        // подсмотренная разведкой (своя) или вскрытая карта известна.
+        const ruler = state.ruler;
+        const known =
+          ruler.revealed.includes(region) ||
+          ruler.peeks.some((p) => p.player === viewer && p.region === region);
+        const own = ruler.battle[region];
+        const shown = ruler.revealed.flatMap((r) => ruler.battle[r] ?? []);
+        const deck = known && own ? [own] : BATTLE_CARD_ORDER.filter((c) => !shown.includes(c));
         const side = { strength: rulerStrength, workers: RULER.workers };
         let sum = 0;
         for (const c of deck) {
@@ -294,6 +306,16 @@ export function playerValue(state: GameState, player: PlayerId, w: Weights = WEI
     value += own.filter((w) => w.position.kind === 'reserve').length * w.reserveWorker;
   }
 
+  // v2, разведка: трек ценен как будущий просмотр; уже подсмотренная карта ещё не вскрыта — выгода
+  // знания (одноходовая оценка иначе не видит смысла тратить трек).
+  if (state.ruler) {
+    for (const n of Object.values(state.ruler.recon[player] ?? {}))
+      value += (n ?? 0) * w.reconPoint;
+    for (const pk of state.ruler.peeks) {
+      if (pk.player === player && !state.ruler.revealed.includes(pk.region)) value += w.peekValue;
+    }
+  }
+
   // Жетоны боя в руке.
   const hand = p.combatTokens.hand;
   value += (hand.attack + 2 * hand.massacre + hand.defense) * w.combatTokenStrength;
@@ -308,7 +330,7 @@ export function evaluate(state: GameState, player: PlayerId, w: Weights = WEIGHT
   const pressure = ruler
     ? Math.max(0, ruler.vp - (RULER.vpTarget - w.rulerPressureWindow)) * w.rulerPressure
     : 0;
-  const values = state.players.map((_, i) => playerValue(state, i, w));
+  const values = state.players.map((_, i) => playerValue(state, i, w, player));
   const mine = values[player] ?? 0;
   const rivals = values.filter((_, i) => i !== player);
   if (rivals.length === 0) return mine - pressure;

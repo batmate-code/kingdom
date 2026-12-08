@@ -104,6 +104,12 @@ export interface RuleToggles {
    * без жетонов боя и без спуска по треку (влияние от 0, Обелиска нет); 'tokens' — бой v1.0.
    */
   conflictModel: 'tokens' | 'ruler';
+  /**
+   * v2, этап 2 — разведка (диздок §5, тест А): 'shared' — один личный трек на Лес и Долину
+   * (вариант Б); 'perRegion' — отдельный трек каждого региона (вариант А); 'off' — без разведки.
+   * OQ-57: по умолчанию 'shared' до плейтеста. Работает только при conflictModel = 'ruler'.
+   */
+  reconTracks: 'off' | 'perRegion' | 'shared';
 }
 
 export interface GameConfig {
@@ -142,6 +148,7 @@ export const RULE_CHOICES: Partial<Record<keyof RuleToggles, readonly string[]>>
   combatTokenSet: ['base', 'six'],
   influenceModel: ['classic', 'reverse'],
   conflictModel: ['tokens', 'ruler'],
+  reconTracks: ['off', 'perRegion', 'shared'],
 };
 
 export const DEFAULT_RULES: RuleToggles = {
@@ -176,6 +183,7 @@ export const DEFAULT_RULES: RuleToggles = {
   influenceModel: 'reverse', // автор 24.11: обратные треки — режим по умолчанию
   executionerAnySlot: true,
   conflictModel: 'ruler', // ветка v2
+  reconTracks: 'shared', // OQ-57
 };
 
 /**
@@ -269,4 +277,8 @@ export const RULE_OPTIONS: Readonly<Record<keyof RuleToggles, readonly RuleOptio
   ],
   executionerAnySlot: [],
   conflictModel: [{ value: 'tokens', label: 'Бой жетонами, как в v1.0 (без Правителя)' }],
+  reconTracks: [
+    { value: 'perRegion', label: 'Разведка: отдельный трек для Леса и Долины' },
+    { value: 'off', label: 'Без разведки' },
+  ],
 };

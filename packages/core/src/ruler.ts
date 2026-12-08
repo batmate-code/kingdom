@@ -2,22 +2,45 @@ import {
   BATTLE_CARD_ORDER,
   BATTLE_CARD_REGIONS,
   BATTLE_CARDS,
+  LOCATIONS,
+  RECON,
+  RECON_CARD_ORDER,
+  RECON_CARDS,
   RULER,
   type BattleCriterion,
+  type ReconTrigger,
   type RegionId,
 } from '@vampire/data';
 import type { Ctx } from './context';
 import { changeResources } from './economy';
 import { shuffleInPlace } from './rng';
-import type { BattlePlace, CombatStrength, GameState, PlayerId, RulerState } from './types';
+import type {
+  Action,
+  BattlePlace,
+  CombatStrength,
+  GameEvent,
+  GameState,
+  PlayerId,
+  ReconKey,
+  RulerState,
+} from './types';
 
 /** v2: Правитель и карты битвы (автор 8.12, пп. 85–94; диздок docs/v2/ruler-design-v0.1.md). */
 export function hasRuler(state: Pick<GameState, 'config'>): boolean {
   return state.config.rules.conflictModel === 'ruler';
 }
 
-export function newRuler(): RulerState {
-  return { vp: 0, won: false, strength: {}, battle: {}, revealed: [] };
+export function newRuler(players: number): RulerState {
+  return {
+    vp: 0,
+    won: false,
+    strength: {},
+    battle: {},
+    revealed: [],
+    reconCards: {},
+    recon: Array.from({ length: players }, () => ({})),
+    peeks: [],
+  };
 }
 
 /**
@@ -34,6 +57,18 @@ export function dealBattles(c: Ctx): void {
   ruler.battle = {};
   ruler.strength = {};
   ruler.revealed = [];
+  ruler.peeks = [];
+  ruler.reconCards = {};
+  // Разведка: открытая карта-триггер на регион, без повторов в раунде (диздок §4.1).
+  if (reconMode(c.draft) !== 'off') {
+    const recon = [...RECON_CARD_ORDER];
+    shuffleInPlace(c.draft, recon);
+    BATTLE_CARD_REGIONS.forEach((region, i) => {
+      const card = recon[i];
+      if (card === undefined) throw new Error('Не хватает карт разведки');
+      ruler.reconCards[region] = card;
+    });
+  }
   BATTLE_CARD_REGIONS.forEach((region, i) => {
     const card = cards[i];
     const strength = bag[i];
@@ -141,4 +176,104 @@ export function resolveBattle(
   });
   if (places[0] === 'ruler') addRulerVp(c, RULER.vpPerWin, 'battle');
   return winner;
+}
+
+// ——— Разведка (этап 2, диздок §5) ———
+
+function reconMode(state: Pick<GameState, 'config'>) {
+  return state.config.rules.reconTracks;
+}
+
+/** Трек, который продвигает и тратит разведка в регионе: свой у региона или общий. */
+export function reconKey(state: Pick<GameState, 'config'>, region: RegionId): ReconKey {
+  return reconMode(state) === 'shared' ? 'shared' : region;
+}
+
+/** Срабатывания открытой карты разведки в событии: [игрок, регион] — кому и где. */
+function triggerHits(
+  state: GameState,
+  e: GameEvent,
+): { player: PlayerId; region: RegionId; trigger: ReconTrigger }[] {
+  const out: { player: PlayerId; region: RegionId; trigger: ReconTrigger }[] = [];
+  if (e.type === 'workerPlaced') {
+    const region = LOCATIONS[e.location].region;
+    out.push({ player: e.player, region, trigger: 'place' });
+    if (e.slot === RECON.secondSlot) out.push({ player: e.player, region, trigger: 'secondSlot' });
+    const mine = state.workers.filter((w) => {
+      const p = w.position;
+      return w.owner === e.player && p.kind === 'slot' && LOCATIONS[p.location].region === region;
+    }).length;
+    // Рабочие считаются на момент скана: он идёт после каждого шага, событие размещения одно.
+    if (mine >= RECON.secondWorkerCount)
+      out.push({ player: e.player, region, trigger: 'secondWorker' });
+  } else if (e.type === 'workerDisplaced') {
+    out.push({ player: e.by, region: LOCATIONS[e.location].region, trigger: 'displace' });
+  } else if (e.type === 'buildingBuilt') {
+    out.push({ player: e.player, region: e.region, trigger: 'build' });
+  }
+  return out;
+}
+
+/**
+ * Продвинуть треки разведки по событиям `events[from..]` — по картам разведки, лежащим сейчас.
+ * Движок вызывает это после каждого шага, до следующего (до смены раунда и карт).
+ * Трек не растёт выше порога: лишние срабатывания сгорают (OQ-55).
+ */
+export function scanRecon(c: Ctx, from: number): void {
+  const ruler = c.draft.ruler;
+  if (!ruler || ruler.won || reconMode(c.draft) === 'off') return;
+  const end = c.events.length;
+  for (let i = from; i < end; i++) {
+    const e = c.events[i];
+    if (!e) continue;
+    for (const hit of triggerHits(c.draft, e)) {
+      const cardId = ruler.reconCards[hit.region];
+      if (cardId === undefined || ruler.revealed.includes(hit.region)) continue;
+      const card = RECON_CARDS[cardId];
+      if (card.trigger !== hit.trigger) continue;
+      const track = ruler.recon[hit.player];
+      if (!track) continue;
+      const key = reconKey(c.draft, hit.region);
+      const before = track[key] ?? 0;
+      const total = Math.min(RECON.threshold, before + card.gain);
+      if (total === before) continue;
+      track[key] = total;
+      c.events.push({
+        type: 'reconGained',
+        player: hit.player,
+        region: hit.region,
+        gain: total - before,
+        total,
+      });
+    }
+  }
+}
+
+/** Карты битвы, которые игрок может посмотреть сейчас (в свой ход размещения). */
+export function peekOptions(state: GameState, player: PlayerId): Action[] {
+  const ruler = state.ruler;
+  if (!ruler || reconMode(state) === 'off') return [];
+  const track = ruler.recon[player] ?? {};
+  return BATTLE_CARD_REGIONS.filter(
+    (region) =>
+      ruler.battle[region] !== undefined &&
+      !ruler.revealed.includes(region) &&
+      !ruler.peeks.some((p) => p.player === player && p.region === region) &&
+      (track[reconKey(state, region)] ?? 0) >= RECON.threshold,
+  ).map((region) => ({ type: 'peek', region }) as const);
+}
+
+/** Посмотреть карту битвы: трек обнуляется, ход размещения остаётся за игроком. */
+export function applyPeek(c: Ctx, player: PlayerId, region: RegionId): void {
+  const ruler = c.draft.ruler;
+  if (
+    !ruler ||
+    !peekOptions(c.draft, player).some((a) => a.type === 'peek' && a.region === region)
+  ) {
+    throw new Error(`Нельзя посмотреть карту битвы: ${region}`);
+  }
+  const track = ruler.recon[player];
+  if (track) track[reconKey(c.draft, region)] = 0;
+  ruler.peeks.push({ player, region });
+  c.events.push({ type: 'battlePeeked', player, region });
 }

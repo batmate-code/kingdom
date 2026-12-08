@@ -11,8 +11,12 @@ import {
   type GameState,
 } from './index';
 
+const RECON_MODES = ['shared', 'perRegion', 'off'] as const;
+
 function randomPlayout(seed: number, playerCount: number): { state: GameState; actions: Action[] } {
-  let state = createGame({ playerCount }, seed);
+  // v2: варианты разведки по очереди (OQ-57).
+  const reconTracks = RECON_MODES[seed % RECON_MODES.length] ?? 'shared';
+  let state = createGame({ playerCount, rules: { reconTracks } }, seed);
   let rng = seed ^ 0x5eed;
   const actions: Action[] = [];
   while (!isTerminal(state)) {

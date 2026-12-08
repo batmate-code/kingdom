@@ -2,6 +2,7 @@ import { playerName } from '@vampire/core';
 import type { CSSProperties } from 'react';
 import {
   battleCriterionText,
+  reconTriggerText,
   buildingCost,
   getScores,
   questCard,
@@ -22,6 +23,8 @@ import {
   PROFESSIONS,
   QUEST_GROUP_NAMES,
   QUEST_UPGRADE_COST,
+  RECON,
+  RECON_CARDS,
   RULER,
   type QuestReward,
   type QuestTier,
@@ -318,7 +321,7 @@ function Planshet({
             color={color}
             note={isReverseView(obs) && (p?.bonusVp ?? 0) > 0 ? `+${p?.bonusVp} ПО` : null}
           />
-          {isReverseView(obs) && (
+          {isReverseView(obs) && !obs.ruler && (
             <Monument obs={obs} type="obelisk" color={color} built={obelisk} note={null} />
           )}
         </div>
@@ -529,6 +532,9 @@ function Monument({
 function RulerStrip({ obs }: { obs: Observation }) {
   const ruler = obs.ruler;
   if (!ruler) return null;
+  // Разведка: свой трек (общий или по регионам) и открытые карты-триггеры.
+  const track = ruler.recon[obs.viewer] ?? {};
+  const recon = obs.config.rules.reconTracks;
   return (
     <div
       className={styles.ruler}
@@ -551,9 +557,23 @@ function RulerStrip({ obs }: { obs: Observation }) {
             }
           >
             {regionName(r)}: сила {strength}, {card ? `«${BATTLE_CARDS[card].name}»` : 'карта ?'}
+            {recon !== 'off' && ruler.reconCards[r] && (
+              <i
+                title={`Разведка: +${RECON_CARDS[ruler.reconCards[r]].gain}, если ${reconTriggerText(RECON_CARDS[ruler.reconCards[r]].trigger)}`}
+              >
+                {' '}
+                · разведка: {reconTriggerText(RECON_CARDS[ruler.reconCards[r]].trigger)}
+                {recon === 'perRegion' && ` (${track[r] ?? 0}/${RECON.threshold})`}
+              </i>
+            )}
           </span>
         );
       })}
+      {recon === 'shared' && (
+        <span title="Дошёл до порога — в свой ход можно тайно посмотреть карту битвы Леса или Долины">
+          Ваша разведка: {track.shared ?? 0}/{RECON.threshold}
+        </span>
+      )}
     </div>
   );
 }

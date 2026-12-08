@@ -47,6 +47,8 @@ export interface GameResult {
   rulerVp: number | null;
   /** Последний сыгранный раунд. */
   round: number;
+  /** v2, разведка: сколько раз за партию смотрели карту битвы (все игроки). */
+  peeks: number;
   error: string | null;
   /** Есть только у партий с ошибкой. */
   record?: GameRecord;
@@ -137,6 +139,7 @@ export function playWithBots(
     rulerWon: state?.ruler?.won ?? false,
     rulerVp: state?.ruler?.vp ?? null,
     round: state?.round ?? 0,
+    peeks: actions.filter((a) => a.type === 'peek').length,
     error,
   };
   if (collector && state && !error) result.stats = collector.finish(state);
@@ -194,6 +197,8 @@ export interface SimulationSummary {
   rulerWinRate: number;
   avgRulerVp: number;
   avgRulerWinRound: number;
+  /** v2, разведка: просмотров карты битвы на игрока за партию. */
+  avgPeeksPerPlayer: number;
 }
 
 /** Прогнать N партий подряд: seed партии = baseSeed + номер. */
@@ -247,6 +252,9 @@ export function summarize(results: readonly GameResult[], seats: number): Simula
     avgActions: ok.length ? ok.reduce((s, r) => s + r.actions, 0) / ok.length : 0,
     rulerWinRate: ok.length ? rulerWins.length / ok.length : 0,
     avgRulerVp: ok.length ? ok.reduce((s, r) => s + (r.rulerVp ?? 0), 0) / ok.length : 0,
+    avgPeeksPerPlayer: ok.length
+      ? ok.reduce((s, r) => s + r.peeks / Math.max(1, r.playerCount), 0) / ok.length
+      : 0,
     avgRulerWinRound: rulerWins.length
       ? rulerWins.reduce((s, r) => s + r.round, 0) / rulerWins.length
       : 0,

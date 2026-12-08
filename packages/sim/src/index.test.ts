@@ -25,7 +25,8 @@ describe('Симулятор', () => {
     const b = playRecordedGame({ playerCount: 3 }, 5, bots);
     expect(a.error).toBeNull();
     expect(a.scores).toHaveLength(3);
-    expect(a.winners.length).toBeGreaterThan(0);
+    // v2: при победе Правителя победителей среди кресел нет.
+    expect(a.winners.length > 0 || a.rulerWon).toBe(true);
     expect(b.actions).toBe(a.actions);
     expect(b.scores).toEqual(a.scores);
   });
@@ -81,6 +82,7 @@ describe('Симулятор', () => {
       rulerWon: false,
       rulerVp: null,
       round: 6,
+      peeks: 0,
     };
     const results: GameResult[] = [
       { ...base, seed: 1, winners: [0, 1], error: null },
@@ -93,7 +95,15 @@ describe('Симулятор', () => {
   });
 
   it('Сводка v2: партия, выигранная Правителем, никому из кресел победу не даёт', () => {
-    const base = { playerCount: 2, bots: ['x', 'y'], actions: 1, ms: 1, scores: [], error: null };
+    const base = {
+      playerCount: 2,
+      bots: ['x', 'y'],
+      actions: 1,
+      ms: 1,
+      scores: [],
+      error: null,
+      peeks: 0,
+    };
     const s = summarize(
       [
         { ...base, seed: 1, winners: [], rulerWon: true, rulerVp: 15, round: 4 },
@@ -118,6 +128,7 @@ describe('Симулятор', () => {
         rulerWon: false,
         rulerVp: null,
         round: 6,
+        peeks: 0,
         error: 'плохо, "очень"',
       },
     ]);

@@ -1,5 +1,6 @@
 import type {
   BattleCardId,
+  ReconCardId,
   BuildingId,
   CharacterId,
   CombatTokenId,
@@ -311,6 +312,8 @@ export type UpgradeChoice = { kind: 'assign'; workerId: string } | { kind: 'disc
 export type Action =
   | { type: 'place'; workerId: string; location: LocationId; slot: SlotIndex; displace: boolean }
   | { type: 'pass' }
+  /** v2, разведка: потратить трек и тайно посмотреть карту битвы региона (не тратит ход). */
+  | { type: 'peek'; region: RegionId }
   | { type: 'locationAction'; choice: LocationChoice }
   /** Награда за бой; 'vp' — постоянное ПО вместо награды (Шпиль, influenceModel=reverse). */
   | { type: 'combatReward'; choice: 'influence' | 'build' | 'vp' }
@@ -404,7 +407,17 @@ export interface RulerState {
   strength: Partial<Record<RegionId, number>>;
   battle: Partial<Record<RegionId, BattleCardId>>;
   revealed: RegionId[];
+  /** Этап 2: открытые карты разведки раунда (что продвигает трек в регионе). */
+  reconCards: Partial<Record<RegionId, ReconCardId>>;
+  /** Личные треки разведки по игрокам: по региону или общий ('shared'), см. reconTracks.
+   * Открыты всем, как фишки на поле (OQ-55); скрыта только подсмотренная карта. */
+  recon: Partial<Record<ReconKey, number>>[];
+  /** Кто в этом раунде посмотрел карту битвы какого региона (факт открыт, карта — только ему). */
+  peeks: { player: PlayerId; region: RegionId }[];
 }
+
+/** Ключ трека разведки: регион (вариант А) или общий трек (вариант Б). */
+export type ReconKey = RegionId | 'shared';
 
 export type GameEvent =
   | { type: 'roundStarted'; round: number; firstPlayer: PlayerId }
@@ -539,6 +552,8 @@ export type GameEvent =
       places: BattlePlace[];
     }
   | { type: 'rulerVp'; vp: number; total: number; reason: 'round' | 'battle' }
+  | { type: 'reconGained'; player: PlayerId; region: RegionId; gain: number; total: number }
+  | { type: 'battlePeeked'; player: PlayerId; region: RegionId }
   | { type: 'rulerWon'; vp: number }
   | { type: 'gameOver' };
 

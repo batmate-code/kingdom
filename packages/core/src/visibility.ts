@@ -57,6 +57,9 @@ const EVENT_VISIBILITY: VisibilityTable = {
   battleResolved: 'public',
   rulerVp: 'public',
   rulerWon: 'public',
+  reconGained: 'public',
+  // Факт просмотра открыт; сама карта приходит только в наблюдение посмотревшего.
+  battlePeeked: 'public',
   gameOver: 'public',
 };
 
