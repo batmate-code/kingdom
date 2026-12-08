@@ -6,7 +6,7 @@ import type { Action, GameEvent, Observation } from '@vampire/core';
  */
 
 /** Версия протокола: при расхождении гость видит «обновите страницу». */
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2; // 2: v2 — Правитель, разведка, Город на две стороны
 
 /**
  * Метка сборки (vite.config.ts: define). Хост и гость должны играть одной сборкой — иначе правила

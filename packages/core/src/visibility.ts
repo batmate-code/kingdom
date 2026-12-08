@@ -60,6 +60,9 @@ const EVENT_VISIBILITY: VisibilityTable = {
   reconGained: 'public',
   // Факт просмотра открыт; сама карта приходит только в наблюдение посмотревшего.
   battlePeeked: 'public',
+  citySideChosen: 'public',
+  cityIntriguePlayed: 'public',
+  cityResolved: 'public',
   gameOver: 'public',
 };
 
@@ -107,6 +110,9 @@ const PREVIEW_HIDES_INFO: Record<Decision['kind'], boolean> = {
   upkeep: false,
   combatReward: false,
   combatToken: true,
+  citySide: false,
+  // Итог ставки зависит от чужих закрытых ставок.
+  cityIntrigue: true,
   retreat: true,
   spyMove: true,
   // Решение принимается до вскрытия жетонов боя: итог зависит от скрытого.

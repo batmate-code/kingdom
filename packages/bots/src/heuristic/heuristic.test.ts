@@ -132,4 +132,33 @@ describe('Оценка v2: Правитель и разведка', () => {
     if (won.ruler) won.ruler.won = true;
     expect(evaluate(won, 0)).toBe(-WEIGHTS.rulerWonPenalty);
   });
+
+  /** Город: рабочий игрока 0 за Синих, у игрока 1 два рабочих за Жёлтых; ставка игрока 0. */
+  function city(bidSide: 'gold' | 'blue' | null): GameState {
+    const d = structuredClone(forest(false));
+    const put = (
+      id: string,
+      location: 'cityHall' | 'chancery' | 'underground',
+      side: 'gold' | 'blue',
+    ) => {
+      const w = d.workers.find((x) => x.id === id);
+      if (!w) return;
+      w.position = { kind: 'slot', location, slot: 1 };
+      w.side = side;
+    };
+    put('p0w0', 'cityHall', 'blue');
+    put('p1w0', 'chancery', 'gold');
+    put('p1w1', 'underground', 'gold');
+    const intrigues = bidSide ? [{ player: 0, side: bidSide, count: 2 }] : [];
+    d.combat = { region: 'city', plays: [], revealed: false, intrigues };
+    return d;
+  }
+
+  it('Город: ставка компромата за свою сторону ценнее той же ставки за чужую и поднимает шанс', () => {
+    const own = playerValue(city('blue'), 0);
+    const rival = playerValue(city('gold'), 0);
+    expect(own).toBeGreaterThan(rival);
+    // Ставка стоит компромата: за чужую сторону — хуже, чем не ставить.
+    expect(rival).toBeLessThan(playerValue(city(null), 0));
+  });
 });

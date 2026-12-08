@@ -1,6 +1,7 @@
 import {
   BASE_WORKER_STRENGTH,
   BUILDING_EFFECTS,
+  CITY_SIDES,
   COMBAT_REWARD,
   COMBAT_TOKENS,
   COMBAT_TOKEN_ORDER,
@@ -27,7 +28,13 @@ import type { Ctx } from './context';
 import { turnOrder } from './draft';
 import { changeInfluence, changeResources } from './economy';
 import { influenceMin, isReverse, monumentsAt, ownsSpire } from './reverse';
-import { hasRuler, resolveBattle } from './ruler';
+import {
+  cityIntrigueAsks,
+  hasRuler,
+  resolveBattle,
+  resolveCity,
+  type CityContribution,
+} from './ruler';
 import type { CombatPlay, CombatStrength, GameState, PlayerId, Worker } from './types';
 
 function workerStrength(w: Worker): number {
@@ -159,6 +166,37 @@ export function combatStrengths(
   return out;
 }
 
+/**
+ * v2, Город: вклад игроков по сторонам — сила своих рабочих на стороне (п. 89). Личные бонусы
+ * (жетоны силы, Склепы, Комиссариат) идут на сторону, где у игрока больше силы рабочих, при
+ * равенстве — на Жёлтых, первых в CITY_SIDES (OQ-61). Компромат в личный вклад не входит (п. 88).
+ */
+export function cityContributions(state: GameState): CityContribution[] {
+  const out: CityContribution[] = [];
+  for (const total of combatStrengths(state, 'city')) {
+    const mine = state.workers.filter(
+      (w) => w.owner === total.player && regionOfWorker(w) === 'city',
+    );
+    const bySide = CITY_SIDES.map((side) => {
+      const counted = mine.filter((w) => w.side === side && countsInCombat(w, 'city'));
+      return {
+        side,
+        present: mine.some((w) => w.side === side),
+        strength: counted.reduce((sum, w) => sum + workerStrength(w), 0),
+        workers: counted.length,
+      };
+    });
+    const bonus = total.strength - bySide.reduce((sum, x) => sum + x.strength, 0);
+    const main = bySide.reduce((best, x) => (x.strength > best.strength ? x : best));
+    for (const x of bySide) {
+      if (!x.present) continue;
+      const strength = x.strength + (x === main ? bonus : 0);
+      out.push({ player: total.player, side: x.side, strength, workers: x.workers });
+    }
+  }
+  return out;
+}
+
 /** Побеждает максимальная сила; при равенстве — больше рабочих; иначе победителя нет. */
 export function combatWinner(strengths: readonly CombatStrength[]): PlayerId | null {
   if (strengths.length === 0) return null;
@@ -253,6 +291,8 @@ export function startCombat(c: Ctx, region: RegionId): void {
   // v2: жетонов боя нет (п. 85).
   const play =
     !hasRuler(d) && (participants.length >= 2 || d.config.rules.combatTokensWithoutOpponents);
+  // v2, Город: тайные ставки компромата за стороны (п. 98).
+  const intrigue = hasRuler(d) && region === 'city' ? cityIntrigueAsks(d, participants) : [];
   const asks = play
     ? turnOrder(d)
         .filter((p) => participants.includes(p) && combatTokenOptions(d, p).length > 0)
@@ -261,6 +301,7 @@ export function startCombat(c: Ctx, region: RegionId): void {
   // Наёмник решает при размещении (автор 24.11), перед боем вопроса больше нет.
   d.tasks.unshift(
     ...asks,
+    ...intrigue,
     { t: 'revealCombat', region },
     { t: 'combatOutcome', region },
     { t: 'combatAftermath', region },
@@ -420,7 +461,13 @@ export function combatOutcome(c: Ctx, region: RegionId): void {
   const strengths = combatStrengths(d, region, retreated);
   // v2: в Лесу и Долине места решает закрытая карта битвы, Правитель участвует.
   const battle = d.ruler?.battle[region] !== undefined;
-  const winner = battle ? resolveBattle(c, region, strengths) : combatWinner(strengths);
+  // v2, Город: две стороны и карта наград (этап 3).
+  const city = hasRuler(d) && region === 'city';
+  const winner = city
+    ? resolveCity(c, cityContributions(d))
+    : battle
+      ? resolveBattle(c, region, strengths)
+      : combatWinner(strengths);
   c.events.push({ type: 'combatResolved', region, strengths, winner });
   if (d.ruler?.won) return;
   // Жетоны боя ещё нужны последствиям (combatAftermath) — бой закрывается там.

@@ -16,12 +16,13 @@ import {
   GAME,
   LOCATION_ORDER,
   RECON,
+  CITY_CONFLICT,
   REGION_ORDER,
   TRACKS,
   type CharacterId,
   type ResourceId,
 } from '@vampire/data';
-import { workersAt } from './board';
+import { regionOfWorker, workersAt } from './board';
 import { influenceMin, isReverse, monumentSlots } from './reverse';
 import type { GameState } from './types';
 
@@ -111,6 +112,17 @@ export function findInvariantViolations(state: GameState): string[] {
   }
   if (state.combat !== null && state.phase !== 'combat') errors.push('бой идёт вне фазы боёв');
   if (state.lair.stash < 0) errors.push('копилка Логова отрицательна');
+  // v2, Город: сторона только у рабочих в Городе; ставка не больше лимита и компромата.
+  for (const w of state.workers) {
+    if (w.side && regionOfWorker(w) !== 'city') errors.push(`${w.id}: сторона вне Города`);
+  }
+  // После вскрытия компромат уже потрачен — ставки сверяются только до него.
+  for (const x of state.combat?.revealed ? [] : (state.combat?.intrigues ?? [])) {
+    const have = state.players[x.player]?.resources.compromat ?? 0;
+    if (x.count > CITY_CONFLICT.intrigueMax || x.count > have) {
+      errors.push(`игрок ${x.player}: ставка компромата ${x.count}`);
+    }
+  }
   // v2: треки разведки в пределах 0…порог.
   state.ruler?.recon.forEach((t, i) => {
     for (const [k, v] of Object.entries(t)) {

@@ -13,6 +13,8 @@ import type {
 import {
   BATTLE_CARDS,
   BUILDINGS,
+  CITY_CARDS,
+  CITY_SIDE_NAMES,
   CHARACTERS,
   COMBAT_TOKENS,
   LOCATIONS,
@@ -21,6 +23,7 @@ import {
   REGIONS,
   REVERSE_TRACK,
   type BattleCriterion,
+  type BattleReward,
   type ReconTrigger,
   type BuildingId,
   type LocationId,
@@ -85,6 +88,16 @@ export function resText(r: Partial<Resources>): string {
     .filter((k) => r[k])
     .map((k) => `${r[k]! > 0 ? '+' : ''}${r[k]} ${RES_SHORT[k]}`);
   return parts.join(', ') || '—';
+}
+
+/** Награды за места с карты битвы или Города: «1-е — награда боя; 2-е — +3 зол; 3-е — +1 зол». */
+export function placeRewardsText(places: readonly (readonly BattleReward[])[]): string {
+  return places
+    .map(
+      (list, i) =>
+        `${i + 1}-е — ${list.map((r) => (r.kind === 'combatChoice' ? 'награда боя' : resText(r.resources))).join(', ')}`,
+    )
+    .join('; ');
 }
 
 /** Цена без знаков: «1 кр + 2 зол». */
@@ -227,6 +240,12 @@ export function actionLabel(s: View, a: Action): string {
       return 'Пас';
     case 'peek':
       return `Разведка: посмотреть карту битвы (${regionName(a.region)})`;
+    case 'citySide':
+      return `Сторона в Городе: ${CITY_SIDE_NAMES[a.side]}`;
+    case 'cityIntrigue':
+      return a.count === 0
+        ? 'Не ставить компромат'
+        : `Компромат за ${CITY_SIDE_NAMES[a.side]}: ${a.count}`;
     case 'locationAction':
       return locationChoiceLabel(s, a.choice);
     case 'combatReward': {
@@ -314,6 +333,10 @@ export function decisionTitle(s: View): string {
       return `${who}: перемещение Шпиона`;
     case 'combatToken':
       return `${who}: жетон боя (${regionName(p.region)})`;
+    case 'citySide':
+      return `${who}: на чьей стороне ${workerLabel(workerOf(s, p.workerId))} в Городе`;
+    case 'cityIntrigue':
+      return `${who}: тайная ставка компромата в Городе`;
     case 'retreat':
       return `${who}: куда отступить`;
     case 'garrison':
@@ -389,6 +412,23 @@ export function eventText(s: View, e: GameEvent): string | null {
     case 'battleResolved': {
       const card = BATTLE_CARDS[e.card];
       return `Карта битвы ${regionName(e.region)}: «${card.name}» — ${battleCriterionText(card.criterion)}. Правитель ${e.rulerStrength}; 1-е место — ${placeName(e.places[0])}, 2-е — ${placeName(e.places[1])}`;
+    }
+    case 'citySideChosen':
+      return `${playerName(e.player)}: ${workerLabel(workerOf(s, e.workerId))} — за ${CITY_SIDE_NAMES[e.side]}`;
+    case 'cityIntriguePlayed':
+      return `${playerName(e.player)} делает ставку компроматом`;
+    case 'cityResolved': {
+      const sides = e.sides
+        .map(
+          (x) =>
+            `${CITY_SIDE_NAMES[x.side]} ${x.total} (рабочие ${x.strength}, компромат ${x.intrigue}, Правитель ${x.ruler})`,
+        )
+        .join(' — ');
+      const result =
+        e.winner === 'ruler'
+          ? 'равенство — побеждает Правитель'
+          : `побеждают ${CITY_SIDE_NAMES[e.winner]}; ${e.places.map((p, i) => `${i + 1}-е — ${placeName(p)}`).join(', ') || 'мест нет'}`;
+      return `Город, «${CITY_CARDS[e.card].name}»: ${sides}; ${result}`;
     }
     case 'rulerVp':
       return `Правитель: +${e.vp} (${e.reason === 'round' ? 'конец раунда' : 'победа в конфликте'}), всего ${e.total}`;

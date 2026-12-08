@@ -10,6 +10,7 @@ import {
   isTerminal,
   type Action,
   type GameConfigInput,
+  type GameEvent,
   type GameState,
   type PlayerScore,
 } from '@vampire/core';
@@ -49,6 +50,11 @@ export interface GameResult {
   round: number;
   /** v2, разведка: сколько раз за партию смотрели карту битвы (все игроки). */
   peeks: number;
+  /** v2, Город: разыгранных конфликтов, из них выиграл Правитель (равенство сторон). */
+  cityConflicts: number;
+  cityRulerWins: number;
+  /** v2, Город: поставлено карт компромата за стороны (все игроки). */
+  intrigue: number;
   error: string | null;
   /** Есть только у партий с ошибкой. */
   record?: GameRecord;
@@ -102,10 +108,20 @@ export function playWithBots(
   const actions: Action[] = [];
   let state: GameState | null = null;
   let error: string | null = null;
+  let cityConflicts = 0;
+  let cityRulerWins = 0;
+  const countCity = (events: readonly GameEvent[]) => {
+    for (const e of events) {
+      if (e.type !== 'cityResolved') continue;
+      cityConflicts++;
+      if (e.winner === 'ruler') cityRulerWins++;
+    }
+  };
   try {
     const created = createGameWithEvents(config, seed);
     state = created.state;
     collector?.onEvents(created.events, state);
+    countCity(created.events);
     while (!isTerminal(state)) {
       if (actions.length >= MAX_ACTIONS_PER_GAME) throw new Error('Превышен предел ходов');
       const current: GameState = state;
@@ -121,6 +137,7 @@ export function playWithBots(
       const applied = applyAction(current, action);
       state = applied.state;
       collector?.onEvents(applied.events, state);
+      countCity(applied.events);
       if (checkEvery > 0 && actions.length % checkEvery === 0) assertValid(state);
     }
     assertValid(state);
@@ -140,6 +157,9 @@ export function playWithBots(
     rulerVp: state?.ruler?.vp ?? null,
     round: state?.round ?? 0,
     peeks: actions.filter((a) => a.type === 'peek').length,
+    cityConflicts,
+    cityRulerWins,
+    intrigue: actions.reduce((sum, a) => sum + (a.type === 'cityIntrigue' ? a.count : 0), 0),
     error,
   };
   if (collector && state && !error) result.stats = collector.finish(state);
@@ -199,6 +219,10 @@ export interface SimulationSummary {
   avgRulerWinRound: number;
   /** v2, разведка: просмотров карты битвы на игрока за партию. */
   avgPeeksPerPlayer: number;
+  /** v2, Город: доля конфликтов, выигранных Правителем (равенство сторон). */
+  cityRulerShare: number;
+  /** v2, Город: карт компромата поставлено на игрока за партию. */
+  avgIntriguePerPlayer: number;
 }
 
 /** Прогнать N партий подряд: seed партии = baseSeed + номер. */
@@ -254,6 +278,13 @@ export function summarize(results: readonly GameResult[], seats: number): Simula
     avgRulerVp: ok.length ? ok.reduce((s, r) => s + (r.rulerVp ?? 0), 0) / ok.length : 0,
     avgPeeksPerPlayer: ok.length
       ? ok.reduce((s, r) => s + r.peeks / Math.max(1, r.playerCount), 0) / ok.length
+      : 0,
+    cityRulerShare: (() => {
+      const n = ok.reduce((s, r) => s + r.cityConflicts, 0);
+      return n ? ok.reduce((s, r) => s + r.cityRulerWins, 0) / n : 0;
+    })(),
+    avgIntriguePerPlayer: ok.length
+      ? ok.reduce((s, r) => s + r.intrigue / Math.max(1, r.playerCount), 0) / ok.length
       : 0,
     avgRulerWinRound: rulerWins.length
       ? rulerWins.reduce((s, r) => s + r.round, 0) / rulerWins.length

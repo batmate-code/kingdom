@@ -1,6 +1,7 @@
 import {
   atBuildingLimit,
   battlePlaces,
+  cityContributions,
   cityEntryPrice,
   combatStrengths,
   getScores,
@@ -19,6 +20,9 @@ import {
   BATTLE_CARDS,
   BUILDINGS,
   BUILDING_ORDER,
+  CITY_CARDS,
+  CITY_CONFLICT,
+  CITY_SIDES,
   CHARACTERS,
   MONUMENTS,
   PRESTIGE_TRACK,
@@ -89,6 +93,38 @@ function resourceValue(r: Resources, bloodNeed: number, w: Weights): number {
 /** Вероятность победы в бою по разнице сил. */
 function winChance(diff: number, w: Weights): number {
   return 1 / (1 + Math.exp(-w.combatSharpness * diff));
+}
+
+/**
+ * v2, Город: шанс своей стороны (суммы сторон, известные ставки, жетон Правителя — среднее мешка,
+ * пока не вскрыт) × ценность своего места на стороне. Своя ставка компромата уже потрачена.
+ */
+function cityValue(state: GameState, player: PlayerId, w: Weights): number {
+  const contributions = cityContributions(state);
+  const intrigues = state.combat?.region === 'city' ? (state.combat.intrigues ?? []) : [];
+  const bag = CITY_CONFLICT.rulerTokenBag;
+  const meanToken = bag.reduce((a, b) => a + b, 0) / Math.max(1, bag.length);
+  const total = (side: (typeof CITY_SIDES)[number]) =>
+    contributions.filter((x) => x.side === side).reduce((s, x) => s + x.strength, 0) +
+    intrigues
+      .filter((x) => x.side === side)
+      .reduce((s, x) => s + x.count * CITY_CONFLICT.intrigueStrength, 0) +
+    // Догадку determinize о жетоне не подсматриваем — до вскрытия только среднее.
+    (state.ruler?.revealed.includes('city') ? (state.ruler.cityTokens[side] ?? 0) : meanToken);
+  let value = 0;
+  for (const mine of contributions.filter((x) => x.player === player)) {
+    const other = CITY_SIDES.find((s) => s !== mine.side) ?? mine.side;
+    const chance = winChance(total(mine.side) - total(other), w);
+    const ahead = contributions.filter(
+      (x) => x.side === mine.side && x.player !== player && x.strength >= mine.strength,
+    ).length;
+    const card = state.ruler?.cityCard;
+    const paid = card ? CITY_CARDS[card].places.length : 0;
+    const place = ahead === 0 ? w.combatWinValue : ahead < paid ? w.battleSecondValue : 0;
+    value += chance * place;
+  }
+  const spent = intrigues.filter((x) => x.player === player).reduce((s, x) => s + x.count, 0);
+  return value - spent * w.resource.compromat * w.goldToVp;
 }
 
 /** Абсолютная ценность позиции игрока в «ПО». */
@@ -252,6 +288,10 @@ export function playerValue(
       const strengths = combatStrengths(state, region);
       const mine = strengths.find((s) => s.player === player);
       if (!mine) continue;
+      if (state.ruler && region === 'city') {
+        value += cityValue(state, player, w);
+        continue;
+      }
       const rulerStrength = state.ruler?.strength[region];
       if (state.ruler && rulerStrength !== undefined) {
         // v2: карта битвы закрыта — ожидание по колоде (догадку determinize не подсматриваем);

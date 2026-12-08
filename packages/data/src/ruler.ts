@@ -46,64 +46,62 @@ export interface BattleCardDef {
   id: BattleCardId;
   name: string;
   criterion: BattleCriterion;
-  /** Награды по местам: [1-е, 2-е]. Место Правителя никому не достаётся. */
+  /** Награды по местам: [1-е, 2-е, 3-е] (как в «Дюне», п. 99). Место Правителя никому не достаётся. */
   places: readonly BattleReward[][];
 }
 
 const FIRST: BattleReward[] = [{ kind: 'combatChoice' }];
-const second = (resources: Partial<Resources>): BattleReward[] => [
-  { kind: 'resources', resources },
-];
+const res = (resources: Partial<Resources>): BattleReward[] => [{ kind: 'resources', resources }];
 
-/** OQ-53: состав колоды и награды за места — черновик. */
+/** OQ-53: состав колоды и награды за места — черновик. 3-е место — п. 99. */
 export const BATTLE_CARDS: Readonly<Record<BattleCardId, BattleCardDef>> = {
   slaughter: {
     id: 'slaughter',
     name: 'Резня',
     criterion: { kind: 'maxStrength' },
-    places: [FIRST, second({ blood: 2 })],
+    places: [FIRST, res({ blood: 2 }), res({ gold: 1 })],
   },
   siege: {
     id: 'siege',
     name: 'Осада',
     criterion: { kind: 'maxStrength' },
-    places: [FIRST, second({ gold: 2 })],
+    places: [FIRST, res({ gold: 2 }), res({ blood: 1 })],
   },
   shadow: {
     id: 'shadow',
     name: 'Тень',
     criterion: { kind: 'minStrength' },
-    places: [FIRST, second({ compromat: 1 })],
+    places: [FIRST, res({ compromat: 1 }), res({ gold: 1 })],
   },
   ambush: {
     id: 'ambush',
     name: 'Засада',
     criterion: { kind: 'minStrength' },
-    places: [FIRST, second({ ore: 1 })],
+    places: [FIRST, res({ ore: 1 }), res({ blood: 1 })],
   },
   balance: {
     id: 'balance',
     name: 'Равновесие',
     criterion: { kind: 'closest', target: 4 },
-    places: [FIRST, second({ gold: 2 })],
+    places: [FIRST, res({ gold: 2 }), res({ blood: 1 })],
   },
   hunt: {
     id: 'hunt',
     name: 'Охота',
     criterion: { kind: 'closest', target: 6 },
-    places: [FIRST, second({ blood: 2 })],
+    places: [FIRST, res({ blood: 2 }), res({ gold: 1 })],
   },
   pack: {
     id: 'pack',
     name: 'Стая',
     criterion: { kind: 'maxWorkers' },
-    places: [FIRST, second({ ore: 1 })],
+    places: [FIRST, res({ ore: 1 }), res({ gold: 1 })],
   },
   retinue: {
     id: 'retinue',
     name: 'Свита',
     criterion: { kind: 'maxWorkers' },
-    places: [FIRST, second({ compromat: 1 })],
+    places: [FIRST, res({ compromat: 1 }), res({ blood: 1 })],
   },
 };
 
@@ -150,3 +148,50 @@ export const RECON_CARDS: Readonly<Record<ReconCardId, ReconCardDef>> = {
 };
 
 export const RECON_CARD_ORDER = Object.keys(RECON_CARDS) as ReconCardId[];
+
+/**
+ * v2, этап 3: Город — конфликт двух сторон (диздок §6, пп. 88, 89, 98–101). Каждый рабочий в Городе
+ * на одной из сторон; побеждает сторона с большей суммой, её участники делят места по личному вкладу.
+ */
+export type CitySide = 'gold' | 'blue';
+
+export const CITY_SIDES: readonly CitySide[] = ['gold', 'blue'];
+
+export const CITY_SIDE_NAMES: Readonly<Record<CitySide, string>> = {
+  gold: 'Жёлтые',
+  blue: 'Синие',
+};
+
+export const CITY_CONFLICT = {
+  /** OQ-58: жетоны Правителя — по одному на сторону в закрытую; диапазон известен (0–3). */
+  rulerTokenBag: [0, 1, 1, 2, 2, 3] as readonly number[],
+  /** OQ-59: сколько карт компромата игрок может тайно поставить за сторону (п. 98). */
+  intrigueMax: 2,
+  /** Сила стороны за карту компромата (п. 88: в общую силу, не в личный вклад). */
+  intrigueStrength: 1,
+} as const;
+
+export type CityCardId = 'tribute' | 'favor' | 'council' | 'tithe' | 'feast' | 'purge';
+
+export interface CityCardDef {
+  id: CityCardId;
+  name: string;
+  /** Награды за места победившей стороны: [1-е, 2-е, 3-е] (п. 99). */
+  places: readonly BattleReward[][];
+}
+
+/** OQ-60: открытые карты наград Города — одна колода на всю партию (п. 100), числа черновые. */
+export const CITY_CARDS: Readonly<Record<CityCardId, CityCardDef>> = {
+  tribute: { id: 'tribute', name: 'Дань', places: [FIRST, res({ gold: 3 }), res({ gold: 1 })] },
+  favor: { id: 'favor', name: 'Милость', places: [FIRST, res({ compromat: 1 }), res({ gold: 1 })] },
+  council: { id: 'council', name: 'Совет', places: [FIRST, res({ ore: 1 }), res({ blood: 1 })] },
+  tithe: { id: 'tithe', name: 'Десятина', places: [FIRST, res({ blood: 3 }), res({ blood: 1 })] },
+  feast: {
+    id: 'feast',
+    name: 'Пир',
+    places: [FIRST, res({ gold: 2, blood: 1 }), res({ gold: 1 })],
+  },
+  purge: { id: 'purge', name: 'Чистка', places: [FIRST, res({ compromat: 1 }), res({ blood: 1 })] },
+};
+
+export const CITY_CARD_ORDER = Object.keys(CITY_CARDS) as CityCardId[];

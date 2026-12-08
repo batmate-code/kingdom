@@ -2,6 +2,8 @@ import { playerName } from '@vampire/core';
 import type { CSSProperties } from 'react';
 import {
   battleCriterionText,
+  cityContributions,
+  placeRewardsText,
   reconTriggerText,
   buildingCost,
   getScores,
@@ -24,6 +26,10 @@ import {
   QUEST_GROUP_NAMES,
   QUEST_UPGRADE_COST,
   RECON,
+  CITY_CARDS,
+  CITY_CONFLICT,
+  CITY_SIDE_NAMES,
+  CITY_SIDES,
   RECON_CARDS,
   RULER,
   type QuestReward,
@@ -526,10 +532,33 @@ function Monument({
   );
 }
 
+/** Город (v2): открытая карта наград и сила рабочих по сторонам; жетоны Правителя скрыты. */
+// Стороны рабочих открыты всем; жетоны Правителя — из наблюдения (скрыты до вскрытия).
+function CityLine({ obs, state }: { obs: Observation; state: GameState }) {
+  const card = obs.ruler?.cityCard;
+  if (!card) return null;
+  const tokens = obs.ruler?.cityTokens ?? {};
+  const bag = CITY_CONFLICT.rulerTokenBag;
+  const range = `${Math.min(...bag)}–${Math.max(...bag)}`;
+  const sides = CITY_SIDES.map((side) => {
+    const strength = cityContributions(state)
+      .filter((x) => x.side === side)
+      .reduce((sum, x) => sum + x.strength, 0);
+    return `${CITY_SIDE_NAMES[side]} ${strength} + ${tokens[side] ?? `?(${range})`}`;
+  });
+  return (
+    <span
+      title={`Награды победившей стороны: ${placeRewardsText(CITY_CARDS[card].places)}. Равенство сторон — победа Правителя`}
+    >
+      Город: «{CITY_CARDS[card].name}» · {sides.join(' против ')}
+    </span>
+  );
+}
+
 /**
  * v2: Правитель — очки до порога и конфликты раунда: сила открыта, карта битвы закрыта до вскрытия.
  */
-function RulerStrip({ obs }: { obs: Observation }) {
+function RulerStrip({ obs, state }: { obs: Observation; state: GameState }) {
   const ruler = obs.ruler;
   if (!ruler) return null;
   // Разведка: свой трек (общий или по регионам) и открытые карты-триггеры.
@@ -569,6 +598,7 @@ function RulerStrip({ obs }: { obs: Observation }) {
           </span>
         );
       })}
+      {ruler.cityCard && <CityLine obs={obs} state={state} />}
       {recon === 'shared' && (
         <span title="Дошёл до порога — в свой ход можно тайно посмотреть карту битвы Леса или Долины">
           Ваша разведка: {track.shared ?? 0}/{RECON.threshold}
@@ -601,7 +631,7 @@ export function PlayersPanel({
   const scores = getScores(state);
   return (
     <div className={styles.panel}>
-      <RulerStrip obs={obs} />
+      <RulerStrip obs={obs} state={state} />
       <div className={styles.tabs} role="tablist">
         {obs.players.map((_, i) => {
           const color = PLAYER_COLORS[i];

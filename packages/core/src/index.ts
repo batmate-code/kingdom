@@ -11,7 +11,7 @@ export { DEFAULT_RULES, RULE_CHOICES, RULE_OPTIONS, resolveConfig } from './conf
 export type { GameConfig, GameConfigInput, RuleOption, RuleToggles } from './config';
 export { cityEntryCost, cityEntryPrice } from './economy';
 export { determinize } from './determinize';
-export { combatStrengths } from './combat';
+export { cityContributions, combatStrengths } from './combat';
 export { atBuildingLimit, buildCost, buildingCost, buildOptions, plotSurcharge } from './buildings';
 export { massRate } from './locationActions';
 export { influenceMin, monumentSlots, monumentsAt } from './reverse';
@@ -24,6 +24,7 @@ export { nextRandom, randomInt, shuffleInPlace } from './rng';
 export {
   actionLabel,
   battleCriterionText,
+  placeRewardsText,
   reconTriggerText,
   buildLabel,
   decisionTitle,

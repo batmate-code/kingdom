@@ -1,6 +1,8 @@
 import {
   BATTLE_CARD_ORDER,
   BATTLE_CARD_REGIONS,
+  CITY_CONFLICT,
+  CITY_SIDES,
   COMBAT_TOKEN_ORDER,
   QUEST_CARDS,
 } from '@vampire/data';
@@ -48,6 +50,9 @@ export function determinize(obs: Observation, seed: number): GameState {
       if (!guess) throw new Error(`У игрока ${player} нет жетонов боя для догадки`);
       return { player, token: guess };
     }),
+    // Город: чужие закрытые ставки неизвестны — в догадке их нет (shortcut: бот не угадывает
+    // ставки соперников; если ISMCTS начнёт играть Город — тянуть ставку по их компромату).
+    ...(obs.combat.intrigues ? { intrigues: obs.combat.intrigues.map((x) => ({ ...x })) } : {}),
   };
 
   // Квесты: чужие руки, колода и сброс — из невидимых игроку карт в случайном порядке.
@@ -90,7 +95,14 @@ export function determinize(obs: Observation, seed: number): GameState {
       if (!card) throw new Error('Не хватает карт битвы для догадки');
       battle[r] = card;
     }
-    ruler = { ...obs.ruler, battle };
+    // Жетоны Правителя на сторонах Города до вскрытия — случайные из мешка.
+    let cityTokens = obs.ruler.cityTokens;
+    if (obs.ruler.cityCard !== undefined && Object.keys(cityTokens).length === 0) {
+      const bag = [...CITY_CONFLICT.rulerTokenBag];
+      shuffleInPlace(holder, bag);
+      cityTokens = Object.fromEntries(CITY_SIDES.map((side, i) => [side, bag[i] ?? 0]));
+    }
+    ruler = { ...obs.ruler, battle, cityTokens };
   }
 
   return {

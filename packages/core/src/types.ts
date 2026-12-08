@@ -1,5 +1,7 @@
 import type {
   BattleCardId,
+  CityCardId,
+  CitySide,
   ReconCardId,
   BuildingId,
   CharacterId,
@@ -33,6 +35,8 @@ export interface Worker {
   position: Position;
   /** Наёмник: жетоны силы на карте (копятся между раундами; уходят вместе с персонажем). */
   garrison?: number;
+  /** v2: сторона рабочего в Городе (п. 89); вне Города стороны нет. */
+  side?: CitySide;
 }
 
 export interface PlayerState {
@@ -142,6 +146,23 @@ export interface CombatState {
   region: RegionId;
   plays: CombatPlay[];
   revealed: boolean;
+  /** v2, Город: тайные ставки компромата за стороны (п. 98), видны после вскрытия. */
+  intrigues?: CityIntrigue[];
+}
+
+export interface CityIntrigue {
+  player: PlayerId;
+  side: CitySide;
+  count: number;
+}
+
+/** Итог Города по стороне: сила рабочих и личных бонусов, компромат, жетон Правителя. */
+export interface CitySideTotal {
+  side: CitySide;
+  strength: number;
+  intrigue: number;
+  ruler: number;
+  total: number;
 }
 
 export interface LocationState {
@@ -174,6 +195,10 @@ export type Decision =
   | { kind: 'placement'; player: PlayerId }
   | { kind: 'locationAction'; player: PlayerId; context: LocationActionContext }
   | { kind: 'combatReward'; player: PlayerId; region: RegionId }
+  /** v2: рабочий оказался в Городе — владелец выбирает его сторону (п. 89). */
+  | { kind: 'citySide'; player: PlayerId; workerId: string }
+  /** v2: тайная ставка компромата за сторону перед вскрытием Города (п. 98). */
+  | { kind: 'cityIntrigue'; player: PlayerId }
   /** Драфт: круг 1 — персонаж или профессия, круг 2 — недостающее. */
   | { kind: 'draftPick'; player: PlayerId; circle: 1 | 2 }
   /** Улучшение: назначить взятую пару на рабочего или сбросить её за отступные. */
@@ -215,6 +240,7 @@ export type Task =
   /** Бой региона: розыгрыш жетонов → вскрытие → Отступления → итог. */
   | { t: 'combat'; region: RegionId }
   | { t: 'askCombatToken'; player: PlayerId; region: RegionId }
+  | { t: 'askCityIntrigue'; player: PlayerId }
   | { t: 'revealCombat'; region: RegionId }
   | { t: 'askRetreat'; player: PlayerId; region: RegionId }
   | { t: 'askGarrison'; player: PlayerId; region: RegionId }
@@ -314,6 +340,8 @@ export type Action =
   | { type: 'pass' }
   /** v2, разведка: потратить трек и тайно посмотреть карту битвы региона (не тратит ход). */
   | { type: 'peek'; region: RegionId }
+  | { type: 'citySide'; side: CitySide }
+  | { type: 'cityIntrigue'; side: CitySide; count: number }
   | { type: 'locationAction'; choice: LocationChoice }
   /** Награда за бой; 'vp' — постоянное ПО вместо награды (Шпиль, influenceModel=reverse). */
   | { type: 'combatReward'; choice: 'influence' | 'build' | 'vp' }
@@ -343,6 +371,8 @@ export type ResourceReason =
   | 'location'
   /** v2: награда за место на карте битвы. */
   | 'battle'
+  /** v2: ставка компромата за сторону Города. */
+  | 'intrigue'
   /** Квесты компромата: стартовые карты. */
   | 'questStart'
   | 'lairStash'
@@ -414,6 +444,10 @@ export interface RulerState {
   recon: Partial<Record<ReconKey, number>>[];
   /** Кто в этом раунде посмотрел карту битвы какого региона (факт открыт, карта — только ему). */
   peeks: { player: PlayerId; region: RegionId }[];
+  /** Этап 3: открытая карта наград Города на раунд (п. 99). */
+  cityCard?: CityCardId;
+  /** Этап 3: жетоны Правителя на стороны Города — в закрытую до вскрытия (OQ-58). */
+  cityTokens: Partial<Record<CitySide, number>>;
 }
 
 /** Ключ трека разведки: регион (вариант А) или общий трек (вариант Б). */
@@ -552,6 +586,20 @@ export type GameEvent =
       places: BattlePlace[];
     }
   | { type: 'rulerVp'; vp: number; total: number; reason: 'round' | 'battle' }
+  | { type: 'citySideChosen'; player: PlayerId; workerId: string; side: CitySide }
+  /** Ставка сделана; сколько и за кого — видно только после вскрытия. */
+  | { type: 'cityIntriguePlayed'; player: PlayerId }
+  | {
+      type: 'cityResolved';
+      card: CityCardId;
+      sides: CitySideTotal[];
+      intrigues: CityIntrigue[];
+      /** Победившая сторона; равенство сумм — победа Правителя (п. 101). */
+      winner: CitySide | 'ruler';
+      /** Личный вклад участников победившей стороны, места по порядку (null — ничья мест). */
+      contributions: CombatStrength[];
+      places: (PlayerId | null)[];
+    }
   | { type: 'reconGained'; player: PlayerId; region: RegionId; gain: number; total: number }
   | { type: 'battlePeeked'; player: PlayerId; region: RegionId }
   | { type: 'rulerWon'; vp: number }
@@ -630,6 +678,7 @@ export interface Observation {
     region: RegionId;
     revealed: boolean;
     plays: { player: PlayerId; token: CombatTokenId | null; influenceLoss?: number }[];
+    intrigues?: CityIntrigue[];
   } | null;
   combatWinners: GameState['combatWinners'];
   cardStash: CardStash[];

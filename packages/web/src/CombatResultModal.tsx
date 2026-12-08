@@ -1,5 +1,13 @@
-import { battleCriterionText } from '@vampire/core';
-import { BATTLE_CARDS, COMBAT_REWARD, COMBAT_TOKENS, REGIONS, RULER } from '@vampire/data';
+import { battleCriterionText, placeRewardsText } from '@vampire/core';
+import {
+  BATTLE_CARDS,
+  CITY_CARDS,
+  CITY_SIDE_NAMES,
+  COMBAT_REWARD,
+  COMBAT_TOKENS,
+  REGIONS,
+  RULER,
+} from '@vampire/data';
 import { useEffect } from 'react';
 import { PLAYER_COLORS } from './players';
 import base from './CombatModal.module.css';
@@ -49,13 +57,17 @@ export function CombatResultModal({
     .map((player) => ({
       player,
       token: report.plays.find((p) => p.player === player)?.token ?? null,
-      strength: report.strengths.find((s) => s.player === player)?.strength ?? null,
+      strength: report.city
+        ? (report.city.contributions.find((s) => s.player === player)?.strength ?? null)
+        : (report.strengths.find((s) => s.player === player)?.strength ?? null),
     }))
     // v2: строки по местам карты битвы (Правитель — отдельной строкой ниже); иначе по силе.
     .sort((a, b) =>
-      report.battle
-        ? rank(report.battle.places, a.player) - rank(report.battle.places, b.player)
-        : (b.strength ?? -1) - (a.strength ?? -1),
+      report.city
+        ? rank(report.city.places, a.player) - rank(report.city.places, b.player)
+        : report.battle
+          ? rank(report.battle.places, a.player) - rank(report.battle.places, b.player)
+          : (b.strength ?? -1) - (a.strength ?? -1),
     );
   const winner = report.winner;
   const domination =
@@ -64,20 +76,33 @@ export function CombatResultModal({
   const who = (p: number) => (p === viewer ? 'Вы' : playerName(p));
   // v2: карта битвы — места по её условию, Правитель тоже участник.
   const battle = report.battle;
+  // v2, Город: стороны и места победившей стороны.
+  const city = report.city;
+  const cityPlace = (p: number) => {
+    const i = city?.places.indexOf(p) ?? -1;
+    return i < 0 ? '' : `${i + 1}-е`;
+  };
   const card = battle ? BATTLE_CARDS[battle.card] : null;
   const placeOf = (p: number | 'ruler') => {
     const i = battle?.places.indexOf(p) ?? -1;
     return i < 0 ? '' : `${i + 1}-е`;
   };
-  const verdict = !battle
-    ? winner === null
-      ? 'Ничья — победителя нет, награды нет'
-      : `Победа: ${who(winner)} — +${gain} влияния${domination ? ' (с Доминацией)' : ''}, дальше награда на выбор`
-    : battle.places[0] === 'ruler'
-      ? `Первое место у Правителя: +${RULER.vpPerWin} к его очкам, награды за победу нет`
-      : winner === null
-        ? 'Первое место — ничья, награды за победу нет'
-        : `Победа: ${who(winner)} — +${COMBAT_REWARD.influence} влияния, дальше награда на выбор`;
+  const verdict = city
+    ? city.winner === 'ruler'
+      ? `Равенство сторон — побеждает Правитель: +${RULER.vpPerWin} к его очкам, наград нет`
+      : `Побеждают ${CITY_SIDE_NAMES[city.winner]}` +
+        (winner === null
+          ? ', первое место — ничья'
+          : `: 1-е место — ${who(winner)}, +${COMBAT_REWARD.influence} влияния, дальше награда на выбор`)
+    : !battle
+      ? winner === null
+        ? 'Ничья — победителя нет, награды нет'
+        : `Победа: ${who(winner)} — +${gain} влияния${domination ? ' (с Доминацией)' : ''}, дальше награда на выбор`
+      : battle.places[0] === 'ruler'
+        ? `Первое место у Правителя: +${RULER.vpPerWin} к его очкам, награды за победу нет`
+        : winner === null
+          ? 'Первое место — ничья, награды за победу нет'
+          : `Победа: ${who(winner)} — +${COMBAT_REWARD.influence} влияния, дальше награда на выбор`;
 
   return (
     <div className={base.backdrop} onClick={onClose}>
@@ -108,6 +133,33 @@ export function CombatResultModal({
         </ol>
         <span className={styles.kicker}>Итоги боя · раунд {report.round}</span>
         <h2 className={base.title}>{REGIONS[regionIdx]?.name}</h2>
+        {city && (
+          <>
+            <p className={styles.verdict}>
+              Карта наград «{CITY_CARDS[city.card].name}»:{' '}
+              {placeRewardsText(CITY_CARDS[city.card].places)}
+            </p>
+            <ul className={styles.rows}>
+              {city.sides.map((x) => (
+                <li
+                  key={x.side}
+                  className={`${styles.row} ${x.side === city.winner ? styles.win : ''}`}
+                >
+                  <span className={base.dot}>{CITY_SIDE_NAMES[x.side].charAt(0)}</span>
+                  <span className={styles.name}>{CITY_SIDE_NAMES[x.side]}</span>
+                  <span
+                    className={styles.token}
+                    title={`Рабочие ${x.strength}, компромат ${x.intrigue}, жетон Правителя ${x.ruler}`}
+                  >
+                    {x.strength} + {x.intrigue} комп + {x.ruler} ♜
+                  </span>
+                  <span className={styles.power}>{x.total}</span>
+                  <span className={styles.crown}>{x.side === city.winner ? '♛' : ''}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
         {card && (
           <p className={styles.verdict}>
             Карта битвы «{card.name}»: {battleCriterionText(card.criterion)}
@@ -129,7 +181,9 @@ export function CombatResultModal({
               </span>
               <span className={styles.name}>{who(r.player)}</span>
               <span className={styles.token}>
-                {battle ? (
+                {city ? (
+                  cityPlace(r.player)
+                ) : battle ? (
                   placeOf(r.player)
                 ) : r.token ? (
                   <>
@@ -141,7 +195,7 @@ export function CombatResultModal({
                 )}
               </span>
               <span className={styles.power}>
-                {r.strength === null ? <i>отступил</i> : r.strength}
+                {r.strength !== null ? r.strength : city ? '—' : <i>отступил</i>}
               </span>
               <span className={styles.crown}>{r.player === winner ? '♛' : ''}</span>
             </li>

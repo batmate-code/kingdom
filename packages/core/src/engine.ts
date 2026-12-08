@@ -29,7 +29,7 @@ import { randomInt, seedToState, shuffleInPlace } from './rng';
 import { draftOptions, upgradeOptions } from './draft';
 import { initQuests } from './quests';
 import { finishRound, placementTurn, startRound } from './round';
-import { newRuler, scanRecon } from './ruler';
+import { newRuler, scanRecon, syncCitySides } from './ruler';
 import { startUpkeep } from './upkeep';
 import type {
   Action,
@@ -59,6 +59,9 @@ const TASKS: { [K in Task['t']]: (c: Ctx, task: Extract<Task, { t: K }>) => void
   combat: (c, task) => startCombat(c, task.region),
   askCombatToken: (c, task) => {
     c.draft.pending = { kind: 'combatToken', player: task.player, region: task.region };
+  },
+  askCityIntrigue: (c, task) => {
+    c.draft.pending = { kind: 'cityIntrigue', player: task.player };
   },
   revealCombat: (c, task) => revealCombat(c, task.region),
   askRetreat: (c, task) => {
@@ -121,6 +124,8 @@ function run(c: Ctx): void {
   };
   for (;;) {
     scan();
+    // Город (v2): рабочему, пришедшему в Город, выбирают сторону до следующего шага.
+    syncCitySides(c);
     const pending = c.draft.pending;
     if (pending) {
       if (autoResolves(pending)) {
@@ -316,6 +321,14 @@ export function getObservation(state: GameState, player: PlayerId): Observation 
           ? { player: p, token, ...(influenceLoss !== undefined ? { influenceLoss } : {}) }
           : { player: p, token: null },
       ),
+      // Город: чужие ставки компромата скрыты до вскрытия.
+      ...(state.combat.intrigues
+        ? {
+            intrigues: state.combat.intrigues.filter(
+              (x) => state.combat?.revealed || x.player === player,
+            ),
+          }
+        : {}),
     },
     combatWinners: state.combatWinners,
     cardStash: state.cardStash,
@@ -351,6 +364,8 @@ export function getObservation(state: GameState, player: PlayerId): Observation 
           return card ? [[r, card]] : [];
         }),
       ),
+      // Жетоны Правителя на сторонах Города — в закрытую до вскрытия.
+      cityTokens: state.ruler.revealed.includes('city') ? state.ruler.cityTokens : {},
     },
   };
 }

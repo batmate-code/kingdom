@@ -83,6 +83,9 @@ describe('Симулятор', () => {
       rulerVp: null,
       round: 6,
       peeks: 0,
+      cityConflicts: 0,
+      cityRulerWins: 0,
+      intrigue: 0,
     };
     const results: GameResult[] = [
       { ...base, seed: 1, winners: [0, 1], error: null },
@@ -103,6 +106,9 @@ describe('Симулятор', () => {
       scores: [],
       error: null,
       peeks: 0,
+      cityConflicts: 0,
+      cityRulerWins: 0,
+      intrigue: 0,
     };
     const s = summarize(
       [
@@ -129,6 +135,9 @@ describe('Симулятор', () => {
         rulerVp: null,
         round: 6,
         peeks: 0,
+        cityConflicts: 0,
+        cityRulerWins: 0,
+        intrigue: 0,
         error: 'плохо, "очень"',
       },
     ]);

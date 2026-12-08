@@ -243,6 +243,9 @@ if (summary.avgRulerVp > 0) {
   console.log(
     `Разведка: просмотров карты битвы ${summary.avgPeeksPerPlayer.toFixed(2)} на игрока за партию`,
   );
+  console.log(
+    `Город: Правитель берёт ${(summary.cityRulerShare * 100).toFixed(1)}% конфликтов, компромата в ставках ${summary.avgIntriguePerPlayer.toFixed(2)} на игрока за партию`,
+  );
 }
 console.log(
   `Средние ПО: ${summary.avgVp.toFixed(2)}, ходов за партию: ${summary.avgActions.toFixed(0)}`,

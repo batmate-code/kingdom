@@ -1,3 +1,4 @@
+import { CITY_SIDES } from '@vampire/data';
 import {
   applyCombatReward,
   applyCombatToken,
@@ -30,7 +31,13 @@ import {
   placementActions,
 } from './placement';
 import { applyExecutioner, executionerTargets } from './professions';
-import { applyPeek, peekOptions } from './ruler';
+import {
+  applyCityIntrigue,
+  applyCitySide,
+  applyPeek,
+  cityIntrigueOptions,
+  peekOptions,
+} from './ruler';
 import type { Action, Decision, GameState } from './types';
 import { applyUpkeep, upkeepOptions } from './upkeep';
 
@@ -193,6 +200,21 @@ const DECISIONS: { [K in Decision['kind']]: DecisionHandler<DecisionOf<K>> } = {
     apply: (c, d, action) => {
       const a = expectAction(action, 'combatToken');
       applyCombatToken(c, d.player, a.token, a.influenceLoss);
+    },
+  },
+  citySide: {
+    autoResolve: false,
+    legal: () => CITY_SIDES.map((side): Action => ({ type: 'citySide', side })),
+    apply: (c, d, action) => {
+      applyCitySide(c, d.player, d.workerId, expectAction(action, 'citySide').side);
+    },
+  },
+  cityIntrigue: {
+    autoResolve: true,
+    legal: (state, d) => cityIntrigueOptions(state, d.player),
+    apply: (c, d, action) => {
+      const a = expectAction(action, 'cityIntrigue');
+      applyCityIntrigue(c, d.player, a.side, a.count);
     },
   },
   garrison: {
