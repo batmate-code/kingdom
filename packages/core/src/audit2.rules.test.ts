@@ -1,5 +1,5 @@
 /** Тесты-сценарии аудита этапа 2: пробелы драфта, улучшения, содержания, Палача и Таверны. */
-import { PROFESSION_ORDER, type CharacterId } from '@vampire/data';
+import { DISPLACEMENT, PROFESSION_ORDER, type CharacterId } from '@vampire/data';
 import { describe, expect, it } from 'vitest';
 import { createGame, getLegalActions } from './engine';
 import type { Action, GameEvent, GameState } from './types';
@@ -233,10 +233,11 @@ describe('Палач (Профессии)', () => {
     s = place(s, 'mine', 2, { workerId: 'p0w0', displace: true, log });
     expect(worker(s, 'p2w0')?.position).toEqual({ kind: 'hospital' });
     expect(s.pending?.kind).toBe('executioner');
+    const gold1 = res(s, 1).gold;
     s = act(s, { type: 'executioner', target: 'p1w0' }, log);
     expect(worker(s, 'p1w0')?.position).toEqual({ kind: 'hospital' });
     expect(log.filter((e) => e.type === 'workerDisplaced')).toHaveLength(2);
-    expect(res(s, 1).compromat).toBe(1); // от Палача — 1 компромат (автор, 23.11)
+    expect(res(s, 1).gold).toBe(gold1 + DISPLACEMENT.executionerCompensation); // OQ-65
   });
 
   it('OQ-16: прежнее правило доступно переключателем', () => {

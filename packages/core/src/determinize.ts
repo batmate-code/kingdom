@@ -1,4 +1,4 @@
-import { COMBAT_TOKEN_ORDER, QUEST_CARDS } from '@vampire/data';
+import { COMBAT_TOKEN_ORDER } from '@vampire/data';
 import { characterDeck } from './config';
 import { randomInt, seedToState, shuffleInPlace } from './rng';
 import type { GameState, Observation } from './types';
@@ -31,10 +31,8 @@ export function determinize(obs: Observation, seed: number): GameState {
   const combat = obs.combat && {
     region: obs.combat.region,
     revealed: obs.combat.revealed,
-    plays: obs.combat.plays.map(({ player, token, influenceLoss }) => {
-      if (token !== null) {
-        return { player, token, ...(influenceLoss !== undefined ? { influenceLoss } : {}) };
-      }
+    plays: obs.combat.plays.map(({ player, token }) => {
+      if (token !== null) return { player, token };
       const hand = obs.players[player]?.combatTokens.hand;
       const pool = COMBAT_TOKEN_ORDER.flatMap((t) =>
         Array.from({ length: hand?.[t] ?? 0 }, () => t),
@@ -44,33 +42,6 @@ export function determinize(obs: Observation, seed: number): GameState {
       return { player, token: guess };
     }),
   };
-
-  // Квесты: чужие руки, колода и сброс — из невидимых игроку карт в случайном порядке.
-  let quests: GameState['quests'] = null;
-  if (obs.quests) {
-    const q = obs.quests;
-    const unseen = QUEST_CARDS.map((c) => c.id);
-    for (const c of [...q.hand, ...q.scored.flat().flatMap((s) => [s.quest, ...s.upgrades])]) {
-      const i = unseen.indexOf(c);
-      if (i >= 0) unseen.splice(i, 1);
-    }
-    shuffleInPlace(holder, unseen);
-    // shortcut: при повторах карт (колода исчерпана) невидимых может не хватить — берём что есть.
-    const take = (n: number) => unseen.splice(0, n);
-    quests = {
-      // Разложенные в конце карты открыты и остаются в руке владельца; добираем только скрытые.
-      hands: q.handSizes.map((size, p) => {
-        if (p === obs.viewer) return [...q.hand];
-        const open = (q.scored[p] ?? []).flatMap((x) => [x.quest, ...x.upgrades]);
-        return [...open, ...take(size - open.length)];
-      }),
-      deck: take(q.deckSize),
-      discard: take(q.discardSize),
-      owed: q.owed,
-      scored: q.scored,
-      done: q.done,
-    };
-  }
 
   return {
     config: { ...obs.config, checkInvariants: false },
@@ -98,7 +69,6 @@ export function determinize(obs: Observation, seed: number): GameState {
     professionPool: obs.professionPool,
     tasks: obs.tasks,
     pending: obs.pending,
-    quests,
     rng: holder.rng,
   };
 }

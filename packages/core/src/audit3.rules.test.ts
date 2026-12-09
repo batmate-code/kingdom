@@ -65,7 +65,7 @@ describe('Аудит этапа 3 (Бой)', () => {
     expect(s.pending?.kind === 'combatToken' && s.pending.player === 0).toBe(false);
   });
 
-  it('Профессии, Шпион: сила 2 в первом слоте и у места Цитадели после перемещения', () => {
+  it('Профессии, Шпион: сила 2 в первом слоте и у звезды региона после перемещения', () => {
     const s = setWorker(duel(), 'p0w0', { profession: 'spy' });
     const log: GameEvent[] = [];
     fight(s, {}, log);

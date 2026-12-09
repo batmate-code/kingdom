@@ -1,4 +1,3 @@
-import { playerName } from '@vampire/core';
 import { plotSurcharge, type Action, type Observation, type Worker } from '@vampire/core';
 import {
   BUILDINGS,
@@ -10,8 +9,6 @@ import {
   PLOTS,
   PRESTIGE_TRACK,
   REGION_ORDER,
-  MONUMENT_SLOTS,
-  REVERSE_TRACK,
   TRACKS,
   TRACK_BOOSTS,
   type LocationId,
@@ -37,22 +34,11 @@ import { useHoveredWorker } from '../hover';
 import { forgetWorkers, markSeeded, useTokenMotion } from './tokenMotion';
 import { useBoardZoom } from './zoom';
 import styles from './BoardSvg.module.css';
-import {
-  buildingName,
-  isReverseView,
-  OBELISK_TEXT,
-  SPIRE_TEXT,
-  undergroundRewardText,
-} from '../reverseView';
 
-/** Эксперимент: клетки трека ниже, чтобы поместились отрицательные отметки. */
-const REVERSE_CELL_SCALE = 0.75;
 /** Треки влияния крупнее остального поля (автор 24.11). */
 const TRACK_SCALE = 1.13;
 /** Трек влияния: правый край колонки чисел и начало значков отметок (автор 24.11: отступ). */
 const TRACK_NUM_RIGHT = 44;
-/** Подпись ПО Шпиля: на столько ниже центра звезды. */
-const SPIRE_VP_DY = 70;
 const TRACK_MARKS_X = 58;
 /** Строка силы в бою под треком влияния региона. */
 const STATUS_H = 76;
@@ -66,7 +52,7 @@ import {
   PLOT_CENTERS,
   PRESTIGE_BOX,
   REGION_SHAPES,
-  STAR_PAIRS,
+  STAR_R,
   STARS,
   SX,
   TRACK_BOXES,
@@ -94,12 +80,10 @@ const RES_SHORT: Record<keyof Resources, string> = {
   gold: 'зол',
   blood: 'кр',
   ore: 'руд',
-  compromat: 'комп',
 };
 
 /**
- * Цели хода на поле (блок Ж): гнёзда слотов (`локация:слот`) и участки (id участка или
- * `citadel:регион`) с допустимыми ходами. Клик отдаёт ходы цели наружу: один — сделать сразу,
+ * Цели хода на поле (блок Ж): гнёзда слотов (`локация:слот`) и участки (id участка) с допустимыми ходами. Клик отдаёт ходы цели наружу: один — сделать сразу,
  * несколько — выбрать в строке решения.
  */
 export interface BoardTargets {
@@ -477,7 +461,7 @@ function RegionStatus({
   );
 }
 
-/** Последний ход соперника и цель хода на участке / месте Цитадели. */
+/** Последний ход соперника и цель хода на участке. */
 function PlotMarks({ id, c, r }: { id: string; c: readonly [number, number]; r: number }) {
   const { targets, lastMove } = useContext(Ctx);
   const actions = targets?.plots[id];
@@ -632,156 +616,33 @@ function Plot({
   );
 }
 
+/** Звезда региона: пустое место, куда встают рабочие после Шпиона и Отступления. */
 function Star({ region, obs }: { region: RegionId; obs: Observation }) {
   const c = STARS[region];
-  const reverse = isReverseView(obs);
-  // Здания на звезде: Цитадель (в эксперименте — Шпиль) или Обелиск (только в эксперименте).
-  const built = obs.buildings.filter(
-    (b) => (b.type === 'citadel' || b.type === 'obelisk') && b.region === region,
-  );
-  // Автор 24.11: при 3–4 игроках на звезде два места под Шпиль и Обелиск.
-  const slots =
-    reverse && obs.players.length >= MONUMENT_SLOTS.manyFromPlayers
-      ? MONUMENT_SLOTS.many
-      : MONUMENT_SLOTS.base;
   const visitors = obs.workers.filter(
-    (w) => w.position.kind === 'citadelSpot' && w.position.region === region,
+    (w) => w.position.kind === 'starSpot' && w.position.region === region,
   );
-  // Б1: яркое место — только если смотрящему игроку хватает влияния на Цитадель здесь
-  // (в эксперименте — или он на нижней отметке и может строить Обелиск).
-  const inf = obs.players[obs.viewer]?.influence[region] ?? 0;
-  const free = built.length < slots;
-  const obeliskReady = reverse && free && inf <= REVERSE_TRACK.min;
-  const ready = (free && inf >= TRACKS[region].citadelAt) || obeliskReady;
-  const spireVp = built
-    .filter((b) => reverse && b.type === 'citadel')
-    .reduce((sum, b) => sum + (obs.players[b.owner]?.bonusVp ?? 0), 0);
-  const pair = STAR_PAIRS[region];
-  const r = slots > 1 ? pair.r : 76;
-  const centers: (readonly [number, number])[] =
-    slots > 1
-      ? [
-          [c[0] - pair.dx, c[1] + pair.shiftY - pair.dy],
-          [c[0] + pair.dx, c[1] + pair.shiftY + pair.dy],
-        ]
-      : [c];
-  // Низ звезды: под ним — ПО Шпилей и рабочие у звезды.
-  const bottom = slots > 1 ? c[1] + pair.shiftY + pair.dy + r : c[1] + 76;
-  // Цель стройки (подсветка) — первое свободное место.
-  const firstFree = built.length;
+  const r = STAR_R;
   return (
     <g>
-      {centers.map((center, i) => (
-        <StarSlot
-          key={i}
-          c={center}
-          r={r}
-          reverse={reverse}
-          building={built[i] ?? null}
-          ready={i === firstFree && ready}
-          obeliskReady={i === firstFree && obeliskReady}
-          markId={i === firstFree || (firstFree >= slots && i === 0) ? `citadel:${region}` : null}
-          region={region}
-          obs={obs}
-        />
-      ))}
-      {/* ПО, которые принесли Шпили за партию, — по центру под звездой. */}
-      {spireVp > 0 && (
-        <Html
-          x={c[0] - 50}
-          y={slots > 1 ? bottom : c[1] + SPIRE_VP_DY}
-          w={100}
-          h={36}
-          className={styles.spireVp}
-        >
-          +{spireVp}
-          <Icon name="vp" size={22} />
-        </Html>
-      )}
-      {visitors.map((w, i) => (
-        <Token
-          key={w.id}
-          w={w}
-          cx={c[0] - 40 + i * 40}
-          cy={bottom + (spireVp > 0 ? 54 : 24)}
-          r={24}
-        />
-      ))}
-    </g>
-  );
-}
-
-function StarSlot({
-  c,
-  r,
-  reverse,
-  building,
-  ready,
-  obeliskReady,
-  markId,
-  region,
-  obs,
-}: {
-  c: readonly [number, number];
-  r: number;
-  reverse: boolean;
-  building: Observation['buildings'][number] | null;
-  ready: boolean;
-  obeliskReady: boolean;
-  markId: string | null;
-  region: RegionId;
-  obs: Observation;
-}) {
-  const lit = ready || building !== null;
-  const hint = !reverse
-    ? null
-    : building
-      ? `${buildingName(obs, building.type)} игрока ${building.owner + 1}: ${building.type === 'citadel' ? SPIRE_TEXT : OBELISK_TEXT}`
-      : `Место для Шпиля (влияние +${TRACKS[region].citadelAt}) или Обелиска (влияние ${REVERSE_TRACK.min}) — кто построит первым`;
-  const icon = r * 1.03;
-  return (
-    <g>
-      {hint && <title>{hint}</title>}
       <polygon
         points={hexPoints(c, r)}
-        fill={building ? PLAYER_COLORS[building.owner] : ready ? 'url(#goldFill)' : '#2e2618'}
-        stroke={ready ? '#ffe9a8' : GOLD}
-        strokeOpacity={lit ? 1 : 0.55}
+        fill="#2e2618"
+        stroke={GOLD}
+        strokeOpacity={0.55}
         strokeWidth={3}
-        filter={ready ? 'url(#glow)' : 'url(#cardShadow)'}
+        filter="url(#cardShadow)"
       />
       <polygon
         points={hexPoints(c, r * 0.82)}
         fill="none"
-        stroke={building ? 'rgba(0,0,0,.4)' : ready ? '#7d5f22' : GOLD}
-        strokeOpacity={lit ? 1 : 0.35}
+        stroke={GOLD}
+        strokeOpacity={0.35}
         strokeWidth={2.5}
       />
-      <Html
-        x={c[0] - icon * 0.65}
-        y={c[1] - icon * 0.62}
-        w={icon * 1.3}
-        h={icon * 1.25}
-        className={lit ? styles.starIcon : `${styles.starIcon} ${styles.dim}`}
-      >
-        <Icon
-          name={
-            building?.type === 'obelisk'
-              ? 'obelisk'
-              : !building && obeliskReady
-                ? 'obeliskOpen'
-                : building
-                  ? reverse
-                    ? 'spire'
-                    : 'citadel'
-                  : reverse
-                    ? 'spireOpen'
-                    : 'citadelOpen'
-          }
-          size={Math.round(icon)}
-        />
-      </Html>
-      {markId && <PlotMarks id={markId} c={c} r={r} />}
+      {visitors.map((w, i) => (
+        <Token key={w.id} w={w} cx={c[0] - 40 + i * 40} cy={c[1] + r + 24} r={24} />
+      ))}
     </g>
   );
 }
@@ -789,11 +650,8 @@ function StarSlot({
 function InfluenceTrack({ region, obs }: { region: RegionId; obs: Observation }) {
   const base = TRACK_BOXES[region];
   const track = TRACKS[region];
-  // Эксперимент: трек уходит в минус, клетки ниже, чтобы колонка поместилась на поле.
-  const reverse = isReverseView(obs);
-  const min = reverse ? REVERSE_TRACK.min : 0;
-  const box = reverse ? { ...base, cell: Math.round(base.cell * REVERSE_CELL_SCALE) } : base;
-  const values = Array.from({ length: track.max - min + 1 }, (_, i) => track.max - i);
+  const box = base;
+  const values = Array.from({ length: track.max + 1 }, (_, i) => track.max - i);
   const boosts = TRACK_BOOSTS[region];
   // Автор 24.11: треки крупнее (TRACK_SCALE) — масштаб от левого верхнего угла колонки.
   return (
@@ -836,41 +694,8 @@ function InfluenceTrack({ region, obs }: { region: RegionId; obs: Observation })
             </span>,
           );
         }
-        if (v === track.citadelAt) {
-          marks.push(<Icon key="c" name={reverse ? 'spireOpen' : 'citadelOpen'} size={28} />);
-        }
         if (v === track.cityEntryRaiseAt)
           marks.push(<Icon key="e" name="cityEntryRaise" size={28} />);
-        // Отметки снизу (эксперимент): награда и точки игроков, которые её уже взяли.
-        const mark = reverse ? REVERSE_TRACK.marks.find((m) => m.at === v) : undefined;
-        if (mark) {
-          const r = mark.reward;
-          marks.push(
-            <span key="u" className={styles.boost} title={undergroundRewardText(v)}>
-              {r.kind === 'ore' && <RichText text={`+${r.ore} руд`} />}
-              {r.kind === 'buildRight' && <Icon name="build" size={24} />}
-              {r.kind === 'strength' && (
-                <>
-                  +{r.strength}
-                  <Icon name="strengthToken" size={22} />
-                </>
-              )}
-              {r.kind === 'obelisk' && <Icon name="obeliskOpen" size={28} />}
-            </span>,
-          );
-          obs.players.forEach((p, pi) => {
-            if (p.trackBoostsTaken.includes(`${region}-${v}`)) {
-              marks.push(
-                <span
-                  key={`t${pi}`}
-                  className={styles.takenDot}
-                  style={{ background: PLAYER_COLORS[pi] }}
-                  title={`${playerName(pi)} уже получил эту награду`}
-                />,
-              );
-            }
-          });
-        }
         for (const b of boosts.filter((x) => x.at === v)) {
           const [k, n] = Object.entries(b.gain)[0]!;
           marks.push(
@@ -882,16 +707,6 @@ function InfluenceTrack({ region, obs }: { region: RegionId; obs: Observation })
         const here = obs.players.flatMap((p, pi) => (p.influence[region] === v ? [pi] : []));
         return (
           <g key={v}>
-            {v < 0 && (
-              <rect
-                x={box.x + 4}
-                y={y}
-                width={box.w - 8}
-                height={box.cell}
-                fill="#2a1638"
-                fillOpacity={0.75}
-              />
-            )}
             <line
               x1={box.x + 8}
               x2={box.x + box.w - 8}
@@ -909,7 +724,7 @@ function InfluenceTrack({ region, obs }: { region: RegionId; obs: Observation })
               textAnchor="end"
               className={styles.trackNum}
             >
-              {v < 0 ? `−${-v}` : v}
+              {v}
             </text>
             <Html
               x={box.x + TRACK_MARKS_X}

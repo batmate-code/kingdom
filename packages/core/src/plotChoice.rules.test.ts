@@ -16,7 +16,7 @@ describe('Доплата участка на выбор', () => {
 
   it('Здания: выбранная доплата добавляется к цене здания вместо доплаты по правилу', () => {
     const s = newGame();
-    const base = buildCost(s, { building: 'crypt', region: 'valley', plot: null });
+    const base = buildCost(s, { building: 'crypt', region: 'valley', plot: 'valley-mass' });
     const cost = buildCost(s, {
       building: 'crypt',
       region: 'valley',

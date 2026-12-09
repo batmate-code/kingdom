@@ -53,8 +53,6 @@ export interface RuleToggles {
    * MASS_WEAK_BLOOD_TO_GOLD_PENALTY (1 → 2 и 1 → 1), золото → кровь как было; 'base' — прежнее (1 → 3 и 1 → 2).
    */
   massBloodToGold: 'base' | 'weak';
-  /** Цена Цитадели: 'cheap' — правило автора по умолчанию (22.11, CITADEL_COST_CHEAP); 'base' — прежнее (7 золота, 3 руды). */
-  citadelCost: 'base' | 'cheap';
   /**
    * Чем платят вход в Город: 'mixed' — база кровью, подорожания золотом (правило автора по умолчанию,
    * прогоны docs/stats/2026-11-22-mixed); 'blood' — целиком кровью; 'gold' — целиком золотом (прежние).
@@ -88,12 +86,6 @@ export interface RuleToggles {
   combatTokenSet: 'base' | 'six';
   /** Временно убрать из колоды персонажей CHARACTERS_DISABLED (автор 23.11: Манипулятор, Меценат). */
   disabledCharacters: boolean;
-  /**
-   * Эксперимент автора 23.11 «обратные треки, Шпиль и Обелиск» (ответы пп. 27–33): 'reverse' —
-   * влияние до −4 с наградами отметок, Шпиль вместо Цитадели (ПО за победы), Обелиск;
-   * 'classic' — прежние треки и Цитадель с региональными эффектами. Автор 24.11: по умолчанию 'reverse'.
-   */
-  influenceModel: 'classic' | 'reverse';
   /**
    * Автор 29.11: Палач срабатывает при размещении в любой слот, и во втором без вытеснения;
    * false — только при размещении в первый слот (или переходе туда вытеснением, OQ-16).
@@ -130,12 +122,10 @@ export const RULE_CHOICES: Partial<Record<keyof RuleToggles, readonly string[]>>
   effectOrder: ['fixed', 'free'],
   plotSurcharge: ['base', 'ore'],
   massBloodToGold: ['base', 'weak'],
-  citadelCost: ['base', 'cheap'],
   cityEntryResource: ['gold', 'blood', 'mixed'],
   draftSize: ['fixed', 'players'],
   draftStart: ['first', 'last'],
   combatTokenSet: ['base', 'six'],
-  influenceModel: ['classic', 'reverse'],
 };
 
 export const DEFAULT_RULES: RuleToggles = {
@@ -156,7 +146,6 @@ export const DEFAULT_RULES: RuleToggles = {
   plotSurcharge: 'ore',
   // Автор 23.11: Месса симметрична (2 → 5 и 1 → 1), ослабление крови → золота не нужно.
   massBloodToGold: 'base',
-  citadelCost: 'cheap',
   cityEntryResource: 'mixed',
   trackBoosts: true,
   professionTokensOnce: true,
@@ -167,7 +156,6 @@ export const DEFAULT_RULES: RuleToggles = {
   // Автор 23.11: 6 жетонов (по одному каждого вида), возврат каждые 2 раунда — по умолчанию.
   combatTokenSet: 'six',
   disabledCharacters: true,
-  influenceModel: 'reverse', // автор 24.11: обратные треки — режим по умолчанию
   executionerAnySlot: true,
 };
 
@@ -234,7 +222,6 @@ export const RULE_OPTIONS: Readonly<Record<keyof RuleToggles, readonly RuleOptio
   randomFirstPlayer: [],
   plotSurcharge: [{ value: 'base', label: 'Двойные участки по картону: Лес и Долина — 2 золота' }],
   massBloodToGold: [],
-  citadelCost: [],
   cityEntryResource: [],
   trackBoosts: [],
   professionTokensOnce: [],
@@ -254,11 +241,5 @@ export const RULE_OPTIONS: Readonly<Record<keyof RuleToggles, readonly RuleOptio
     },
   ],
   disabledCharacters: [{ value: false, label: 'Все персонажи (с Манипулятором и Меценатом)' }],
-  influenceModel: [
-    {
-      value: 'classic',
-      label: 'Классические треки и Цитадель (без обратных треков, Шпиля и Обелиска)',
-    },
-  ],
   executionerAnySlot: [],
 };

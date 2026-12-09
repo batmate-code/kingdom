@@ -119,7 +119,7 @@ export function displaceWorker(
   changeResources(
     c,
     victim.owner,
-    { compromat: compensation },
+    { gold: compensation },
     method === 'slot2' ? 'displaced' : 'executioner',
   );
   c.events.push({

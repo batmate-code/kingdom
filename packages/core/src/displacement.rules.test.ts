@@ -1,3 +1,4 @@
+import { DISPLACEMENT } from '@vampire/data';
 import { describe, expect, it } from 'vitest';
 import type { GameEvent, GameState } from './types';
 import { edit, newGame, place, placeActions, res, setWorker, turnTo } from './testing';
@@ -36,11 +37,11 @@ describe('Вытеснение', () => {
     expect(canDisplaceMine(setup())).toBe(true);
   });
 
-  it('Вытесненный уходит в госпиталь, владелец получает 1 компромат; вытесняющий встаёт в первый слот, делает действие второго, второй слот закрыт', () => {
+  it('Вытесненный уходит в госпиталь, владелец получает 2 золота (OQ-65); вытесняющий встаёт в первый слот, делает действие второго, второй слот закрыт', () => {
     const log: GameEvent[] = [];
     const s = place(setup(), 'mine', 2, { displace: true, workerId: 'p1w0', log });
     expect(s.workers.find((w) => w.id === 'p0w0')?.position).toEqual({ kind: 'hospital' });
-    expect(res(s, 0).compromat).toBe(1);
+    expect(res(s, 0).gold).toBe(2 + 3 + DISPLACEMENT.compensation);
     expect(s.workers.find((w) => w.id === 'p1w0')?.position).toEqual({
       kind: 'slot',
       location: 'mine',
@@ -53,7 +54,7 @@ describe('Вытеснение', () => {
 
   it('Действие вытесненного уже выполнено и не отменяется', () => {
     const s = place(setup(), 'mine', 2, { displace: true, workerId: 'p1w0' });
-    expect(res(s, 0).gold).toBe(2 + 3);
+    expect(res(s, 0).gold).toBe(2 + 3 + DISPLACEMENT.compensation);
   });
 
   it('Вытеснение по желанию: можно встать во второй слот без вытеснения', () => {

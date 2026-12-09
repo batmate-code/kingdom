@@ -15,11 +15,11 @@ export type LocationId =
 export type ProfessionId = 'guard' | 'executioner' | 'architect' | 'aristocrat' | 'spy';
 
 /** Руда на компонентах называется «серебро». */
-export type ResourceId = 'gold' | 'blood' | 'ore' | 'compromat';
+export type ResourceId = 'gold' | 'blood' | 'ore';
 
 export type Resources = Record<ResourceId, number>;
 
-export type BuildingId = 'crypt' | 'abbey' | 'shop' | 'citadel' | 'obelisk';
+export type BuildingId = 'crypt' | 'abbey' | 'shop';
 
 export type CombatTokenId = 'retreat' | 'attack' | 'massacre' | 'domination' | 'defense' | 'decoy';
 
@@ -51,25 +51,23 @@ export type SlotAction =
   /** Рынок: buyCost золота/крови в любом соотношении → ore руды; sellGain — продажа руды (null — нет). */
   | { kind: 'market'; ore: number; buyCost: number; sellGain: number | null }
   /**
-   * Канцелярия, первый слот: до maxActions действий — conversionCost компромата → goldBlood
-   * золота/крови или oreConversion (повторяются), buildRightCost компромата → право стройки (раз).
+   * Канцелярия, первый слот (OQ-65): до maxActions действий, каждое за goldCost золота: → blood крови,
+   * → oreGain (повторяются) или → право стройки (раз).
    */
   | {
       kind: 'chancery';
       maxActions: number;
-      conversionCost: number;
-      goldBlood: number;
-      /** Автор 24.11: compromat компромата → gain (1 руда + 1 золото). */
-      oreConversion: { compromat: number; gain: Partial<Resources> };
-      buildRightCost: number;
+      goldCost: number;
+      blood: number;
+      oreGain: Partial<Resources>;
     }
-  /** Канцелярия, второй слот: compromatCost компромата → право стройки. */
-  | { kind: 'chanceryBuild'; compromatCost: number }
+  /** Канцелярия, второй слот: goldCost золота → право стройки. */
+  | { kind: 'chanceryBuild'; goldCost: number }
   /** Подполье: goldCost золота → действие другой локации (кроме Подполья) из регионов scope. */
   | { kind: 'copy'; goldCost: number; scope: readonly RegionId[] }
   /** Комиссариат, первый слот: взять жетон Комиссариата и выбрать регион. */
   | { kind: 'commissariatToken' }
-  /** Комиссариат, второй слот: cost → вернуть своего рабочего из госпиталя в запас (автор 23.11: 2 компромата). */
+  /** Комиссариат, второй слот: cost → вернуть своего рабочего из госпиталя в запас. */
   | { kind: 'revive'; cost: Partial<Resources> }
   /** Таверна, первый слот: заменить пару «персонаж + профессия» на оставшуюся после драфта. */
   | { kind: 'tavernSwap' }
@@ -108,8 +106,6 @@ export interface TrackDef {
   max: number;
   /** Отметки, за которые в конце игры дают по 1 ПО. */
   vpMarks: readonly number[];
-  /** С какого влияния доступна Цитадель. */
-  citadelAt: number;
   /** На каком влиянии вход в Город дорожает (один раз за регион); null — не дорожает. */
   cityEntryRaiseAt: number | null;
 }

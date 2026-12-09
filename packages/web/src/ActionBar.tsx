@@ -21,7 +21,7 @@ const STOP: ReadonlySet<GameEvent['type']> = new Set([
   'workerReturned',
 ]);
 
-const RES: readonly (keyof Resources)[] = ['gold', 'blood', 'ore', 'compromat'];
+const RES: readonly (keyof Resources)[] = ['gold', 'blood', 'ore'];
 
 export interface Effect {
   resources: Partial<Resources>;
@@ -64,7 +64,6 @@ export function effectText(effect: Effect | null): string {
     gold: 'зол',
     blood: 'кр',
     ore: 'руд',
-    compromat: 'комп',
   };
   const parts: string[] = [];
   for (const r of RES) {

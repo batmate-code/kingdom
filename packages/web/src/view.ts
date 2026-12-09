@@ -38,7 +38,7 @@ export interface ScreenView {
   botTurn: boolean;
   /** Допустимые ходы человека (пусто, когда ходит бот). */
   legal: Action[];
-  /** Цели на поле: гнёзда (`локация:слот`) и участки (id или `citadel:регион`). */
+  /** Цели на поле: гнёзда (`локация:слот`) и участки (id). */
   slots: Record<string, Action[]>;
   plots: Record<string, Action[]>;
   /** Варианты в строке решения: всё, что не выбирается на поле и в окнах (или варианты одной цели). */
@@ -76,7 +76,7 @@ export function screenView(
   const obs = getObservation(state, viewer);
   const legal = pending && !botTurn ? (remote ? remote.legal : getLegalActions(state)) : [];
 
-  // Размещение — выбранным рабочим (или любым), стройка — на участках и местах Цитаделей.
+  // Размещение — выбранным рабочим (или любым), стройка — на участках.
   const placements = legal.filter((a): a is PlaceAction => a.type === 'place');
   const selectedWorker = obs.workers.find((w) => w.id === selected);
   const actingId = selectedWorker
@@ -107,9 +107,7 @@ export function screenView(
             ? victimSlot(a.target)
             : null,
   );
-  const plots = groupBy(legal, (a) =>
-    a.type === 'build' && a.choice ? (a.choice.plot ?? `citadel:${a.choice.region}`) : null,
-  );
+  const plots = groupBy(legal, (a) => (a.type === 'build' && a.choice ? a.choice.plot : null));
 
   const strengths: BoardStrengths | undefined =
     state.phase === 'placement' || state.phase === 'combat'

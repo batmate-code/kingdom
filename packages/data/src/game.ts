@@ -7,7 +7,7 @@ export const GAME = {
   rounds: 6,
   workersPerPlayer: 3,
   // Автор 24.11: +1 кровь на старте всем (переключатель blood2 убран).
-  startResources: { gold: 2, blood: 1, ore: 0, compromat: 0 } satisfies Resources,
+  startResources: { gold: 2, blood: 1, ore: 0 } satisfies Resources,
   /** Драфт: столько персонажей и профессий выкладывается в раунде. */
   draftCharacters: 5,
   draftProfessions: 5,
@@ -21,12 +21,12 @@ export const GAME = {
 export const DRAFT_BY_PLAYERS = { extra: 1, copiesPerProfession: 6 } as const;
 
 export const DISPLACEMENT = {
-  /** Компромат владельцу вытесненного рабочего. */
-  compensation: 1,
-  /** Компромат владельцу рабочего, вытесненного Палачом. */
-  executionerCompensation: 1,
-  /** Автор 23.11: компромат самому Палачу за каждое вытеснение. */
-  executionerReward: 1,
+  /** Золото владельцу вытесненного рабочего (OQ-65). */
+  compensation: 2,
+  /** Золото владельцу рабочего, вытесненного Палачом (OQ-65). */
+  executionerCompensation: 2,
+  /** Золото самому Палачу за каждое вытеснение (OQ-65). */
+  executionerReward: 2,
 } as const;
 
 export const HOSPITAL = {

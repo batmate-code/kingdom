@@ -16,7 +16,7 @@ export function newGame(
   opts: { withDraft?: boolean } = {},
 ): GameState {
   // Сценарии писались при случайном первом игроке (seed задаёт, кто ходит первым), входе в Город
-  // за золото, без бонусов треков, с картонной доплатой участков, прежней Мессой и Цитаделью,
+  // за золото, без бонусов треков, с картонной доплатой участков, прежней Мессой,
   // со стартом без крови (до 24.11) — сохраняем; новые правила проверяются отдельными тестами.
   const created = createGame(
     {
@@ -27,9 +27,7 @@ export function newGame(
         trackBoosts: false,
         plotSurcharge: 'base',
         massBloodToGold: 'base',
-        citadelCost: 'base',
         disabledCharacters: false,
-        influenceModel: 'classic',
         draftStart: 'first',
         professionTokensReroll: false,
         professionPairs: false,
@@ -41,12 +39,6 @@ export function newGame(
   );
   const s = produce(created, (d) => {
     for (const p of d.players) p.resources.blood = 0;
-    // Стартовые карты компромата (квесты) — обратно в колоду: старые тесты считают компромат с нуля.
-    d.players.forEach((p, i) => {
-      const hand = d.quests?.hands[i];
-      if (hand) d.quests?.deck.push(...hand.splice(0));
-      p.resources.compromat = 0;
-    });
   });
   return opts.withDraft ? s : skipDraft(s);
 }
@@ -94,13 +86,6 @@ export function setResources(
 ): GameState {
   return edit(state, (d) => {
     Object.assign((d.players[player] as GameState['players'][number]).resources, res);
-    // Квесты компромата: рука — столько карт, сколько компромата (первые карты колоды).
-    const q = d.quests;
-    if (q && res.compromat !== undefined) {
-      const hand = q.hands[player] as string[];
-      while (hand.length > res.compromat) q.deck.push(hand.pop() as string);
-      while (hand.length < res.compromat) hand.push(q.deck.pop() as string);
-    }
   });
 }
 

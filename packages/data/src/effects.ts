@@ -4,10 +4,9 @@
  */
 export const CHARACTER_PARAMS = {
   /** Падальщик: кровь за каждого рабочего в госпитале. */
-  // Автор 24.11: золото, кровь и компромат за каждого рабочего в госпитале.
-  scavenger: { goldPerHospitalWorker: 1, bloodPerHospitalWorker: 1 }, // автор 30.11: без компромата
-  /** Доносчик: компромат из банка на карту. */
-  snitch: { compromatPerRival: 1 }, // автор 30.11: за каждого соперника с рабочим в регионе
+  scavenger: { goldPerHospitalWorker: 1, bloodPerHospitalWorker: 1 },
+  /** Доносчик: золото за каждого соперника с рабочим в регионе. */
+  snitch: { goldPerRival: 2 }, // OQ-66
   /** Кровосос. */
   bloodsucker: { blood: 1 },
   /** Мародёр: золото за каждого вытесненного чужого рабочего. */
@@ -18,12 +17,12 @@ export const CHARACTER_PARAMS = {
   troublemaker: { powerTokens: 1 },
   /** Кладовщик. */
   storekeeper: { gold: 2 }, // автор 24.11 (модель): 2 золота
-  /** Казначей: compromatCost компромата → gold золота. */
-  treasurer: { compromatCost: 1, gold: 2, blood: 2 }, // автор 30.11: 1 компромат → 2 золота и 2 крови
+  /** Казначей: кровь из банка. */
+  treasurer: { blood: 2 }, // OQ-66
   /** Оборотень: жетоны силы, если у соперника сила больше на strengthGap и более. */
   werewolf: { strengthGap: 1, powerTokens: 2 }, // автор 24.11: отставание 1+
-  /** Информатор: себе и каждому сопернику. */
-  informant: { compromat: 1 }, // автор 24.11: только себе 1 (было 2 себе и по 1 соперникам)
+  /** Информатор: золото себе. */
+  informant: { gold: 2 }, // OQ-66
   /** Манипулятор: −influenceLoss здесь, +influenceGain в другом регионе. */
   manipulator: { influenceLoss: 1, influenceGain: 1 }, // автор 24.11: только перенос
   /** Каменщик: золото за каждое своё здание региона, не больше maxGold. */
@@ -38,8 +37,8 @@ export const CHARACTER_PARAMS = {
   diplomat: { influence: 1 }, // автор 24.11: только если в регионе есть рабочий соперника
   /** Рудокоп. */
   oreMiner: { ore: 1 },
-  /** Шантажист: compromatCost компромата → забрать influence влияния у соперника. */
-  blackmailer: { compromatCost: 2, influence: 1 }, // автор 30.11: 2 компромата (компромат = 2 золота)
+  /** Шантажист: goldCost золота → забрать influence влияния у соперника. */
+  blackmailer: { goldCost: 4, influence: 1 }, // OQ-66
   /** Диверсант: золото за каждый снятый чужой жетон силы. */
   saboteur: { goldPerToken: 2 }, // автор 24.11: было 1
   /** Меценат: baseInfluence + perBuilding за каждое своё здание региона, не больше maxInfluence. */
@@ -53,8 +52,8 @@ export const CHARACTER_PARAMS = {
    * maxTokens; копятся между раундами, выкладываются перед боем региона с твоим рабочим.
    */
   mercenary: { powerTokens: 1, maxTokens: 3 }, // автор 24.11: до 3, только в бой своего региона
-  /** Латник (автор 24.11): компромат при размещении. */
-  armorer: { locationActions: 2 }, // автор 24.11: действие локации дважды (было +1 компромат)
+  /** Латник (автор 24.11): действие локации выполняется дважды. */
+  armorer: { locationActions: 2 },
 } as const;
 
 /** Алхимик: раз за действие oreReplaced руды цены заменяется goldInstead золота. */
@@ -62,3 +61,19 @@ export const ALCHEMY = { oreReplaced: 1, goldInstead: 1 } as const;
 
 /** Вместимость слотов: второй рабочий в первом слоте — только через Лазутчика. */
 export const SLOT_CAPACITY = { first: 1, second: 1, firstWithInfiltrator: 2 } as const;
+
+/** Числа локаций (OQ-65). */
+export const LOCATION_PARAMS = {
+  /** Рынок, 2-й слот: золото. */
+  marketGold: 2,
+  /** Канцелярия, 1-й слот: число действий, цена каждого в золоте, кровь за обмен, награда рудой. */
+  chanceryActions: 2,
+  chanceryActionGold: 2,
+  chanceryBlood: 4,
+  chanceryOreGain: { ore: 1, gold: 1 },
+  /** Подполье, 2-й слот: пары [золото, влияние]. */
+  undergroundOffers: [
+    [2, 1],
+    [6, 2],
+  ],
+} as const;

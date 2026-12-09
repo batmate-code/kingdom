@@ -16,11 +16,6 @@ describe('Тосты: сводка изменений за ход', () => {
     ]);
   });
 
-  it('Шпиль (эксперимент): постоянное ПО попадает в тост', () => {
-    const events: GameEvent[] = [{ type: 'spireVp', player: 2, region: 'forest', vp: 1 }];
-    expect(summarizeEvents(events)).toEqual([{ player: 2, text: '+1 ПО' }]);
-  });
-
   it('Нулевой итог и события без ресурсов не дают тоста', () => {
     const events: GameEvent[] = [
       { type: 'resourcesChanged', player: 2, delta: { gold: 2 }, reason: 'mass' },

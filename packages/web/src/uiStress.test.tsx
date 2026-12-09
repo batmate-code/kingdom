@@ -45,7 +45,7 @@ function marks(events: readonly GameEvent[]): { slots: string[]; plots: string[]
   const plots: string[] = [];
   for (const e of events) {
     if (e.type === 'workerPlaced') slots.push(`${e.location}:${e.slot}`);
-    if (e.type === 'buildingBuilt') plots.push(e.plot ?? `citadel:${e.region}`);
+    if (e.type === 'buildingBuilt') plots.push(e.plot);
   }
   return { slots, plots };
 }

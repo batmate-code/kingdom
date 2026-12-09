@@ -1,5 +1,5 @@
 /** Переключатель effectOrder: свободный порядок эффектов при размещении (эксперимент для баланса). */
-import type { CharacterId, ProfessionId } from '@vampire/data';
+import { CHARACTER_PARAMS, type CharacterId, type ProfessionId } from '@vampire/data';
 import { describe, expect, it } from 'vitest';
 import { upkeepTier } from './draft';
 import { applyAction, createGame, getLegalActions, isTerminal } from './engine';
@@ -42,13 +42,13 @@ describe('Свободный порядок эффектов (effectOrder = free
     expect(res(s, 0).ore).toBe(1);
   });
 
-  it('Порядок меняет результат: Информатор после Канцелярии не даёт потратить свой компромат', () => {
-    let s = place(give(start({ gold: 5 }), 'p0w0', 'informant'), 'chancery', 1, {
+  it('Порядок меняет результат: Информатор после Канцелярии не даёт потратить свой доход (OQ-66)', () => {
+    let s = place(give(start({ gold: 1 }), 'p0w0', 'informant'), 'chancery', 1, {
       workerId: 'p0w0',
     });
-    s = order(s, 'location'); // компромата 0 — Канцелярия пропускается сама
+    s = order(s, 'location'); // золота 0 — Канцелярия пропускается сама
     expect(s.pending).toEqual({ kind: 'placement', player: 1 });
-    expect(res(s, 0).compromat).toBe(1); // Информатор: 1 компромат (автор 24.11)
+    expect(res(s, 0).gold).toBe(CHARACTER_PARAMS.informant.gold); // Информатор: +2 золота
   });
 
   it('Архитектор, потом Каменщик: золото и за только что построенное здание', () => {

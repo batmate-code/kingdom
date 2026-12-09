@@ -1,5 +1,4 @@
 import { ALCHEMY, CHARACTER_PARAMS as P } from './effects';
-import { REVERSE_TRACK } from './reverseInfluence';
 import type { CharacterDef, CharacterId, UpkeepTier } from './types';
 
 /**
@@ -19,7 +18,7 @@ export const CHARACTERS: Readonly<Record<CharacterId, CharacterDef>> = {
     id: 'snitch',
     name: 'Доносчик',
     upkeep: 1,
-    text: `+${P.snitch.compromatPerRival} компромат за каждого соперника, у которого есть рабочий в этом регионе`,
+    text: `+${P.snitch.goldPerRival} золота за каждого соперника, у которого есть рабочий в этом регионе`,
   },
   bloodsucker: {
     id: 'bloodsucker',
@@ -63,7 +62,7 @@ export const CHARACTERS: Readonly<Record<CharacterId, CharacterDef>> = {
     id: 'treasurer',
     name: 'Казначей',
     upkeep: 1,
-    text: `Потратить ${P.treasurer.compromatCost} компромат, получить ${P.treasurer.gold} золота и ${P.treasurer.blood} крови`,
+    text: `Получить ${P.treasurer.blood} крови`,
   },
   werewolf: {
     id: 'werewolf',
@@ -75,7 +74,7 @@ export const CHARACTERS: Readonly<Record<CharacterId, CharacterDef>> = {
     id: 'informant',
     name: 'Информатор',
     upkeep: 1,
-    text: `Получить ${P.informant.compromat} компромат`,
+    text: `Получить ${P.informant.gold} золота`,
   },
   manipulator: {
     id: 'manipulator',
@@ -99,8 +98,7 @@ export const CHARACTERS: Readonly<Record<CharacterId, CharacterDef>> = {
     id: 'renegade',
     name: 'Ренегат',
     upkeep: 2, // автор 24.11: было 0
-    // Автор 24.11: можно и при 0 и ниже — нельзя только на дне трека.
-    text: `Потеряй ${P.renegade.influenceLoss} влияние здесь (нельзя при −${-REVERSE_TRACK.min}): получи ${P.renegade.ore} руды`,
+    text: `Потеряй ${P.renegade.influenceLoss} влияние здесь (нельзя при нуле здесь): получи ${P.renegade.ore} руды`,
   },
 
   // Содержание 2
@@ -151,7 +149,7 @@ export const CHARACTERS: Readonly<Record<CharacterId, CharacterDef>> = {
     id: 'blackmailer',
     name: 'Шантажист',
     upkeep: 3,
-    text: `Потрать ${P.blackmailer.compromatCost} компромата: забери ${P.blackmailer.influence} влияние у выбранного соперника в текущем регионе`,
+    text: `Потрать ${P.blackmailer.goldCost} золота: забери ${P.blackmailer.influence} влияние у выбранного соперника в текущем регионе`,
   },
 
   // Содержание 3

@@ -276,15 +276,6 @@
   line-height: 1;
 }
 
-/* Приманка (эксперимент): кнопки выбора потери влияния. */
-.lossRow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  justify-content: center;
-  margin-top: 4px;
-}
-
 /* Телефон: жетоны по три в строке (иконка, название, текст), окно прокручивается. */
 @media (max-width: 599px) {
   .backdrop {

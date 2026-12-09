@@ -75,9 +75,7 @@ describe('Нестандартное число раундов', () => {
 describe('События начала партии', () => {
   it('createGameWithEvents отдаёт начало раунда и выкладку драфта', () => {
     const { state, events } = createGameWithEvents({ playerCount: 3 }, 1);
-    // Стартовые карты компромата каждому игроку, затем начало раунда.
     expect(events.map((e) => e.type)).toEqual([
-      ...[0, 1, 2].flatMap(() => ['resourcesChanged', 'questCardsDrawn']),
       'roundStarted',
       'professionTokensDealt',
       'draftOffered',

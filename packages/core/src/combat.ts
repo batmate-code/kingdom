@@ -15,7 +15,6 @@ import {
   PLOTS,
   PROFESSIONS,
   REGION_ORDER,
-  REVERSE_TRACK,
   type CombatTokenId,
   type LocationId,
   type RegionId,
@@ -25,8 +24,7 @@ import { countsInCombat, regionOfWorker } from './board';
 import type { RuleToggles } from './config';
 import type { Ctx } from './context';
 import { turnOrder } from './draft';
-import { changeInfluence, changeResources } from './economy';
-import { influenceMin, isReverse, monumentsAt, ownsSpire } from './reverse';
+import { changeInfluence } from './economy';
 import type { CombatPlay, CombatStrength, GameState, PlayerId, Worker } from './types';
 
 function workerStrength(w: Worker): number {
@@ -98,7 +96,7 @@ export function cryptStrength(state: GameState, player: PlayerId, region: Region
 }
 
 /**
- * Участники боя — игроки, у которых в регионе есть рабочий в первом слоте или у места Цитадели
+ * Участники боя — игроки, у которых в регионе есть рабочий в первом слоте или у звезды региона
  * (OQ-3). Владелец жетона Комиссариата без своих рабочих — OQ-24.
  */
 export function combatParticipants(state: GameState, region: RegionId): PlayerId[] {
@@ -116,7 +114,7 @@ export function combatParticipants(state: GameState, region: RegionId): PlayerId
 }
 
 /**
- * Сила игроков в бою региона = рабочие (Шпион 2) + жетоны силы + Склепы + Цитадель Леса +
+ * Сила игроков в бою региона = рабочие (Шпион 2) + жетоны силы + Склепы +
  * жетон Комиссариата + вскрытый жетон боя. Отступившие (`excluded`) в бою не участвуют.
  */
 export function combatStrengths(
@@ -136,15 +134,6 @@ export function combatStrengths(
       .filter((t) => t.owner === player && t.region === region)
       .reduce((s, t) => s + t.count, 0);
     strength += cryptStrength(state, player, region);
-    // Эксперимент influenceModel=reverse: постоянная сила отметки −3; у Шпиля нет силы Леса.
-    strength += state.players[player]?.undergroundStrength[region] ?? 0;
-    if (
-      !isReverse(state) &&
-      region === 'forest' &&
-      state.buildings.some((b) => b.type === 'citadel' && b.owner === player && b.region === region)
-    ) {
-      strength += BUILDING_EFFECTS.forestCitadelStrength;
-    }
     if (
       opts.commissariat !== false &&
       state.commissariat?.owner === player &&
@@ -216,8 +205,8 @@ export function spyDestinations(
   return out;
 }
 
-function moveToCitadelSpot(c: Ctx, w: Worker, to: RegionId, method: 'spy' | 'retreat'): void {
-  w.position = { kind: 'citadelSpot', region: to };
+function moveToStar(c: Ctx, w: Worker, to: RegionId, method: 'spy' | 'retreat'): void {
+  w.position = { kind: 'starSpot', region: to };
   c.events.push({ type: 'workerMoved', player: w.owner, workerId: w.id, to, method });
 }
 
@@ -297,47 +286,10 @@ export function combatTokenOptions(state: GameState, player: PlayerId): CombatTo
   return COMBAT_TOKEN_ORDER.filter((t) => hand[t] > 0 && !(alone && t === 'domination'));
 }
 
-/** Жетоны, которыми можно спуститься в минус (эксперимент influenceModel=reverse), и предел. */
-export function lossMax(token: CombatTokenId): number | null {
-  if (token === 'decoy') return REVERSE_TRACK.decoyInfluenceLossMax;
-  if (token === 'retreat') return REVERSE_TRACK.retreatInfluenceLossMax;
-  return null;
-}
-
-/**
- * Эксперимент influenceModel=reverse: сколько влияния можно решить потерять при вскрытии
- * жетона `token` (Приманка до 1, Отступление до 2), но не ниже нижнего предела трека.
- */
-export function decoyLosses(
-  state: GameState,
-  player: PlayerId,
-  region: RegionId,
-  token: CombatTokenId = 'decoy',
-): number[] {
-  const room = (state.players[player]?.influence[region] ?? 0) - influenceMin(state);
-  const max = Math.min(lossMax(token) ?? 0, Math.max(0, room));
-  return Array.from({ length: max + 1 }, (_, i) => i);
-}
-
-export function applyCombatToken(
-  c: Ctx,
-  player: PlayerId,
-  token: CombatTokenId,
-  influenceLoss?: number,
-): void {
+export function applyCombatToken(c: Ctx, player: PlayerId, token: CombatTokenId): void {
   const combat = c.draft.combat;
   if (!combat) throw new Error('Бой не идёт');
-  if (influenceLoss !== undefined) {
-    if (
-      lossMax(token) === null ||
-      !decoyLosses(c.draft, player, combat.region, token).includes(influenceLoss)
-    ) {
-      throw new Error(
-        'Потеря влияния выбирается только с Приманкой в эксперименте обратных треков',
-      );
-    }
-    combat.plays.push({ player, token, influenceLoss });
-  } else combat.plays.push({ player, token });
+  combat.plays.push({ player, token });
   c.events.push({ type: 'combatTokenPlayed', player, region: combat.region });
 }
 
@@ -365,29 +317,14 @@ export function revealCombat(c: Ctx, region: RegionId): void {
 }
 
 /**
- * Шаг 4 — после награды победителя (автор 30.11): потери влияния Приманки и Отступления (с их
- * наградами отметок снизу, например правом стройки) и отступление — по очереди хода. Иначе
- * проигравший успевал построить здание раньше победителя.
+ * Шаг 4 — после награды победителя (автор 30.11): отступление — по очереди хода. Иначе
+ * проигравший успевал бы раньше победителя.
  */
 export function combatAftermath(c: Ctx, region: RegionId): void {
   const d = c.draft;
   const combat = d.combat;
   d.combat = null;
   if (!combat || combat.plays.length === 0) return;
-  // Эксперимент influenceModel=reverse: Приманка и Отступление снимают выбранное влияние.
-  if (isReverse(d)) {
-    for (const { player, token, influenceLoss } of combat.plays) {
-      if (influenceLoss) {
-        changeInfluence(
-          c,
-          player,
-          region,
-          -influenceLoss,
-          token === 'retreat' ? 'retreat' : 'decoy',
-        );
-      }
-    }
-  }
   if (laterRegions(region).length === 0) return;
   // Владельцу жетона Комиссариата без рабочих в регионе (OQ-24) переносить некого.
   const effects = tokenEffects(combat.plays);
@@ -401,11 +338,11 @@ export function combatAftermath(c: Ctx, region: RegionId): void {
   d.tasks.unshift(...asks);
 }
 
-/** Отступление: все рабочие игрока из региона (и из вторых слотов) — к месту Цитадели `to`. */
+/** Отступление: все рабочие игрока из региона (и из вторых слотов) — к звезде региона `to`. */
 export function applyRetreat(c: Ctx, player: PlayerId, region: RegionId, to: RegionId): void {
   if (!laterRegions(region).includes(to)) throw new Error(`Нельзя отступить в ${to}`);
   for (const w of c.draft.workers) {
-    if (w.owner === player && regionOfWorker(w) === region) moveToCitadelSpot(c, w, to, 'retreat');
+    if (w.owner === player && regionOfWorker(w) === region) moveToStar(c, w, to, 'retreat');
   }
 }
 
@@ -420,20 +357,7 @@ export function combatOutcome(c: Ctx, region: RegionId): void {
   // Жетоны боя ещё нужны последствиям (combatAftermath) — бой закрывается там.
   d.combatWinners[region] = winner;
   if (winner === null) return;
-  // Обелиск: владелец получает компромат, когда бой в его регионе выигрывает соперник.
-  for (const monument of isReverse(d) ? monumentsAt(d, region) : []) {
-    if (monument.type !== 'obelisk' || monument.owner === winner) continue;
-    changeResources(
-      c,
-      monument.owner,
-      { compromat: REVERSE_TRACK.obeliskCompromatPerRivalWin },
-      'obelisk',
-    );
-  }
-  // Владелец Шпиля выбирает награду целиком (влияние или ПО), поэтому базовое +1 — при выборе.
-  if (!ownsSpire(d, winner, region)) {
-    changeInfluence(c, winner, region, COMBAT_REWARD.influence, 'combat');
-  }
+  changeInfluence(c, winner, region, COMBAT_REWARD.influence, 'combat');
   if (effects.get(winner)?.domination) {
     changeInfluence(c, winner, region, COMBAT_REWARD.dominationInfluence, 'domination');
   }
@@ -445,19 +369,8 @@ export function applyCombatReward(
   c: Ctx,
   player: PlayerId,
   region: RegionId,
-  choice: 'influence' | 'build' | 'vp',
+  choice: 'influence' | 'build',
 ): void {
-  const spire = ownsSpire(c.draft, player, region);
-  if (choice === 'vp') {
-    if (!spire) throw new Error('ПО вместо награды — только у владельца Шпиля региона');
-    const p = c.draft.players[player];
-    if (!p) throw new Error(`Нет игрока ${player}`);
-    p.bonusVp += REVERSE_TRACK.spireVp;
-    c.events.push({ type: 'spireVp', player, region, vp: REVERSE_TRACK.spireVp });
-    return;
-  }
-  // Владельцу Шпиля базовое +1 влияние не начислено в combatOutcome — начисляем здесь.
-  if (spire) changeInfluence(c, player, region, COMBAT_REWARD.influence, 'combat');
   if (choice === 'influence') {
     changeInfluence(c, player, region, COMBAT_REWARD.bonusInfluence, 'combatBonus');
   } else c.draft.tasks.unshift({ t: 'askBuild', player, source: { kind: 'reward', region } });

@@ -70,7 +70,6 @@ describe('данные правил согласованы', () => {
 
   it('цены зданий по ответам автора', () => {
     expect(BUILDINGS.shop.cost).toEqual({ gold: 3, ore: 1 });
-    expect(BUILDINGS.citadel.cost).toEqual({ gold: 7, ore: 3 });
     expect(BUILDINGS.crypt.prestige).toEqual([1, 3, 8]);
   });
 });

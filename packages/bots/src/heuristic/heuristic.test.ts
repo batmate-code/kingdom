@@ -11,9 +11,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import type { Bot } from '../index';
 import { createGroupedRandomBot } from '../random';
-import { TRACKS } from '@vampire/data';
-import { evaluate, futureShare, playerValue } from './evaluate';
-import { WEIGHTS } from './weights';
+import { evaluate, futureShare } from './evaluate';
 import { createHeuristicBot } from './index';
 
 function play(bots: Bot[], seed: number): GameState {
@@ -71,29 +69,5 @@ describe('Эвристический бот', () => {
     const legal = getLegalActions(s);
     const a: Action = bot.chooseAction(getObservation(s, s.pending?.player ?? 0), legal);
     expect(legal).toContainEqual(a);
-  });
-});
-
-describe('Оценка: большие здания (автор 30.11, п. 81)', () => {
-  it('Порог звезды ничего не стоит, когда запас из 3 больших зданий исчерпан', () => {
-    const base = createGame({ playerCount: 3 }, 1);
-    const forestGain = (s: GameState) => {
-      const at = (v: number) => {
-        const c = structuredClone(s);
-        (c.players[0] as GameState['players'][number]).influence.forest = v;
-        return playerValue(c, 0);
-      };
-      return at(TRACKS.forest.citadelAt) - at(TRACKS.forest.citadelAt - 1);
-    };
-    const full = structuredClone(base);
-    full.buildings = (['valley', 'valley', 'city'] as const).map((region) => ({
-      type: 'obelisk',
-      owner: 0,
-      region,
-      plot: null,
-    }));
-    expect(forestGain(base) - forestGain(full)).toBeCloseTo(
-      WEIGHTS.citadelAccess * futureShare(base),
-    );
   });
 });

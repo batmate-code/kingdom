@@ -36,7 +36,7 @@ export function executionerTargets(state: GameState, player: PlayerId, workerId:
 }
 
 /**
- * Вытеснение Палачом: владелец получает 2 компромата, Палач — ничего, замок не ставится.
+ * Вытеснение Палачом: владелец получает компенсацию золотом, Палач — награду золотом (OQ-65), замок не ставится.
  * Если цель стоит в первом слоте вместе с Лазутчиком, выбиваются оба, кроме Стража (OQ-34).
  */
 export function applyExecutioner(
@@ -58,8 +58,8 @@ export function applyExecutioner(
     displaceWorker(c, by, w, location, 'executioner');
     displaced = true;
   }
-  // Автор 23.11: Палач сам получает компромат за вытеснение.
+  // Автор 23.11: Палач сам получает награду за вытеснение (OQ-65: золото).
   if (displaced) {
-    changeResources(c, player, { compromat: DISPLACEMENT.executionerReward }, 'executioner');
+    changeResources(c, player, { gold: DISPLACEMENT.executionerReward }, 'executioner');
   }
 }

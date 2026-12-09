@@ -4,21 +4,12 @@ import {
   applyRetreat,
   applySpyMove,
   combatTokenOptions,
-  decoyLosses,
-  lossMax,
   deployGarrison,
   laterRegions,
   spyDestinations,
 } from './combat';
 import { applyBuild, buildOptions } from './buildings';
 import { applyCharacterChoice, characterOptions } from './characters';
-import {
-  applyQuestDiscard,
-  applyQuestScoring,
-  questDiscardOptions,
-  questScoringOptions,
-} from './quests';
-import { isReverse, ownsSpire } from './reverse';
 import type { Ctx } from './context';
 import { applyDraftPick, applyUpgrade, draftOptions, upgradeOptions } from './draft';
 import { applyLocationChoice, locationChoices } from './locationActions';
@@ -77,10 +68,6 @@ const DECISIONS: { [K in Decision['kind']]: DecisionHandler<DecisionOf<K>> } = {
       { type: 'combatReward', choice: 'influence' },
       ...(buildOptions(state, d.player, { kind: 'reward', region: d.region }).length > 0
         ? [{ type: 'combatReward', choice: 'build' } as const]
-        : []),
-      // Эксперимент influenceModel=reverse: владелец Шпиля может взять ПО вместо награды.
-      ...(ownsSpire(state, d.player, d.region)
-        ? [{ type: 'combatReward', choice: 'vp' } as const]
         : []),
     ],
     apply: (c, d, action) =>
@@ -172,18 +159,10 @@ const DECISIONS: { [K in Decision['kind']]: DecisionHandler<DecisionOf<K>> } = {
   combatToken: {
     autoResolve: true,
     legal: (state, d) =>
-      combatTokenOptions(state, d.player).flatMap((token): Action[] =>
-        lossMax(token) !== null && isReverse(state)
-          ? decoyLosses(state, d.player, d.region, token).map((influenceLoss) => ({
-              type: 'combatToken',
-              token,
-              influenceLoss,
-            }))
-          : [{ type: 'combatToken', token }],
-      ),
+      combatTokenOptions(state, d.player).map((token): Action => ({ type: 'combatToken', token })),
     apply: (c, d, action) => {
       const a = expectAction(action, 'combatToken');
-      applyCombatToken(c, d.player, a.token, a.influenceLoss);
+      applyCombatToken(c, d.player, a.token);
     },
   },
   garrison: {
@@ -194,23 +173,6 @@ const DECISIONS: { [K in Decision['kind']]: DecisionHandler<DecisionOf<K>> } = {
     ],
     apply: (c, d, action) => {
       if (expectAction(action, 'garrison').deploy) deployGarrison(c, d.player, d.region);
-    },
-  },
-  questDiscard: {
-    autoResolve: true,
-    legal: (state, d) => questDiscardOptions(state, d.player),
-    apply: (c, d, action) =>
-      applyQuestDiscard(c, d.player, expectAction(action, 'questDiscard').card),
-  },
-  questScoring: {
-    autoResolve: true,
-    legal: (state, d) => questScoringOptions(state, d.player),
-    apply: (c, d, action) => {
-      applyQuestScoring(c, d.player, expectAction(action, 'questScoring'));
-      // Раскладка продолжается, пока игрок не закончит.
-      if (!c.draft.quests?.done[d.player]) {
-        c.draft.tasks.unshift({ t: 'askQuestScoring', player: d.player });
-      }
     },
   },
   retreat: {

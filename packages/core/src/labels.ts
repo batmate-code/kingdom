@@ -1,7 +1,6 @@
 import type {
   Action,
   BuildChoice,
-  Building,
   CharacterChoice,
   Decision,
   GameEvent,
@@ -11,13 +10,13 @@ import type {
 } from './types';
 import {
   BUILDINGS,
+  LOCATION_PARAMS,
   CHARACTERS,
   COMBAT_TOKENS,
   LOCATIONS,
   PLOTS,
   PROFESSIONS,
   REGIONS,
-  REVERSE_TRACK,
   type BuildingId,
   type LocationId,
   type RegionId,
@@ -26,7 +25,6 @@ import {
   COMBAT_REWARD,
 } from '@vampire/data';
 import { massRate } from './locationActions';
-import { questCard } from './quests';
 
 /**
  * Названия и подписи по-русски для интерфейсов (веб, консольная игра агента).
@@ -35,26 +33,12 @@ import { questCard } from './quests';
 type View = {
   workers: readonly Worker[];
   pending: Decision | null;
-  /** Для подписей эксперимента influenceModel=reverse (Шпиль, награды отметок). */
   config?: Pick<GameState['config'], 'rules'>;
-  buildings?: readonly Building[];
 };
 
-const reverseView = (s?: Pick<View, 'config'>) => s?.config?.rules.influenceModel === 'reverse';
-
-/** Название здания: в эксперименте influenceModel=reverse Цитадель называется Шпилем. */
-export function buildingLabel(type: BuildingId, s?: Pick<View, 'config'>): string {
-  return type === 'citadel' && reverseView(s) ? 'Шпиль' : BUILDINGS[type].name;
-}
-
-/** Награда отметки отрицательного трека — словами. */
-function undergroundRewardLabel(at: number): string {
-  const r = REVERSE_TRACK.marks.find((m) => m.at === at)?.reward;
-  if (!r) return '';
-  if (r.kind === 'ore') return `+${r.ore} руд`;
-  if (r.kind === 'buildRight') return 'право стройки в регионе';
-  if (r.kind === 'strength') return `+${r.strength} сила в боях региона навсегда`;
-  return 'можно строить Обелиск';
+/** Название здания. */
+export function buildingLabel(type: BuildingId): string {
+  return BUILDINGS[type].name;
 }
 
 export const regionName = (r: RegionId) => REGIONS.find((x) => x.id === r)?.name ?? r;
@@ -73,7 +57,6 @@ const RES_SHORT: Record<keyof Resources, string> = {
   gold: 'зол',
   blood: 'кр',
   ore: 'руд',
-  compromat: 'комп',
 };
 
 export function resText(r: Partial<Resources>): string {
@@ -100,15 +83,14 @@ export function workerLabel(w: Worker | undefined): string {
 
 const workerOf = (s: View, id: string) => s.workers.find((w) => w.id === id);
 
-function plotName(plot: string | null, region: RegionId): string {
-  if (plot === null) return `звезда (${regionName(region)})`;
+function plotName(plot: string): string {
   const p = PLOTS.find((x) => x.id === plot);
   return p ? p.adjacent.map(locName).join('–') : plot;
 }
 
-export function buildLabel(b: BuildChoice, s?: Pick<View, 'config'>): string {
+export function buildLabel(b: BuildChoice): string {
   const pay = b.surcharge ? ` (доплата ${resText(b.surcharge)})` : '';
-  return `${buildingLabel(b.building, s)}: ${plotName(b.plot, b.region)}${pay}${b.alchemy ? ' (Алхимик)' : ''}`;
+  return `${buildingLabel(b.building)}: ${plotName(b.plot)}${pay}${b.alchemy ? ' (Алхимик)' : ''}`;
 }
 
 /** Обмен во втором слоте Логова: сколько крови за руду (из данных локации). */
@@ -147,8 +129,8 @@ function locationChoiceLabel(s: View, c: LocationChoice): string {
       return `Канцелярия: ${c.conversions
         .map((x) =>
           x.to === 'ore'
-            ? 'комп → руда + золото'
-            : `1 комп → ${resText({ gold: x.gold, blood: x.blood })}`,
+            ? `${LOCATION_PARAMS.chanceryActionGold} зол → ${resText(LOCATION_PARAMS.chanceryOreGain)}`
+            : `${LOCATION_PARAMS.chanceryActionGold} зол → ${resText({ blood: LOCATION_PARAMS.chanceryBlood })}`,
         )
         .join('; ')}${c.buildRight ? '; право стройки' : ''}`;
     case 'buildRight':
@@ -199,50 +181,19 @@ function characterChoiceLabel(s: View, c: CharacterChoice): string {
   }
 }
 
-/** Текст карты квеста для подписи: первый уровень. */
-function questText(id: string): string {
-  return questCard(id).tiers[0].text;
-}
-
 /** Подпись кнопки хода. */
 export function actionLabel(s: View, a: Action): string {
   switch (a.type) {
-    case 'questDiscard':
-      return `Сбросить карту: ${questText(a.card)}`;
-    case 'questScoring':
-      return a.op === 'done'
-        ? 'Закончить раскладку квестов'
-        : a.op === 'quest'
-          ? `Квест: ${questText(a.card)}`
-          : a.op === 'remove'
-            ? `Убрать квест ${a.quest + 1} (карты вернутся в руку)`
-            : `Улучшить квест ${a.quest + 1} картой «${questText(a.card)}»`;
     case 'place':
       return `${workerLabel(workerOf(s, a.workerId))} → ${locName(a.location)}, слот ${a.slot}${a.displace ? ' (вытеснить)' : ''}`;
     case 'pass':
       return 'Пас';
     case 'locationAction':
       return locationChoiceLabel(s, a.choice);
-    case 'combatReward': {
-      if (a.choice === 'vp')
-        return `Награда: ${REVERSE_TRACK.spireVp} ПО навсегда (вместо влияния)`;
-      // Владелец Шпиля выбирает награду целиком — подписываем её полностью.
-      const p = s.pending;
-      const spire =
-        reverseView(s) &&
-        p?.kind === 'combatReward' &&
-        (s.buildings ?? []).some(
-          (b) => b.type === 'citadel' && b.owner === p.player && b.region === p.region,
-        );
-      if (spire) {
-        return a.choice === 'influence'
-          ? `Награда: +${COMBAT_REWARD.influence + COMBAT_REWARD.bonusInfluence} влияние`
-          : `Награда: +${COMBAT_REWARD.influence} влияние и право стройки`;
-      }
+    case 'combatReward':
       return a.choice === 'influence'
         ? `Награда: +${COMBAT_REWARD.bonusInfluence} влияние`
         : 'Награда: право стройки';
-    }
     case 'draftPick':
       return a.pick.kind === 'character'
         ? `Взять персонажа: ${CHARACTERS[a.pick.character].name} (содержание ${CHARACTERS[a.pick.character].upkeep})`
@@ -260,15 +211,13 @@ export function actionLabel(s: View, a: Action): string {
         ? `Шпион → ${a.location ? `${locName(a.location)}, слот ${a.slot ?? 1} (${regionName(a.region)})` : regionName(a.region)}`
         : 'Шпион остаётся';
     case 'combatToken':
-      return a.influenceLoss === undefined
-        ? `Жетон боя: ${COMBAT_TOKENS[a.token].name}`
-        : `Жетон боя: ${COMBAT_TOKENS[a.token].name}${a.influenceLoss > 0 ? ` (−${a.influenceLoss} влияние)` : ' (влияние не терять)'}`;
+      return `Жетон боя: ${COMBAT_TOKENS[a.token].name}`;
     case 'retreat':
       return `Отступить в ${regionName(a.to)}`;
     case 'garrison':
       return a.deploy ? 'Наёмник: выложить жетоны силы в бой' : 'Наёмник: придержать жетоны';
     case 'build':
-      return a.choice ? `Построить ${buildLabel(a.choice, s)}` : 'Не строить';
+      return a.choice ? `Построить ${buildLabel(a.choice)}` : 'Не строить';
     case 'character':
       return characterChoiceLabel(s, a.choice);
     case 'effectOrder':
@@ -286,10 +235,6 @@ export function decisionTitle(s: View): string {
   if (!p) return 'Партия окончена';
   const who = playerName(p.player);
   switch (p.kind) {
-    case 'questDiscard':
-      return `${who}: какую карту компромата сбросить`;
-    case 'questScoring':
-      return `${who}: квесты компромата`;
     case 'placement':
       return `${who}: размещение`;
     case 'locationAction':
@@ -345,11 +290,7 @@ export function eventText(s: View, e: GameEvent): string | null {
     case 'workerMoved':
       return `${playerName(e.player)}: ${workerLabel(workerOf(s, e.workerId))} → ${regionName(e.to)} (${e.method === 'spy' ? 'Шпион' : 'Отступление'})`;
     case 'buildingBuilt':
-      return `${playerName(e.player)} строит ${buildingLabel(e.building, s)}: ${plotName(e.plot, e.region)}`;
-    case 'undergroundMark':
-      return `${playerName(e.player)}: отметка ${e.at} (${regionName(e.region)}) — ${undergroundRewardLabel(e.at)}`;
-    case 'spireVp':
-      return `${playerName(e.player)}: Шпиль (${regionName(e.region)}) — +${e.vp} ПО навсегда`;
+      return `${playerName(e.player)} строит ${buildingLabel(e.building)}: ${plotName(e.plot)}`;
     case 'draftPicked':
       return `${playerName(e.player)} берёт ${e.pick.kind === 'character' ? CHARACTERS[e.pick.character].name : PROFESSIONS[e.pick.profession].name}`;
     case 'workerUpgraded':
@@ -364,15 +305,6 @@ export function eventText(s: View, e: GameEvent): string | null {
       return `${playerName(e.player)} берёт жетон Комиссариата → ${regionName(e.region)}`;
     case 'roundEnded':
       return `— Конец раунда ${e.round} —`;
-    case 'questScored': {
-      // Раскладка в конце открыта: какой квест, на каком уровне выполнен и что дал.
-      const r = [
-        e.reward.prestige ? `${e.reward.prestige} престижа` : '',
-        e.reward.vp ? `${e.reward.vp} ПО` : '',
-      ].filter(Boolean);
-      const tier = ['не выполнен', 'I', 'II', 'III'][e.tier];
-      return `${playerName(e.player)}: квест «${questText(e.quest)}» (вложено до уровня ${['', 'I', 'II', 'III'][e.level]}) — ${tier}${r.length ? ` → ${r.join(' + ')}` : ''}`;
-    }
     case 'gameOver':
       return '— Партия окончена —';
     default:

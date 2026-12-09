@@ -11,11 +11,11 @@ export function choiceSteps(state: GameState, a: Action): string[] {
     const c = a.choice;
     if (c.kind === 'chancery') {
       const slot = LOCATIONS.chancery.slots[0];
-      const oreConv = slot?.kind === 'chancery' ? slot.oreConversion : undefined;
+      const def = slot?.kind === 'chancery' ? slot : undefined;
       const steps = c.conversions.map((x) =>
         x.to === 'ore'
-          ? `${oreConv?.compromat ?? ''} комп → ${oreConv ? resText(oreConv.gain) : 'руда'}`
-          : `1 комп → ${resText({ gold: x.gold, blood: x.blood })}`,
+          ? `${def?.goldCost ?? ''} зол → ${def ? resText(def.oreGain) : 'руда'}`
+          : `${def?.goldCost ?? ''} зол → ${def ? resText({ blood: def.blood }) : 'кровь'}`,
       );
       if (c.buildRight) steps.push(chanceryBuildRight());
       return steps;
@@ -62,7 +62,7 @@ function atChancerySlot1(state: GameState): boolean {
 
 function chanceryBuildRight(): string {
   const slot = LOCATIONS.chancery.slots[0];
-  return `${slot?.kind === 'chancery' ? slot.buildRightCost : 1} комп → право стройки`;
+  return `${slot?.kind === 'chancery' ? slot.goldCost : ''} зол → право стройки`;
 }
 
 /**

@@ -7,8 +7,8 @@ import {
 } from '@vampire/core';
 import { REGION_ORDER, TRACKS, type CharacterId, type LocationId } from '@vampire/data';
 
-type Res = 'gold' | 'blood' | 'ore' | 'compromat';
-const RES: readonly Res[] = ['gold', 'blood', 'ore', 'compromat'];
+type Res = 'gold' | 'blood' | 'ore';
+const RES: readonly Res[] = ['gold', 'blood', 'ore'];
 
 /** Статистика одной партии, собранная по событиям. */
 export interface GameStats {
@@ -76,49 +76,11 @@ export interface GameStats {
       /** Сколько игроков закончили на отметке ПО или выше: по каждой отметке. */
       reached: Record<string, number>;
       firstToMax: number;
-      citadels: number;
     }
   >;
-  /**
-   * Здания на звезде региона: построено и у победителей; ПО Шпиля (эксперимент influenceModel=reverse).
-   * Ключи: citadel, obelisk.
-   */
-  monuments: Record<string, { built: number; byWinner: number; vp: number; vpByWinner: number }>;
-  /**
-   * Жетоны боя: сколько раз сыгран, сколько боёв выиграл сыгравший; Приманка — потеря влияния
-   * (индекс — 0, 1, 2).
-   */
-  combatTokens: Record<string, { played: number; won: number; decoyLoss: number[] }>;
-  /**
-   * Спуск по трекам ниже 0 (обратные треки): «игроко-регион» — пара игрок + регион.
-   * belowZeroByReason — сколько единиц влияния ушло ниже 0 по причинам; minReached — у скольких
-   * игроко-регионов минимум за партию был ровно −1…−4; marks — сработавшие отметки снизу (раз).
-   */
-  descent: {
-    wentBelowZero: number;
-    wentBelowZeroWinners: number;
-    endBelowZero: number;
-    belowZeroByReason: Record<string, number>;
-    minReached: Record<string, number>;
-    marks: Record<string, number>;
-    marksWinners: Record<string, number>;
-  };
-  /**
-   * Квесты компромата (kompromatQuests): карт добрано / сброшено за траты / на руках в конце;
-   * разложено квестов и их итог по уровням (индекс 0 — не выполнен, 1–3 — уровень); награды.
-   */
-  quests: {
-    drawn: number;
-    discarded: number;
-    heldAtEnd: number;
-    scored: number;
-    upgrades: number;
-    tiers: number[];
-    vp: number;
-    prestige: number;
-    vpWinners: number;
-  };
-  /** Участки: сколько построено, каких зданий, у победителей; Цитадели — под ключом citadel-<регион>. */
+  /** Жетоны боя: сколько раз сыгран, сколько боёв выиграл сыгравший. */
+  combatTokens: Record<string, { played: number; won: number }>;
+  /** Участки: сколько построено, каких зданий, у победителей. */
   plots: Record<
     string,
     { built: number; byWinner: number; round: number; buildings: Record<string, number> }
@@ -145,23 +107,16 @@ export class StatsCollector {
   private readonly discards: { character: CharacterId; reason: string }[] = [];
   private readonly flows: { player: PlayerId; res: Res; amount: number; reason: ResourceReason }[] =
     [];
-  private readonly stock: Record<Res, number[]> = { gold: [], blood: [], ore: [], compromat: [] };
+  private readonly stock: Record<Res, number[]> = { gold: [], blood: [], ore: [] };
   private readonly hospital: number[] = [];
   /** Запас каждого игрока в конце раунда: [раунд][игрок][ресурс]. */
   private readonly stockPerPlayer: Record<Res, number>[][] = [];
   private readonly influence: { region: string; amount: number; reason: string }[] = [];
-  /** Минимум влияния за партию: ключ «игрок:регион». */
-  private readonly minInfluence = new Map<string, number>();
-  private readonly belowZero: Record<string, number> = {};
-  private readonly marks: { player: PlayerId; at: number }[] = [];
-  private readonly questEvents: GameEvent[] = [];
-  private readonly spireVp: { player: PlayerId; vp: number }[] = [];
   /** Жетоны боя, вскрытые в текущем бою: кто что сыграл (до объявления победителя). */
-  private openPlays: { player: PlayerId; token: string; loss: number | undefined }[] = [];
+  private openPlays: { player: PlayerId; token: string }[] = [];
   private readonly tokenPlays: {
     player: PlayerId;
     token: string;
-    loss: number | undefined;
     won: boolean;
   }[] = [];
   private readonly builds: { player: PlayerId; key: string; building: string; round: number }[] =
@@ -213,38 +168,17 @@ export class StatsCollector {
           break;
         case 'influenceChanged':
           this.influence.push({ region: e.region, amount: e.to - e.from, reason: e.reason });
-          {
-            const key = `${e.player}:${e.region}`;
-            this.minInfluence.set(key, Math.min(this.minInfluence.get(key) ?? 0, e.to));
-            const under = Math.min(0, e.from) - Math.min(0, e.to);
-            if (under > 0) this.belowZero[e.reason] = (this.belowZero[e.reason] ?? 0) + under;
-          }
-          break;
-        case 'questCardsDrawn':
-        case 'questCardDiscarded':
-        case 'questScored':
-          this.questEvents.push(e);
-          break;
-        case 'undergroundMark':
-          this.marks.push({ player: e.player, at: e.at });
           break;
         case 'buildingBuilt':
           this.builds.push({
             player: e.player,
-            key: e.plot ?? `citadel-${e.region}`,
+            key: e.plot,
             building: e.building,
             round: state.round,
           });
           break;
-        case 'spireVp':
-          this.spireVp.push({ player: e.player, vp: e.vp });
-          break;
         case 'combatTokensRevealed':
-          this.openPlays = e.plays.map((p) => ({
-            player: p.player,
-            token: p.token,
-            loss: p.influenceLoss,
-          }));
+          this.openPlays = e.plays.map((p) => ({ player: p.player, token: p.token }));
           break;
         case 'combatResolved':
           for (const p of this.openPlays)
@@ -356,7 +290,6 @@ export class StatsCollector {
         finalWinners: winners.reduce((s, w) => s + (state.players[w]?.influence[region] ?? 0), 0),
         reached,
         firstToMax: state.firstToMax[region] === undefined ? 0 : 1,
-        citadels: state.buildings.some((b) => b.type === 'citadel' && b.region === region) ? 1 : 0,
       };
     }
     for (const f of this.influence) {
@@ -375,71 +308,11 @@ export class StatsCollector {
       pl.buildings[b.building] = (pl.buildings[b.building] ?? 0) + 1;
     }
 
-    const monuments: GameStats['monuments'] = {};
-    const mon = (k: string) => (monuments[k] ??= { built: 0, byWinner: 0, vp: 0, vpByWinner: 0 });
-    for (const b of state.buildings) {
-      if (b.type !== 'citadel' && b.type !== 'obelisk') continue;
-      const m = mon(b.type);
-      m.built += 1;
-      if (isWinner(b.owner)) m.byWinner += 1;
-    }
-    for (const v of this.spireVp) {
-      const m = mon('citadel');
-      m.vp += v.vp;
-      if (isWinner(v.player)) m.vpByWinner += v.vp;
-    }
-    const descent: GameStats['descent'] = {
-      wentBelowZero: 0,
-      wentBelowZeroWinners: 0,
-      endBelowZero: 0,
-      belowZeroByReason: { ...this.belowZero },
-      minReached: {},
-      marks: {},
-      marksWinners: {},
-    };
-    for (const [key, min] of this.minInfluence) {
-      if (min >= 0) continue;
-      descent.wentBelowZero += 1;
-      if (isWinner(Number(key.split(':')[0]))) descent.wentBelowZeroWinners += 1;
-      descent.minReached[String(min)] = (descent.minReached[String(min)] ?? 0) + 1;
-    }
-    for (const p of state.players) {
-      for (const region of REGION_ORDER) if (p.influence[region] < 0) descent.endBelowZero += 1;
-    }
-    for (const m of this.marks) {
-      descent.marks[String(m.at)] = (descent.marks[String(m.at)] ?? 0) + 1;
-      if (isWinner(m.player)) {
-        descent.marksWinners[String(m.at)] = (descent.marksWinners[String(m.at)] ?? 0) + 1;
-      }
-    }
-    const quests: GameStats['quests'] = {
-      drawn: 0,
-      discarded: 0,
-      heldAtEnd: (state.quests?.hands ?? []).reduce((s, h) => s + h.length, 0),
-      scored: 0,
-      upgrades: 0,
-      tiers: [0, 0, 0, 0],
-      vp: 0,
-      prestige: 0,
-      vpWinners: 0,
-    };
-    for (const e of this.questEvents) {
-      if (e.type === 'questCardsDrawn') quests.drawn += e.cards.length;
-      if (e.type === 'questCardDiscarded') quests.discarded += 1;
-      if (e.type !== 'questScored') continue;
-      quests.scored += 1;
-      quests.upgrades += e.level - 1;
-      quests.tiers[e.tier] = (quests.tiers[e.tier] ?? 0) + 1;
-      quests.vp += e.reward.vp ?? 0;
-      quests.prestige += e.reward.prestige ?? 0;
-      if (isWinner(e.player)) quests.vpWinners += e.reward.vp ?? 0;
-    }
     const combatTokens: GameStats['combatTokens'] = {};
     for (const t of this.tokenPlays) {
-      const c = (combatTokens[t.token] ??= { played: 0, won: 0, decoyLoss: [] });
+      const c = (combatTokens[t.token] ??= { played: 0, won: 0 });
       c.played += 1;
       if (t.won) c.won += 1;
-      if (t.loss !== undefined) c.decoyLoss[t.loss] = (c.decoyLoss[t.loss] ?? 0) + 1;
     }
 
     return {
@@ -459,10 +332,7 @@ export class StatsCollector {
       ) as Record<Res, number[]>,
       upkeepDiscards: this.discards.filter((d) => d.reason === 'upkeep').length,
       influence,
-      monuments,
       combatTokens,
-      descent,
-      quests,
       plots,
     };
   }
@@ -481,10 +351,7 @@ export interface AggregateStats {
   hospitalByRound: number[];
   upkeepDiscards: number;
   influence: GameStats['influence'];
-  monuments: GameStats['monuments'];
   combatTokens: GameStats['combatTokens'];
-  descent: GameStats['descent'];
-  quests: GameStats['quests'];
   plots: GameStats['plots'];
 }
 
@@ -498,33 +365,12 @@ export function emptyAggregate(): AggregateStats {
     resources: Object.fromEntries(
       RES.map((r) => [r, { gained: {}, spent: {}, leftAtEnd: 0, leftAtEndWinners: 0 }]),
     ) as GameStats['resources'],
-    stockByRound: { gold: [], blood: [], ore: [], compromat: [] },
-    stockByRoundWinners: { gold: [], blood: [], ore: [], compromat: [] },
+    stockByRound: { gold: [], blood: [], ore: [] },
+    stockByRoundWinners: { gold: [], blood: [], ore: [] },
     hospitalByRound: [],
     upkeepDiscards: 0,
     influence: {},
-    monuments: {},
     combatTokens: {},
-    descent: {
-      wentBelowZero: 0,
-      wentBelowZeroWinners: 0,
-      endBelowZero: 0,
-      belowZeroByReason: {},
-      minReached: {},
-      marks: {},
-      marksWinners: {},
-    },
-    quests: {
-      drawn: 0,
-      discarded: 0,
-      heldAtEnd: 0,
-      scored: 0,
-      upgrades: 0,
-      tiers: [0, 0, 0, 0],
-      vp: 0,
-      prestige: 0,
-      vpWinners: 0,
-    },
     plots: {},
   };
 }
@@ -560,8 +406,5 @@ export function mergeStats(agg: AggregateStats, g: GameStats): void {
   });
   addNumbers(agg.influence, g.influence);
   addNumbers(agg.plots, g.plots);
-  addNumbers(agg.monuments, g.monuments);
   addNumbers(agg.combatTokens, g.combatTokens);
-  addNumbers(agg.descent, g.descent);
-  addNumbers(agg.quests, g.quests);
 }

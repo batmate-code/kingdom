@@ -1,14 +1,5 @@
 import { playerName } from '@vampire/core';
-import type { CSSProperties } from 'react';
-import {
-  buildingCost,
-  getScores,
-  questCard,
-  questReward,
-  type GameState,
-  type Observation,
-  type Worker,
-} from '@vampire/core';
+import { getScores, type GameState, type Observation, type Worker } from '@vampire/core';
 import {
   BUILDING_EFFECTS,
   BUILDINGS,
@@ -17,187 +8,48 @@ import {
   COMBAT_TOKEN_ORDER,
   PROFESSION_ORDER,
   PROFESSIONS,
-  QUEST_GROUP_NAMES,
-  QUEST_UPGRADE_COST,
-  type QuestReward,
-  type QuestTier,
-  REGION_ORDER,
   type BuildingId,
-  type RegionId,
 } from '@vampire/data';
 import { PLAYER_COLORS } from './players';
-import { profStyle, QUEST_GROUP_COLORS } from './colors';
+import { profStyle } from './colors';
 import { Icon, RichText } from './Icon';
 import { locName, regionName, seatLabel } from './labels';
 import { useState } from 'react';
-import { createPortal } from 'react-dom';
 import { BuildingBadge } from './BuildingBadge';
 import { backUrl } from './cards';
 import { useHoveredWorker } from './hover';
-import { buildingName, isReverseView, OBELISK_TEXT, SPIRE_TEXT } from './reverseView';
 import { CharacterCard } from './CharacterCard';
 import { TOKEN_IMG } from './CombatModal';
 import styles from './SidePanel.module.css';
 
 /**
  * Правая колонка экрана партии (по образцу панелей игроков BGA): карточки игроков вкладками,
- * под планшетом своего игрока — рука компромата.
+ * под планшетом своего игрока.
  */
 
 const BUILDING_TEXT: Record<BuildingId, string> = {
   crypt: `+${BUILDING_EFFECTS.cryptStrength} к силе в бою региона, если ваш рабочий в соседней локации`,
   abbey: `+${BUILDING_EFFECTS.abbeyBloodPerDisplacement} кр за каждое вытеснение из соседней локации`,
   shop: `+${BUILDING_EFFECTS.shopGoldPerVisit} зол, когда чужой рабочий приходит в соседнюю локацию`,
-  citadel: `Лес: +${BUILDING_EFFECTS.forestCitadelStrength} к силе в бою; Долина: содержание −${BUILDING_EFFECTS.valleyCitadelUpkeepDiscount} кр; Город: +${BUILDING_EFFECTS.cityCitadelCompromatPerVisit} комп за чужой визит`,
-  obelisk: OBELISK_TEXT,
 };
-
-/** Текст здания с учётом режима: в эксперименте у Цитадели (Шпиля) другой эффект. */
-function buildingText(obs: Observation, type: BuildingId): string {
-  return type === 'citadel' && isReverseView(obs) ? SPIRE_TEXT : BUILDING_TEXT[type];
-}
 
 function where(w: Worker): string {
   const p = w.position;
   if (p.kind === 'reserve') return 'в запасе';
   if (p.kind === 'hospital') return 'в госпитале';
-  if (p.kind === 'citadelSpot') return regionName(p.region);
+  if (p.kind === 'starSpot') return regionName(p.region);
   return `${locName(p.location)} · ${p.slot}`;
 }
 
-function costText(obs: Observation, type: BuildingId): string {
-  const c = buildingCost(obs, type);
-  // Все ресурсы цены: у Обелиска (эксперимент) — руда и компромат.
+function costText(type: BuildingId): string {
+  const c = BUILDINGS[type].cost;
   return [
     c.gold ? `${c.gold} зол` : '',
     c.blood ? `${c.blood} кр` : '',
     c.ore ? `${c.ore} руд` : '',
-    c.compromat ? `${c.compromat} комп` : '',
   ]
     .filter(Boolean)
     .join(' + ');
-}
-
-/** Награда уровня значками: престиж и ПО. */
-export function QuestRewardIcons({ reward }: { reward: QuestReward }) {
-  return (
-    <span className={styles.questReward}>
-      {reward.prestige ? (
-        <span>
-          {reward.prestige}
-          <Icon name="prestige" size={12} />
-        </span>
-      ) : null}
-      {reward.vp ? (
-        <span>
-          {reward.vp}
-          <Icon name="vp" size={12} />
-        </span>
-      ) : null}
-    </span>
-  );
-}
-
-/**
- * Лицо карты компромата (автор 29.11): по строке на уровень — цена улучшения в картах компромата
- * (кроме первого) и требование, награда — в правом нижнем углу; группа в шапке.
- */
-export function QuestCardFace({
-  id,
-  reached = 0,
-  paid = 3,
-}: {
-  id: string;
-  /** Раскладка в конце партии: уровень, награду за который игрок получит (подсвечен). */
-  reached?: number;
-  /** Оплаченный вложенными картами уровень: выше — приглушены. */
-  paid?: number;
-}) {
-  const q = questCard(id);
-  const cost = [0, QUEST_UPGRADE_COST[2], QUEST_UPGRADE_COST[3]];
-  return (
-    <div
-      className={styles.questCard}
-      style={{ '--qc': QUEST_GROUP_COLORS[q.group] } as CSSProperties}
-    >
-      <div className={styles.questHeader}>{QUEST_GROUP_NAMES[q.group]}</div>
-      <div className={styles.questTiers}>
-        {q.tiers.map((t, k) => (
-          <div
-            key={k}
-            className={`${styles.questTier} ${reached === k + 1 ? styles.questTierWon : ''} ${k + 1 > paid ? styles.questTierUnpaid : ''}`}
-          >
-            {/* Награда — первой в разметке: она плавает в правом нижнем углу, текст её обтекает. */}
-            <QuestRewardIcons reward={questReward(id, (k + 1) as QuestTier)} />
-            <span className={styles.questText}>
-              {cost[k] ? (
-                <>
-                  <span className={styles.questCost}>
-                    {cost[k]}
-                    <Icon name="compromat" size={9} />
-                  </span>
-                  +{' '}
-                </>
-              ) : null}
-              {t.text}
-            </span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/** Во сколько раз увеличенная карта (поверх экрана) больше карты в руке. */
-const QUEST_PREVIEW_SCALE = 2;
-
-/**
- * Квесты компромата: своя рука карт внахлёст (автор 29.11). Наведённая карта показывается
- * увеличенной поверх всего экрана (портал в body, мимо обрезки панели); мышь её не ловит, поэтому
- * можно вести курсор вдоль руки. Выполнение до конца партии не показывается — проверка в конце.
- */
-function QuestHand({ obs, player }: { obs: Observation; player: number }) {
-  const hand = obs.viewer === player ? (obs.quests?.hand ?? []) : [];
-  const [hover, setHover] = useState<{ index: number; rect: DOMRect } | null>(null);
-  const shown = hover && hand[hover.index];
-  let preview = null;
-  if (hover && shown) {
-    const w = 104 * QUEST_PREVIEW_SCALE;
-    const h = 156 * QUEST_PREVIEW_SCALE;
-    const left = Math.min(
-      Math.max(8, hover.rect.left + hover.rect.width / 2 - w / 2),
-      window.innerWidth - w - 8,
-    );
-    const top = Math.max(8, hover.rect.top - h + 40);
-    preview = createPortal(
-      <div className={styles.questPreview} style={{ left, top, width: w, height: h }}>
-        <div style={{ transform: `scale(${QUEST_PREVIEW_SCALE})`, transformOrigin: 'top left' }}>
-          <QuestCardFace id={shown} />
-        </div>
-      </div>,
-      document.body,
-    );
-  }
-  return (
-    <div className={styles.quests}>
-      <h4 className={styles.sectionTitle}>Компромат ({hand.length})</h4>
-      {hand.length === 0 && <div className={styles.muted}>карт нет — их дают за компромат</div>}
-      <div className={styles.questFan} onMouseLeave={() => setHover(null)}>
-        {hand.map((id, i) => (
-          <div
-            key={`${id}-${i}`}
-            className={`${styles.questSlot} ${hover?.index === i ? styles.questSlotActive : ''}`}
-            onMouseEnter={(e) =>
-              setHover({ index: i, rect: e.currentTarget.getBoundingClientRect() })
-            }
-          >
-            <QuestCardFace id={id} />
-          </div>
-        ))}
-      </div>
-      {preview}
-    </div>
-  );
 }
 
 /** Лупа карты рабочего: крупно слева от панели, на уровне карты (не выходя за экран). */
@@ -249,7 +101,7 @@ function PrestigeHex({ value, filled, color }: { value: number; filled: boolean;
 
 /**
  * Планшет игрока как на картоне автора: слева цепочки зданий (силуэт, цена, три шестиугольника
- * престижа со стрелками), справа Цитадель, внизу три карты рабочих с номерами. Эффект здания —
+ * престижа со стрелками), внизу три карты рабочих с номерами. Эффект здания —
  * подсказкой при наведении на строку.
  */
 /** Выбор рабочего кликом по его карте (свой ход размещения, автор 24.11). */
@@ -275,8 +127,6 @@ function Planshet({
     .sort((a, b) => a.id.localeCompare(b.id));
   const builtOf = (type: BuildingId) =>
     obs.buildings.filter((b) => b.owner === player && b.type === type);
-  const citadel = builtOf('citadel')[0];
-  const obelisk = builtOf('obelisk')[0];
   const p = obs.players[player];
   return (
     <div className={styles.planshet}>
@@ -292,7 +142,7 @@ function Planshet({
               <span className={styles.bIcon}>
                 <BuildingBadge type={type} />
                 <span className={styles.bCost}>
-                  <RichText text={costText(obs, type)} />
+                  <RichText text={costText(type)} />
                 </span>
               </span>
               {BUILDINGS[type].prestige.map((pr, i) => (
@@ -304,20 +154,6 @@ function Planshet({
             </div>
           );
         })}
-        {/* Цитадель (в эксперименте — Шпиль и Обелиск) одной строкой под зданиями: справа на
-            планшете (310 px) для них нет места. */}
-        <div className={styles.monuments}>
-          <Monument
-            obs={obs}
-            type="citadel"
-            built={citadel}
-            color={color}
-            note={isReverseView(obs) && (p?.bonusVp ?? 0) > 0 ? `+${p?.bonusVp} ПО` : null}
-          />
-          {isReverseView(obs) && (
-            <Monument obs={obs} type="obelisk" color={color} built={obelisk} note={null} />
-          )}
-        </div>
       </div>
       <div className={styles.cards}>
         {own.map((w, i) => {
@@ -434,23 +270,12 @@ function PlayerCard({
       </header>
 
       <div className={styles.resources}>
-        {(['gold', 'blood', 'ore', 'compromat'] as const).map((r) => (
+        {(['gold', 'blood', 'ore'] as const).map((r) => (
           <span key={r} className={styles.res}>
             <b>{p.resources[r]}</b> <Icon name={r} size={18} />
           </span>
         ))}
       </div>
-
-      {/* Эксперимент: постоянная сила с отметки −3 по регионам. */}
-      {isReverseView(obs) && REGION_ORDER.some((r) => p.undergroundStrength[r] > 0) && (
-        <div className={styles.underground} title="Постоянная сила в боях региона (отметка −3)">
-          {REGION_ORDER.filter((r) => p.undergroundStrength[r] > 0).map((r) => (
-            <span key={r} className={styles.res}>
-              +{p.undergroundStrength[r]} <Icon name="strengthToken" size={16} /> {regionName(r)}
-            </span>
-          ))}
-        </div>
-      )}
 
       <Planshet obs={obs} player={player} pick={pick} />
 
@@ -475,47 +300,7 @@ function PlayerCard({
           ];
         })}
       </div>
-
-      {/* Своя рука компромата — под планшетом (автор 30.11: без секции «Ваш запас»). */}
-      {isViewer && obs.quests && <QuestHand obs={obs} player={player} />}
     </section>
-  );
-}
-
-/**
- * Цитадель/Шпиль или Обелиск на планшете — как строка здания слева: значок, цена, престиж;
- * под ценой — где построено (и сколько ПО принёс Шпиль).
- */
-function Monument({
-  obs,
-  type,
-  color,
-  built,
-  note,
-}: {
-  obs: Observation;
-  type: 'citadel' | 'obelisk';
-  color: string;
-  built: { region: RegionId } | undefined;
-  note: string | null;
-}) {
-  const name = buildingName(obs, type);
-  return (
-    <div className={styles.chainRow} title={`${name}: ${buildingText(obs, type)}`}>
-      <span className={styles.bIcon}>
-        <BuildingBadge type={type} spire={isReverseView(obs)} />
-        <span className={styles.bCost}>
-          <RichText text={costText(obs, type)} />
-        </span>
-        {built && (
-          <span className={styles.citadelWhere}>
-            {regionName(built.region)}
-            {note && <> · {note}</>}
-          </span>
-        )}
-      </span>
-      <PrestigeHex value={BUILDINGS[type].prestige[0] ?? 0} filled={!!built} color={color} />
-    </div>
   );
 }
 
@@ -567,7 +352,7 @@ export function PlayersPanel({
               </span>
               {/* Ресурсы игрока второй строкой во вкладке (автор 24.11). */}
               <span className={styles.tabRes}>
-                {(['gold', 'blood', 'ore', 'compromat'] as const).map((r) => (
+                {(['gold', 'blood', 'ore'] as const).map((r) => (
                   <span key={r}>
                     {res?.[r] ?? 0}
                     <Icon name={r} size={12} />

@@ -224,7 +224,7 @@ describe('Жетоны боя (Бой, порядок для каждого ре
 });
 
 describe('Отступление (Бой, жетон Отступление)', () => {
-  it('Игрок проигрывает и переносит всех рабочих региона, включая вторые слоты, к месту Цитадели', () => {
+  it('Игрок проигрывает и переносит всех рабочих региона, включая вторые слоты, к звезде региона', () => {
     let s = moveWorker(duel(), 'p0w1', at('lair', 2));
     s = edit(s, (d) => {
       d.powerTokens.push({ owner: 0, region: 'forest', count: 3 });
@@ -466,7 +466,7 @@ describe('Комиссариат (Локации, Комиссариат)', () =
   });
 });
 
-describe('Склепы и Цитадель Леса (Бой, сила игрока)', () => {
+describe('Склепы (Бой, сила игрока)', () => {
   const withCrypt = (s: GameState, plot: string, owner = 0) =>
     edit(s, (d) => {
       d.buildings.push({ type: 'crypt', owner, region: 'forest', plot });
@@ -492,8 +492,8 @@ describe('Склепы и Цитадель Леса (Бой, сила игрок
     expect(combatIn(log, 'forest')?.strengths.find((x) => x.player === 1)?.strength).toBe(1);
   });
 
-  it('Рабочий у места Цитадели не стоит в локации — Склеп не срабатывает', () => {
-    let s = moveWorker(duel(), 'p0w0', { kind: 'citadelSpot', region: 'forest' });
+  it('Рабочий у звезды региона не стоит в локации — Склеп не срабатывает', () => {
+    let s = moveWorker(duel(), 'p0w0', { kind: 'starSpot', region: 'forest' });
     s = withCrypt(s, 'forest-mine');
     const log: GameEvent[] = [];
     fight(s, {}, log);
@@ -509,14 +509,5 @@ describe('Склепы и Цитадель Леса (Бой, сила игрок
       const p0 = combatIn(log, 'forest')?.strengths.find((x) => x.player === 0);
       expect(p0?.strength).toBe(rule ? 2 : 1);
     }
-  });
-
-  it('Цитадель Леса: +2 силы владельцу в боях Леса', () => {
-    const s = edit(duel(), (d) => {
-      d.buildings.push({ type: 'citadel', owner: 1, region: 'forest', plot: null });
-    });
-    const log: GameEvent[] = [];
-    fight(s, {}, log);
-    expect(combatIn(log, 'forest')?.strengths.find((x) => x.player === 1)?.strength).toBe(3);
   });
 });

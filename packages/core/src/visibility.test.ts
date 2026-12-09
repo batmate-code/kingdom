@@ -39,15 +39,10 @@ describe('Видимость для онлайн-режима', () => {
     expect(filterEvents(events, 2, table)).toEqual([{ type: 'gameOver' }]);
   });
 
-  it('Открыты все события, кроме добора и сброса карт компромата (их видит только владелец)', () => {
-    const own = ['questCardsDrawn', 'questCardDiscarded'];
+  it('Все события открыты всем игрокам', () => {
     for (const { events } of randomGame(11)) {
-      for (const e of events) {
-        expect(eventVisibility(e.type)).toBe(own.includes(e.type) ? 'own' : 'public');
-      }
-      expect(eventsFor(events, 0)).toEqual(
-        events.filter((e) => !own.includes(e.type) || ('player' in e && e.player === 0)),
-      );
+      for (const e of events) expect(eventVisibility(e.type)).toBe('public');
+      expect(eventsFor(events, 0)).toEqual(events);
     }
   });
 

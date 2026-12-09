@@ -2,11 +2,7 @@ import { combatTokenCount } from './combat';
 import { characterDeck } from './config';
 import {
   BUILDING_ORDER,
-  CITADELS_PER_PLAYER,
-  CITADELS_PER_REGION,
   MAX_BUILDINGS_PER_TYPE,
-  MONUMENTS,
-  MONUMENTS_PER_PLAYER,
   PLOTS,
   PRESTIGE_TRACK,
   PROFESSION_ORDER,
@@ -21,10 +17,9 @@ import {
   type ResourceId,
 } from '@vampire/data';
 import { workersAt } from './board';
-import { influenceMin, isReverse, monumentSlots } from './reverse';
 import type { GameState } from './types';
 
-const RESOURCES: readonly ResourceId[] = ['gold', 'blood', 'ore', 'compromat'];
+const RESOURCES: readonly ResourceId[] = ['gold', 'blood', 'ore'];
 
 /** Возвращает список нарушений инвариантов (пустой — всё в порядке). */
 export function findInvariantViolations(state: GameState): string[] {
@@ -36,7 +31,7 @@ export function findInvariantViolations(state: GameState): string[] {
     }
     for (const region of REGION_ORDER) {
       const v = p.influence[region];
-      if (!Number.isInteger(v) || v < influenceMin(state) || v > TRACKS[region].max) {
+      if (!Number.isInteger(v) || v < 0 || v > TRACKS[region].max) {
         errors.push(`игрок ${i}: влияние ${region} = ${v}`);
       }
     }
@@ -73,52 +68,24 @@ export function findInvariantViolations(state: GameState): string[] {
       errors.push(`${loc}: рабочий в закрытом слоте 2`);
     }
   }
-  // Здания: не больше 3 одного типа у игрока, одна Цитадель на регион, один дом на участок.
+  // Здания: не больше 3 одного типа у игрока, один дом на участок.
   state.players.forEach((p, i) => {
     if (!Number.isInteger(p.prestige) || p.prestige < 0 || p.prestige > PRESTIGE_TRACK.max) {
       errors.push(`игрок ${i}: престиж ${p.prestige}`);
     }
     for (const type of BUILDING_ORDER) {
       const n = state.buildings.filter((b) => b.owner === i && b.type === type).length;
-      const limit = MONUMENTS.includes(type)
-        ? isReverse(state)
-          ? MONUMENTS_PER_PLAYER
-          : CITADELS_PER_PLAYER
-        : MAX_BUILDINGS_PER_TYPE;
-      if (n > limit) errors.push(`игрок ${i}: зданий ${type} ${n}`);
+      if (n > MAX_BUILDINGS_PER_TYPE) errors.push(`игрок ${i}: зданий ${type} ${n}`);
     }
-    const big = state.buildings.filter((b) => b.owner === i && MONUMENTS.includes(b.type)).length;
-    if (isReverse(state) && big > MONUMENTS_PER_PLAYER)
-      errors.push(`игрок ${i}: больших зданий ${big}`);
   });
-  for (const region of REGION_ORDER) {
-    const n = state.buildings.filter((b) => b.type === 'citadel' && b.region === region).length;
-    // Обратные треки: на звезде региона до monumentSlots зданий — Шпилей и Обелисков (автор 24.11).
-    const slots = isReverse(state) ? monumentSlots(state) : CITADELS_PER_REGION;
-    if (n > slots) errors.push(`${region}: Цитаделей ${n}`);
-    const m = state.buildings.filter((b) => MONUMENTS.includes(b.type) && b.region === region);
-    if (m.length > slots) errors.push(`${region}: на звезде ${m.length} здания`);
-  }
-  const plots = state.buildings.flatMap((b) => (b.plot === null ? [] : [b.plot]));
+  const plots = state.buildings.map((b) => b.plot);
   if (new Set(plots).size !== plots.length) errors.push('два здания на одном участке');
   for (const b of state.buildings) {
-    const plot = b.plot === null ? null : PLOTS.find((p) => p.id === b.plot);
-    if (b.plot !== null && plot?.region !== b.region)
-      errors.push(`участок ${b.plot} не в ${b.region}`);
-    if (MONUMENTS.includes(b.type) !== (b.plot === null))
-      errors.push(`здание ${b.type} не на своём месте`);
+    const plot = PLOTS.find((p) => p.id === b.plot);
+    if (plot?.region !== b.region) errors.push(`участок ${b.plot} не в ${b.region}`);
   }
   if (state.combat !== null && state.phase !== 'combat') errors.push('бой идёт вне фазы боёв');
   if (state.lair.stash < 0) errors.push('копилка Логова отрицательна');
-  // Квесты компромата: компромат — это карты в руке (минус ещё не сброшенные за трату).
-  state.players.forEach((p, i) => {
-    const q = state.quests;
-    if (q && (q.hands[i]?.length ?? 0) - (q.owed[i] ?? 0) !== p.resources.compromat) {
-      errors.push(
-        `игрок ${i}: компромата ${p.resources.compromat}, карт в руке ${q.hands[i]?.length}`,
-      );
-    }
-  });
 
   // Персонаж и профессия у рабочего всегда вместе.
   for (const w of state.workers) {

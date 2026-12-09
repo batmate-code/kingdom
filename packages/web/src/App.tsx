@@ -1,4 +1,3 @@
-import { BOT_FACTORIES } from '@vampire/bots';
 import {
   getScores,
   RULE_OPTIONS,
@@ -22,7 +21,6 @@ import { ResourceToasts } from './ResourceToasts';
 import { useMotionBusy } from './board/tokenMotion';
 import { ChoiceModal } from './ChoiceModal';
 import { DraftModal } from './DraftModal';
-import { QuestScoringModal } from './QuestScoringModal';
 import { RoundModal } from './RoundModal';
 import { GameOverModal } from './GameOverModal';
 import { screenView, targetHint } from './view';
@@ -40,11 +38,6 @@ const EXPERIMENTS: { label: string; rules: Partial<RuleToggles> }[] = (
   options.map((o) => ({ label: o.label, rules: { [key]: o.value } as Partial<RuleToggles> })),
 );
 
-const BOT_OPTIONS = [
-  'human',
-  'guest',
-  ...Object.keys(BOT_FACTORIES).filter((b) => b !== 'first-legal'),
-];
 const SEAT_NAME: Record<string, string> = {
   human: 'Человек',
   guest: 'Гость по ссылке',
@@ -52,6 +45,8 @@ const SEAT_NAME: Record<string, string> = {
   random: 'Случайный бот',
   'random-grouped': 'Случайный бот (по ступеням)',
 };
+// В меню — только места из SEAT_NAME; служебные версии эвристики остаются для симулятора.
+const BOT_OPTIONS = Object.keys(SEAT_NAME);
 
 function Setup() {
   const start = useGame((s) => s.start);
@@ -262,9 +257,8 @@ function Game() {
     // Драфт и улучшение решаются в своём окне драфта.
     pending.kind !== 'draftPick' &&
     pending.kind !== 'upgrade' &&
-    // Жетоны боя — в окне жетонов, квесты компромата — в окне раскладки.
+    // Жетоны боя — в окне жетонов.
     pending.kind !== 'combatToken' &&
-    pending.kind !== 'questScoring' &&
     barLegal.length >= 2
       ? barLegal
       : null);
@@ -293,7 +287,7 @@ function Game() {
         <span className={styles.spacer} />
         {/* Телефон: свои ресурсы в шапке вместо колоды (автор 30.11). */}
         <span className={styles.myRes}>
-          {(['gold', 'blood', 'ore', 'compromat'] as const).map((r) => (
+          {(['gold', 'blood', 'ore'] as const).map((r) => (
             <span key={r}>
               {obs.players[viewer]?.resources[r] ?? 0}
               <Icon name={r} size={16} />
@@ -407,9 +401,6 @@ function Game() {
         )}
         {/* Выборы игры — в окне над полем (автор 24.11); на поле остаются клики по целям. */}
         {/* Сначала итоги боя, потом следующий выбор (содержание и т. п.). */}
-        {pending?.kind === 'questScoring' && !botTurn && !roundOpen && !combatResult && (
-          <QuestScoringModal state={state} player={viewer} legal={legal} onPick={act} />
-        )}
         {modalChoice && !motionBusy && !combatResult && !roundOpen && (
           <ChoiceModal
             state={state}
@@ -466,7 +457,7 @@ function Game() {
       <div className={styles.barArea}>
         <ActionBar
           state={state}
-          legal={modalChoice || combatResult || pending?.kind === 'questScoring' ? [] : barLegal}
+          legal={modalChoice || combatResult ? [] : barLegal}
           botTurn={botTurn}
           hint={
             combatResult
@@ -476,7 +467,7 @@ function Game() {
                 : pending?.kind === 'placement'
                   ? 'Выберите рабочего на планшете или сразу кликните подсвеченное гнездо'
                   : pending?.kind === 'build'
-                    ? 'Кликните подсвеченный участок или место Цитадели'
+                    ? 'Кликните подсвеченный участок'
                     : pending?.kind === 'executioner'
                       ? 'Палач: кликните рабочего, которого вытеснить, или откажитесь'
                       : pending?.kind === 'spyMove'
@@ -517,17 +508,6 @@ function Play() {
     const link = inviteFrom(window.location);
     if (link) {
       joinAsGuest(link.room, link.key);
-      return;
-    }
-    // Dev: ?demo=quests — сразу экран раскладки квестов (проверка на телефоне).
-    const demo = new URLSearchParams(window.location.search).get('demo');
-    if (import.meta.env.DEV && demo) {
-      void import('./demo').then(({ demoState }) => {
-        const state = demoState(demo);
-        if (!state) return;
-        useGame.getState().start(['human', 'heuristic', 'heuristic'], 77, {});
-        useGame.setState({ state, history: [], combatReports: [] });
-      });
       return;
     }
     const seed = autostartSeed();

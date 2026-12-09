@@ -64,16 +64,23 @@ function res(state: GameState, player: PlayerId) {
  * Право стройки Канцелярии: сразу, в любом регионе, на любом свободном участке, по полной цене.
  */
 /** OQ-29 (автор: нет): право стройки предлагается, только если сейчас есть что построить. */
-function canBuyBuildRight(state: GameState, player: PlayerId, compromat: number): boolean {
-  if (res(state, player).compromat < compromat) return false;
+function canBuyBuildRight(state: GameState, player: PlayerId, gold: number): boolean {
+  if (res(state, player).gold < gold) return false;
+  // Варианты стройки — на ресурсы после оплаты права.
+  const afterPay: GameState = {
+    ...state,
+    players: state.players.map((p, i) =>
+      i === player ? { ...p, resources: { ...p.resources, gold: p.resources.gold - gold } } : p,
+    ),
+  };
   return (
     state.config.rules.buildRightWithoutOptions ||
-    buildOptions(state, player, { kind: 'chancery' }).length > 0
+    buildOptions(afterPay, player, { kind: 'chancery' }).length > 0
   );
 }
 
-function buyBuildRight(c: Ctx, player: PlayerId, compromat: number): void {
-  changeResources(c, player, { compromat: -compromat }, 'chancery');
+function buyBuildRight(c: Ctx, player: PlayerId, gold: number): void {
+  changeResources(c, player, { gold: -gold }, 'chancery');
   c.draft.tasks.unshift({ t: 'askBuild', player, source: { kind: 'chancery' } });
 }
 
@@ -82,18 +89,18 @@ type ChanceryAction = SlotActionOf<'chancery'>;
 /** Изменение ресурсов от одной конверсии Канцелярии. */
 function conversionDelta(action: ChanceryAction, conv: ChanceryConversion): Partial<Resources> {
   return conv.to === 'ore'
-    ? { compromat: -action.oreConversion.compromat, ...action.oreConversion.gain }
-    : { compromat: -action.conversionCost, gold: conv.gold, blood: conv.blood };
+    ? { ...action.oreGain, gold: (action.oreGain.gold ?? 0) - action.goldCost }
+    : { gold: -action.goldCost, blood: action.blood };
 }
 
-/** Право стройки после конверсий: хватает компромата и (OQ-29) есть что строить с новыми ресурсами. */
+/** Право стройки после конверсий: хватает золота и (OQ-29) есть что строить с новыми ресурсами. */
 function canAffordBuildRightAfter(
   state: GameState,
   player: PlayerId,
   action: ChanceryAction,
   conversions: readonly ChanceryConversion[],
 ): boolean {
-  if (conversions.length === 0) return canBuyBuildRight(state, player, action.buildRightCost);
+  if (conversions.length === 0) return canBuyBuildRight(state, player, action.goldCost);
   const r = { ...res(state, player) };
   for (const conv of conversions) {
     for (const [k, v] of Object.entries(conversionDelta(action, conv)) as [
@@ -106,7 +113,7 @@ function canAffordBuildRightAfter(
     ...state,
     players: state.players.map((p, i) => (i === player ? { ...p, resources: r } : p)),
   };
-  return canBuyBuildRight(after, player, action.buildRightCost);
+  return canBuyBuildRight(after, player, action.goldCost);
 }
 
 /** Курс Мессы: сколько получаешь за единицу (кровь → золото ослаблена переключателем massBloodToGold). */
@@ -252,20 +259,11 @@ const HANDLERS: HandlerRegistry = {
 
   chancery: {
     mandatory: false,
-    // До maxActions действий (автор 23.11): обмены компромата повторяются, право стройки — один раз
+    // До maxActions действий (автор 23.11): обмены повторяются, право стройки — один раз
     // и последним, после обменов (OQ-47).
     options(state, player, _ctx, action) {
-      const kinds: ChanceryConversion[] = [
-        ...goldBloodSplits(action.goldBlood).map((s): ChanceryConversion => ({
-          to: 'goldBlood',
-          gold: s.gold,
-          blood: s.blood,
-        })),
-        { to: 'ore' },
-      ];
-      const compromat = res(state, player).compromat;
-      const costOf = (k: ChanceryConversion) =>
-        k.to === 'ore' ? action.oreConversion.compromat : action.conversionCost;
+      const kinds: ChanceryConversion[] = [{ to: 'blood' }, { to: 'ore' }];
+      const gold = res(state, player).gold;
       const out: LocationChoice[] = [];
       // Мультимножества конверсий размером 0..maxCount (индексы по неубыванию — без повторов).
       const build = (start: number, acc: ChanceryConversion[], spent: number) => {
@@ -283,7 +281,7 @@ const HANDLERS: HandlerRegistry = {
         if (acc.length === action.maxActions) return;
         for (let i = start; i < kinds.length; i++) {
           const k = kinds[i] as ChanceryConversion;
-          if (spent + costOf(k) <= compromat) build(i, [...acc, k], spent + costOf(k));
+          if (spent + action.goldCost <= gold) build(i, [...acc, k], spent + action.goldCost);
         }
       };
       build(0, [], 0);
@@ -291,24 +289,24 @@ const HANDLERS: HandlerRegistry = {
     },
     apply(c, player, _ctx, action, choice) {
       if (choice.kind === 'buildRight') {
-        buyBuildRight(c, player, action.buildRightCost);
+        buyBuildRight(c, player, action.goldCost);
         return;
       }
       if (choice.kind !== 'chancery') mismatch(choice);
       for (const conv of choice.conversions) {
         changeResources(c, player, conversionDelta(action, conv), 'chancery');
       }
-      if (choice.buildRight) buyBuildRight(c, player, action.buildRightCost);
+      if (choice.buildRight) buyBuildRight(c, player, action.goldCost);
     },
   },
 
   chanceryBuild: {
     mandatory: false,
     options: (state, player, _ctx, action) =>
-      canBuyBuildRight(state, player, action.compromatCost) ? [{ kind: 'buildRight' }] : [],
+      canBuyBuildRight(state, player, action.goldCost) ? [{ kind: 'buildRight' }] : [],
     apply(c, player, _ctx, action, choice) {
       if (choice.kind !== 'buildRight') mismatch(choice);
-      buyBuildRight(c, player, action.compromatCost);
+      buyBuildRight(c, player, action.goldCost);
     },
   },
 

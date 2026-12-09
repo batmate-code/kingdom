@@ -11,7 +11,6 @@ import {
 import { busyWorkerIds, distinctWorkers, getWorker, regionOfWorker } from './board';
 import { combatStrengths, deployGarrison } from './combat';
 import type { Ctx } from './context';
-import { influenceMin } from './reverse';
 import { changeInfluence, changeResources } from './economy';
 import { applyPlace, placementsFor } from './placement';
 import { addPrestige } from './prestige';
@@ -119,14 +118,14 @@ const EFFECTS: Record<CharacterId, CharacterEffect> = {
     },
   },
   snitch: {
-    // Автор 30.11: компромат за каждого соперника, у которого есть рабочий в этом регионе.
+    // OQ-66: золото за каждого соперника, у которого есть рабочий в этом регионе.
     apply(c, e) {
       const rivals = new Set(
         c.draft.workers
           .filter((w) => w.owner !== e.player && regionOfWorker(w) === e.region)
           .map((w) => w.owner),
       ).size;
-      changeResources(c, e.player, { compromat: rivals * P.snitch.compromatPerRival }, 'character');
+      changeResources(c, e.player, { gold: rivals * P.snitch.goldPerRival }, 'character');
     },
   },
   bloodsucker: gain({ blood: P.bloodsucker.blood }),
@@ -144,16 +143,10 @@ const EFFECTS: Record<CharacterId, CharacterEffect> = {
     },
   },
   storekeeper: gain({ gold: P.storekeeper.gold }),
-  treasurer: {
-    apply(c, e) {
-      const { compromatCost, gold, blood } = P.treasurer;
-      if ((c.draft.players[e.player]?.resources.compromat ?? 0) < compromatCost) return;
-      changeResources(c, e.player, { compromat: -compromatCost, gold, blood }, 'character');
-    },
-  },
+  treasurer: gain({ blood: P.treasurer.blood }),
   werewolf: {
     apply(c, e) {
-      // Текущая сила по ответу автора: рабочие + жетоны силы + Склепы + Цитадель Леса,
+      // Текущая сила по ответу автора: рабочие + жетоны силы + Склепы,
       // без жетонов боя и жетона Комиссариата (OQ-41).
       const strengths = combatStrengths(c.draft, e.region, [], { commissariat: false });
       const own = strengths.find((s) => s.player === e.player)?.strength ?? 0;
@@ -164,16 +157,10 @@ const EFFECTS: Record<CharacterId, CharacterEffect> = {
       }
     },
   },
-  informant: {
-    apply(c, e) {
-      // Автор 24.11: только себе, соперники больше ничего не получают.
-      changeResources(c, e.player, { compromat: P.informant.compromat }, 'character');
-    },
-  },
+  informant: gain({ gold: P.informant.gold }),
   manipulator: {
     options: (state, e) =>
-      (state.players[e.player]?.influence[e.region] ?? 0) - influenceMin(state) <
-      P.manipulator.influenceLoss
+      (state.players[e.player]?.influence[e.region] ?? 0) < P.manipulator.influenceLoss
         ? []
         : REGION_ORDER.filter((r) => r !== e.region).map((to) => ({ kind: 'manipulator', to })),
     apply(c, e, choice) {
@@ -183,7 +170,6 @@ const EFFECTS: Record<CharacterId, CharacterEffect> = {
     },
   },
   mason: {
-    // Цитадель считается зданием (OQ-13).
     apply(c, e) {
       const { goldPerBuilding, maxGold } = P.mason;
       const gold = Math.min(maxGold, goldPerBuilding * ownBuildingsIn(c.draft, e.player, e.region));
@@ -205,9 +191,8 @@ const EFFECTS: Record<CharacterId, CharacterEffect> = {
   renegade: {
     options(state, e) {
       const loss = P.renegade.influenceLoss;
-      // Ниже нижнего предела трека терять нечего (0; в эксперименте influenceModel=reverse — −4).
-      if ((state.players[e.player]?.influence[e.region] ?? 0) - influenceMin(state) < loss)
-        return [];
+      // Ниже нуля влияние не опускается.
+      if ((state.players[e.player]?.influence[e.region] ?? 0) < loss) return [];
       // Автор 24.11: только руда (право стройки убрано).
       return [{ kind: 'renegade', gain: 'ore' }];
     },
@@ -312,18 +297,17 @@ const EFFECTS: Record<CharacterId, CharacterEffect> = {
   blackmailer: {
     // Соперник с 0 влияния не выбирается (OQ-14); при своём полном треке ты ничего не получаешь.
     options(state, e) {
-      const cost = P.blackmailer.compromatCost;
-      if ((state.players[e.player]?.resources.compromat ?? 0) < cost) return [];
+      if ((state.players[e.player]?.resources.gold ?? 0) < P.blackmailer.goldCost) return [];
       return state.players.flatMap((p, target) =>
-        target !== e.player && p.influence[e.region] > influenceMin(state)
+        target !== e.player && p.influence[e.region] > 0
           ? [{ kind: 'blackmailer' as const, target }]
           : [],
       );
     },
     apply(c, e, choice) {
       const { target } = expect(choice, 'blackmailer');
-      const { compromatCost, influence } = P.blackmailer;
-      changeResources(c, e.player, { compromat: -compromatCost }, 'character');
+      const { goldCost, influence } = P.blackmailer;
+      changeResources(c, e.player, { gold: -goldCost }, 'character');
       changeInfluence(c, target, e.region, -influence, 'blackmailer');
       changeInfluence(c, e.player, e.region, influence, 'blackmailer');
     },
@@ -358,7 +342,7 @@ const EFFECTS: Record<CharacterId, CharacterEffect> = {
     },
   },
   patron: {
-    // Автор 24.11: +1, если у тебя в регионе не меньше 2 зданий (с Цитаделью).
+    // Автор 24.11: +1, если у тебя в регионе не меньше 2 зданий.
     apply(c, e) {
       if (ownBuildingsIn(c.draft, e.player, e.region) >= P.patron.minBuildings) {
         changeInfluence(c, e.player, e.region, P.patron.influence, 'patron');
@@ -417,7 +401,7 @@ const EFFECTS: Record<CharacterId, CharacterEffect> = {
             w.owner === e.player &&
             w.id !== e.workerId &&
             !busyWorkerIds(state).has(w.id) &&
-            (w.position.kind === 'slot' || w.position.kind === 'citadelSpot'),
+            (w.position.kind === 'slot' || w.position.kind === 'starSpot'),
         )
         .map((w) => ({ kind: 'tactician', workerId: w.id })),
     apply(c, e, choice) {

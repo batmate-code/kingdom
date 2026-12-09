@@ -3,11 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { DONE, stepOptions } from './choiceSteps';
 import { useGame } from './store';
 
-/** Партия, где игрок 0 стоит в первом слоте Канцелярии с 2 компроматами. */
+/** Партия, где игрок 0 стоит в первом слоте Канцелярии с запасом золота. */
 function chancery(): GameState {
   useGame.getState().start(['human', 'human', 'human'], 3);
   const s = structuredClone(useGame.getState().state!) as GameState;
-  s.players[0]!.resources = { gold: 1, blood: 0, ore: 0, compromat: 4 };
+  s.players[0]!.resources = { gold: 10, blood: 0, ore: 0 };
   s.pending = {
     kind: 'locationAction',
     player: 0,
@@ -51,7 +51,7 @@ describe('Окно выбора: шаги вложенного выбора', ()
 
   it('Ратуша: сначала обмен, регионы — только на втором шаге', () => {
     const s = chancery();
-    s.players[0]!.resources = { gold: 0, blood: 0, ore: 2, compromat: 0 };
+    s.players[0]!.resources = { gold: 0, blood: 0, ore: 2 };
     s.pending = {
       kind: 'locationAction',
       player: 0,

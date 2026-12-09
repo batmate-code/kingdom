@@ -11,15 +11,15 @@ export function workersAt(state: GameState, location: LocationId, slot: SlotInde
 export function regionOfWorker(w: Worker): RegionId | null {
   const pos = w.position;
   if (pos.kind === 'slot') return LOCATIONS[pos.location].region;
-  if (pos.kind === 'citadelSpot') return pos.region;
+  if (pos.kind === 'starSpot') return pos.region;
   return null;
 }
 
-/** Рабочий считается в бою региона: стоит в первом слоте локации региона или у места Цитадели. */
+/** Рабочий считается в бою региона: стоит в первом слоте локации региона или у звезды региона. */
 export function countsInCombat(w: Worker, region: RegionId): boolean {
   const pos = w.position;
   if (pos.kind === 'slot') return pos.slot === 1 && LOCATIONS[pos.location].region === region;
-  return pos.kind === 'citadelSpot' && pos.region === region;
+  return pos.kind === 'starSpot' && pos.region === region;
 }
 
 export function reserveWorkers(state: GameState, player: PlayerId): Worker[] {

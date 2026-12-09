@@ -1,3 +1,4 @@
+import { LOCATION_PARAMS } from '@vampire/data';
 import { describe, expect, it } from 'vitest';
 import type { GameState } from './types';
 import {
@@ -95,9 +96,9 @@ describe('Локации Долины', () => {
     expect(res(s, 0)).toMatchObject({ gold: 0, blood: 0, ore: 2 });
   });
 
-  it('Рынок, второй слот (автор 29.11): +1 компромат', () => {
-    const s = place(start({ gold: 0, compromat: 0 }), 'market', 2);
-    expect(res(s, 0)).toMatchObject({ gold: 0, compromat: 1 });
+  it('Рынок, второй слот (OQ-65): +2 золота', () => {
+    const s = place(start({ gold: 0 }), 'market', 2);
+    expect(res(s, 0)).toMatchObject({ gold: LOCATION_PARAMS.marketGold });
   });
 
   it('Рынок (автор 23.11): продажи руды нет', () => {
@@ -118,29 +119,30 @@ describe('Локации Долины', () => {
 });
 
 describe('Локации Города', () => {
-  it('Канцелярия, первый слот (автор 29.11): до 2 действий — 1 компромат → 4 золота/крови или → 1 руда + 1 золото', () => {
-    let s = place(start({ gold: 1, compromat: 2 }), 'chancery', 1);
-    // 6 видов конверсии (4 золота/крови — 5 разбиений, руда): размер 1 — 6, размер 2 — 21.
-    // Право стройки одно не предлагается: после входа золота 0 (OQ-29). После обмена на 4, 3 или 2
-    // золота можно поставить Склеп — ещё 3 сочетания «обмен + право»; пропуск.
-    expect(locationOptions(s)).toHaveLength(6 + 21 + 3 + 1);
-    s = choose(s, { kind: 'chancery', conversions: [{ to: 'ore' }] });
-    expect(res(s, 0)).toMatchObject({ gold: 0 + 1, ore: 1, compromat: 1 });
+  it('Канцелярия, первый слот (OQ-65): действие за 2 золота — 4 крови или 1 руда + 1 золото', () => {
+    let s = place(start({ gold: 3 }), 'chancery', 1); // после входа 2 золота
+    s = choose(s, { kind: 'chancery', conversions: [{ to: 'blood' }] });
+    expect(res(s, 0)).toMatchObject({ gold: 0, blood: LOCATION_PARAMS.chanceryBlood });
+    let t = place(start({ gold: 3 }), 'chancery', 1);
+    t = choose(t, { kind: 'chancery', conversions: [{ to: 'ore' }] });
+    expect(res(t, 0)).toMatchObject({ gold: 1, ore: 1 });
   });
 
-  it('Канцелярия (автор 23.11, OQ-47): обмен, затем право стройки на полученное золото', () => {
-    let s = place(start({ gold: 1, compromat: 2 }), 'chancery', 1);
-    s = choose(s, {
-      kind: 'chancery',
-      conversions: [{ to: 'goldBlood', gold: 4, blood: 0 }],
-      buildRight: true,
-    });
-    expect(res(s, 0)).toMatchObject({ gold: 4, compromat: 0 });
+  it('Канцелярия (OQ-65): два действия подряд повторяют обмен', () => {
+    let s = place(start({ gold: 5 }), 'chancery', 1); // после входа 4 золота
+    s = choose(s, { kind: 'chancery', conversions: [{ to: 'ore' }, { to: 'ore' }] });
+    expect(res(s, 0)).toMatchObject({ gold: 2, ore: 2 });
+  });
+
+  it('Канцелярия (OQ-47, OQ-65): обмен, затем право стройки на оставшееся золото', () => {
+    let s = place(start({ gold: 7 }), 'chancery', 1); // после входа 6 золота
+    s = choose(s, { kind: 'chancery', conversions: [{ to: 'blood' }], buildRight: true });
+    expect(res(s, 0)).toMatchObject({ gold: 2, blood: LOCATION_PARAMS.chanceryBlood });
     expect(s.pending).toEqual({ kind: 'build', player: 0, source: { kind: 'chancery' } });
   });
 
   it('Канцелярия (OQ-47): право стройки не больше одного и не сверх двух действий', () => {
-    const s = place(start({ gold: 20, compromat: 3 }), 'chancery', 1);
+    const s = place(start({ gold: 20 }), 'chancery', 1);
     const opts = locationOptions(s);
     expect(opts).toContainEqual({ kind: 'buildRight' });
     expect(opts).toContainEqual({
@@ -154,24 +156,23 @@ describe('Локации Города', () => {
     }
   });
 
-  it('Канцелярия: с 1 компроматом — только одна конверсия', () => {
-    const s = place(start({ compromat: 1 }), 'chancery', 1);
+  it('Канцелярия (OQ-65): на 2 золота — только одно действие', () => {
+    const s = place(start({ gold: 3 }), 'chancery', 1);
     expect(
       locationOptions(s).every((o) => o.kind !== 'chancery' || o.conversions.length === 1),
     ).toBe(true);
   });
 
   it('Комиссариат, второй слот (автор 29.11): бесплатно вернуть своего рабочего из госпиталя в запас; его можно выставить снова', () => {
-    let s = moveWorker(start({ compromat: 1 }), 'p0w2', { kind: 'hospital' });
+    let s = moveWorker(start(), 'p0w2', { kind: 'hospital' });
     s = place(s, 'commissariat', 2, { workerId: 'p0w0' });
     expect(locationOptions(s)).toEqual([{ kind: 'revive', workerId: 'p0w2' }, { kind: 'skip' }]);
     s = choose(s, { kind: 'revive', workerId: 'p0w2' });
-    expect(res(s, 0).compromat).toBe(1);
     expect(s.workers.find((w) => w.id === 'p0w2')?.position).toEqual({ kind: 'reserve' });
   });
 
   it('Комиссариат, второй слот: нет рабочих в госпитале — действие пропускается', () => {
-    const s = place(start({ compromat: 2 }), 'commissariat', 2);
+    const s = place(start(), 'commissariat', 2);
     expect(s.pending).toEqual({ kind: 'placement', player: 1 });
   });
 

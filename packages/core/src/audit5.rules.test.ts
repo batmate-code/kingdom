@@ -1,6 +1,7 @@
 /** Аудит этапа 5: сценарии по пунктам правил, не закрытые characters.rules.test.ts. */
 import {
   CHARACTER_PARAMS,
+  DISPLACEMENT,
   type CharacterId,
   type LocationId,
   type ProfessionId,
@@ -78,10 +79,13 @@ describe('Аудит этапа 5: размещение и вытеснение'
     s = place(s, 'witchCircle', 1, { workerId: 'p1w0' });
     s = give(turnTo(s, 0), 'p0w0', 'marauder', 'executioner');
     s = place(s, 'mine', 1, { workerId: 'p0w0' });
+    const gold1 = res(s, 1).gold;
     s = act(s, { type: 'executioner', target: 'p1w0' });
     expect(worker(s, 'p1w0')?.position.kind).toBe('hospital');
-    expect(res(s, 1).compromat).toBe(1); // компенсация от Палача (автор, 23.11)
-    expect(res(s, 0).gold).toBe(2 + 3 + CHARACTER_PARAMS.marauder.goldPerDisplaced); // Рудник + Мародёр
+    expect(res(s, 1).gold).toBe(gold1 + DISPLACEMENT.executionerCompensation); // OQ-65
+    expect(res(s, 0).gold).toBe(
+      2 + 3 + CHARACTER_PARAMS.marauder.goldPerDisplaced + DISPLACEMENT.executionerReward,
+    ); // Рудник + Мародёр
     expect(res(s, 2).blood).toBe(2); // Аббатство
     expect(s.locations.witchCircle.slot2Locked).toBe(false);
   });
@@ -104,8 +108,8 @@ describe('Аудит этапа 5: эффекты персонажей и эко
     expect(res(s, 0)).toMatchObject({ gold: 0, ore: 0 });
   });
 
-  it('Алхимик + Канцелярия: право стройки (3 компромата) можно оплатить заменой руды золотом', () => {
-    let s = give(start({ gold: 4, compromat: 3 }), 'p0w0', 'alchemist', 'aristocrat');
+  it('Алхимик + Канцелярия: второй слот: право стройки можно оплатить заменой руды золотом', () => {
+    let s = give(start({ gold: 4 }), 'p0w0', 'alchemist', 'aristocrat');
     s = place(s, 'chancery', 2, { workerId: 'p0w0' });
     s = act(s, { type: 'locationAction', choice: { kind: 'buildRight' } });
     expect(buildChoices(s).some((c) => c.building === 'shop' && c.alchemy === true)).toBe(true);
@@ -198,7 +202,7 @@ describe('Аудит этапа 5: Интриган, Комиссар, Обор�
   });
 
   // Расхождение с ответом автора (OQ-41): combatStrengths прибавляет жетон Комиссариата.
-  it('Оборотень: жетон Комиссариата соперника не входит в «текущую силу» (ответ автора: рабочие + жетоны силы + Склепы + Цитадель Леса)', () => {
+  it('Оборотень: жетон Комиссариата соперника не входит в «текущую силу» (ответ автора: рабочие + жетоны силы + Склепы)', () => {
     let s = give(start(), 'p0w0', 'werewolf', 'aristocrat');
     s = moveWorker(s, 'p1w0', at('witchCircle'));
     s = moveWorker(s, 'p2w0', { kind: 'hospital' });

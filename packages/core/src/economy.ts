@@ -9,11 +9,9 @@ import {
   type Resources,
 } from '@vampire/data';
 import type { Ctx } from './context';
-import { onCompromatChanged } from './quests';
-import { influenceMin, undergroundMarks } from './reverse';
 import type { GameState, InfluenceReason, PlayerId, ResourceReason } from './types';
 
-const RESOURCE_IDS: readonly ResourceId[] = ['gold', 'blood', 'ore', 'compromat'];
+const RESOURCE_IDS: readonly ResourceId[] = ['gold', 'blood', 'ore'];
 
 export function canAfford(state: GameState, player: PlayerId, cost: Partial<Resources>): boolean {
   const res = state.players[player]?.resources;
@@ -43,7 +41,6 @@ export function changeResources(
   if (Object.keys(clean).length > 0) {
     c.events.push({ type: 'resourcesChanged', player, delta: clean, reason });
   }
-  if (clean.compromat) onCompromatChanged(c, player, clean.compromat);
 }
 
 export function pay(
@@ -148,14 +145,10 @@ export function changeInfluence(
   if (!p) throw new Error(`Нет игрока ${player}`);
   const track = TRACKS[region];
   const from = p.influence[region];
-  const to = Math.max(influenceMin(c.draft), Math.min(track.max, from + amount));
+  const to = Math.max(0, Math.min(track.max, from + amount));
   if (to === from) return;
   p.influence[region] = to;
   c.events.push({ type: 'influenceChanged', player, region, from, to, reason });
-  // Эксперимент influenceModel=reverse: награды отметок снизу.
-  undergroundMarks(c, player, region, from, to, {
-    ore: (ore) => changeResources(c, player, { ore }, 'underground'),
-  });
 
   const raiseAt = track.cityEntryRaiseAt;
   if (raiseAt !== null && to >= raiseAt && !c.draft.cityEntryRaisedRegions.includes(region)) {

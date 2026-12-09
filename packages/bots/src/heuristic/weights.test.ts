@@ -6,11 +6,11 @@ import { WEIGHTS, WEIGHTS_ARISTO, WEIGHTS_PREV } from './weights';
 
 const withCrypts = (s: GameState, n: number): GameState => ({
   ...s,
-  buildings: Array.from({ length: n }, () => ({
+  buildings: Array.from({ length: n }, (_, i) => ({
     type: 'crypt' as const,
     owner: 0,
     region: 'forest' as const,
-    plot: null,
+    plot: ['forest-mine', 'forest-lair', 'forest-witchCircle'][i] ?? 'forest-mine',
   })),
 });
 

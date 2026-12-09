@@ -52,7 +52,6 @@ describe('Таверна, первый слот', () => {
       gold: was.gold + (severance.gold ?? 0),
       blood: was.blood + (severance.blood ?? 0),
       ore: was.ore + (severance.ore ?? 0),
-      compromat: was.compromat + (severance.compromat ?? 0),
     });
   });
 
@@ -102,11 +101,13 @@ describe('Палач', () => {
       { type: 'executioner', target: null },
     ]);
     const log: GameEvent[] = [];
+    const gold0 = res(s, 0).gold;
+    const gold1 = res(s, 1).gold;
     s = act(s, { type: 'executioner', target: 'p1w0' }, log);
     expect(s.workers.find((w) => w.id === 'p1w0')?.position).toEqual({ kind: 'hospital' });
-    // Автор 23.11: владелец вытесненного и сам Палач — по 1 компромату; замка нет.
-    expect(res(s, 1).compromat).toBe(DISPLACEMENT.executionerCompensation);
-    expect(res(s, 0).compromat).toBe(DISPLACEMENT.executionerReward);
+    // OQ-65: владелец вытесненного и сам Палач получают золото; замка нет.
+    expect(res(s, 1).gold - gold1).toBe(DISPLACEMENT.executionerCompensation);
+    expect(res(s, 0).gold - gold0).toBe(DISPLACEMENT.executionerReward);
     expect(s.locations.witchCircle.slot2Locked).toBe(false);
     expect(log).toContainEqual(
       expect.objectContaining({ type: 'workerDisplaced', method: 'executioner' }),

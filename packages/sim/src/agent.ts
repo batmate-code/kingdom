@@ -29,8 +29,6 @@ import {
   getObservation,
   getScores,
   isTerminal,
-  questCard,
-  questReward,
   locName,
   playerName,
   priceText,
@@ -54,7 +52,6 @@ import {
   TRACKS,
   CITY_ENTRY,
   PRESTIGE_TRACK,
-  QUEST_UPGRADE_COST,
   TRACK_BOOSTS,
   type CharacterId,
 } from '@vampire/data';
@@ -149,43 +146,8 @@ function where(o: Observation, id: string): string {
   const p = w.position;
   if (p.kind === 'reserve') return 'в запасе';
   if (p.kind === 'hospital') return 'в госпитале';
-  if (p.kind === 'citadelSpot') return `у звезды ${regionName(p.region)}`;
+  if (p.kind === 'starSpot') return `у звезды ${regionName(p.region)}`;
   return `${locName(p.location)}, слот ${p.slot}`;
-}
-
-/** Квесты компромата: своя рука (карта = 1 компромат) и раскладка в конце; руки соперников — числом. */
-function questLines(o: ReturnType<typeof getObservation>): string[] {
-  const q = o.quests;
-  if (!q) return [];
-  const reward = (r: { prestige?: number; vp?: number }) =>
-    [r.prestige ? `${r.prestige} престижа` : '', r.vp ? `${r.vp} ПО` : '']
-      .filter(Boolean)
-      .join(' + ');
-  const out = [
-    `КОМПРОМАТ — карты квестов (рука: ${q.hand.length}; у соперников: ${q.handSizes
-      .map((n, i) => (i === o.viewer ? null : `${playerName(i)} ${n}`))
-      .filter(Boolean)
-      .join(', ')})`,
-    '  Каждая карта — 1 компромат. Тратишь компромат — сбрасываешь карты. В конце партии карта — квест:',
-    `  уровень I — только требование; II — вложить ${QUEST_UPGRADE_COST[2]} карту + требование II; III — ${QUEST_UPGRADE_COST[3]} карты + требование III; засчитывается один высший уровень.`,
-  ];
-  for (const id of q.hand) {
-    const c = questCard(id);
-    out.push(`  [${id}]`);
-    c.tiers.forEach((t, k) =>
-      out.push(
-        `    ${['I', 'II', 'III'][k]}. ${t.text} → ${reward(questReward(id, (k + 1) as 1 | 2 | 3))}`,
-      ),
-    );
-  }
-  const mine = q.scored[o.viewer] ?? [];
-  if (mine.length > 0) {
-    out.push(
-      '  Разложено: ' +
-        mine.map((m, i) => `квест ${i + 1}: ${m.quest} + ${m.upgrades.length} карт`).join('; '),
-    );
-  }
-  return out;
 }
 
 /** Текстовый вид позиции глазами игрока `seat`. */
@@ -204,7 +166,7 @@ export function renderView(g: AgentGame, s: GameState, seat: number): string {
       .join(', ');
     out.push(
       `${playerName(i)}${i === seat ? ' (вы)' : ''}: ПО сейчас ${sc?.vp ?? 0}, престиж ${p.prestige}; ` +
-        `ресурсы ${p.resources.gold} зол, ${p.resources.blood} кр, ${p.resources.ore} руд, ${p.resources.compromat} комп; ` +
+        `ресурсы ${p.resources.gold} зол, ${p.resources.blood} кр, ${p.resources.ore} руд; ` +
         `влияние ${REGION_ORDER.map((r) => `${regionName(r)} ${p.influence[r]}/${TRACKS[r].max}`).join(', ')}` +
         `${p.passed ? '; спасовал' : ''}; жетоны боя в руке: ${hand || 'нет'}` +
         (p.draftPick.character || p.draftPick.profession
@@ -296,7 +258,6 @@ export function renderView(g: AgentGame, s: GameState, seat: number): string {
     }
     return out.join('\n');
   }
-  if (o.quests) out.push('', ...questLines(o));
   out.push('', 'ПОДСКАЗКИ', ...hints(s, o, seat).map((h) => `  ${h}`));
   if (!s.pending || s.pending.player !== seat) {
     out.push(

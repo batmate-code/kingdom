@@ -48,7 +48,7 @@ interface LogLine {
   text: string;
 }
 
-/** Последний ход бота на поле: какие слоты (`локация:слот`) и участки (id или `citadel:регион`) он занял. */
+/** Последний ход бота на поле: какие слоты (`локация:слот`) и участки (id) он занял. */
 export interface LastMove {
   player: number;
   slots: string[];
@@ -61,7 +61,7 @@ function moveMarks(events: readonly GameEvent[]): { slots: string[]; plots: stri
   const plots: string[] = [];
   for (const e of events) {
     if (e.type === 'workerPlaced') slots.push(`${e.location}:${e.slot}`);
-    if (e.type === 'buildingBuilt') plots.push(e.plot ?? `citadel:${e.region}`);
+    if (e.type === 'buildingBuilt') plots.push(e.plot);
   }
   return { slots, plots };
 }
@@ -509,7 +509,7 @@ const SAVE_KEY = 'vampire-game-save';
  * Версия формата сохранения: поднимать, когда меняется форма состояния партии или store, — старые
  * сохранения тогда отбрасываются (партия начинается с экрана настройки, а не падает).
  */
-const SAVE_VERSION = 4; // 4: пары профессий на локациях (professionTokens)
+const SAVE_VERSION = 6; // 6: без второго ресурса и квестов; 5: без обратных треков и центральных зданий (v3); 4: пары профессий на локациях (professionTokens)
 
 /** Страница открыта по ссылке-приглашению (онлайн-гость). */
 function isGuestPage(): boolean {

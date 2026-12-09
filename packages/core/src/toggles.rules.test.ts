@@ -18,7 +18,7 @@ describe('Переключатели спорных правил (вариант
 
   it('OQ-6: Подполье предлагает только те копии, которые есть чем выполнить', () => {
     let s = turnTo(newGame({ rules: { copyAllowsUselessTarget: false } }), 0);
-    s = setResources(s, 0, { gold: 1, blood: 0, ore: 0, compromat: 0 });
+    s = setResources(s, 0, { gold: 1, blood: 0, ore: 0 });
     s = place(s, 'underground', 1);
     const targets = locationOptions(s).flatMap((o) =>
       o.kind === 'copy' ? [`${o.location}/${o.slot}`] : [],

@@ -4,7 +4,6 @@ import type { BuildingId, RegionId } from '@vampire/data';
 import { describe, expect, it } from 'vitest';
 import { getLegalActions } from './engine';
 import { getScores } from './scores';
-import { upkeepCost } from './upkeep';
 import type { BuildChoice, GameState } from './types';
 import {
   act,
@@ -26,7 +25,7 @@ const withBuilding = (
   type: BuildingId,
   owner: number,
   region: RegionId,
-  plot: string | null,
+  plot: string,
 ) =>
   edit(s, (d) => {
     d.buildings.push({ type, owner, region, plot });
@@ -39,20 +38,6 @@ const chanceryRight = (s: GameState) =>
   });
 
 describe('Аудит этапа 4: здания и престиж', () => {
-  // rules.md «Здания», Цитадель: «+10 престижа при постройке».
-  it('OQ-32 (автор): у игрока не больше одной Цитадели; каждая даёт построившему +10', () => {
-    let s = setResources(turnTo(newGame(), 0), 0, { gold: 14, ore: 6 });
-    s = edit(s, (d) => {
-      d.players[0]!.influence = { forest: 4, valley: 4, city: 0 };
-      d.players[1]!.influence.valley = 4;
-    });
-    s = chanceryRight(s);
-    s = act(s, { type: 'build', choice: { building: 'citadel', region: 'forest', plot: null } });
-    expect(s.players[0]?.prestige).toBe(10);
-    s = chanceryRight(turnTo(s, 0));
-    expect(buildChoices(s).some((c) => c.building === 'citadel')).toBe(false);
-  });
-
   it('Торговая лавка на двойном участке Города (автор 23.11): 3 золота + 1 руда, без доплаты', () => {
     let s = setResources(turnTo(newGame(), 0), 0, { gold: 3, ore: 1 });
     s = chanceryRight(s);
@@ -95,17 +80,6 @@ describe('Аудит этапа 4: здания и престиж', () => {
     expect(s.players[0]?.prestige).toBe(PRESTIGE_TRACK.max);
   });
 
-  it('Награда за бой: Цитадель только в регионе боя', () => {
-    let s = setResources(turnTo(newGame(), 0), 0, { gold: 7, ore: 3 });
-    s = edit(s, (d) => {
-      d.players[0]!.influence = { forest: 4, valley: 4, city: 6 };
-      d.pending = { kind: 'combatReward', player: 0, region: 'forest' };
-    });
-    s = act(s, { type: 'combatReward', choice: 'build' });
-    expect(buildChoices(s)).toContainEqual({ building: 'citadel', region: 'forest', plot: null });
-    expect(buildChoices(s).every((c) => c.region === 'forest')).toBe(true);
-  });
-
   it('Аббатство на двойном участке реагирует на вытеснение из любой из двух локаций', () => {
     let s = withBuilding(newGame(), 'abbey', 2, 'forest', 'forest-mine-lair');
     s = moveWorker(s, 'p1w0', { kind: 'slot', location: 'lair', slot: 1 });
@@ -133,34 +107,6 @@ describe('Аудит этапа 4: здания и престиж', () => {
     s = place(s, 'market', 2);
     expect(res(s, 1).gold).toBe(2 + 1);
   });
-
-  it('Цитадель Города: приход своего рабочего в Город компромата владельцу не даёт', () => {
-    let s = withBuilding(turnTo(newGame(), 0), 'citadel', 0, 'city', null);
-    s = setResources(s, 0, { gold: 5 });
-    const before = res(s, 0).compromat;
-    s = place(s, 'cityHall', 1);
-    expect(res(s, 0).compromat).toBe(before);
-  });
-
-  it('Цитадель Долины и госпиталь: скидки складываются, не ниже 0', () => {
-    let s = withBuilding(newGame(), 'citadel', 0, 'valley', null);
-    s = setWorker(s, 'p0w0', { profession: 'guard', character: 'officer' }); // содержание 2
-    const w = () => s.workers.find((x) => x.id === 'p0w0')!;
-    expect(upkeepCost(s, w())).toBe(1);
-    s = moveWorker(s, 'p0w0', { kind: 'hospital' });
-    expect(upkeepCost(s, w())).toBe(0);
-  });
-
-  it('Цитадель Долины: скидка только владельцу', () => {
-    let s = withBuilding(newGame(), 'citadel', 1, 'valley', null);
-    s = setWorker(s, 'p0w0', { profession: 'guard', character: 'officer' });
-    expect(
-      upkeepCost(
-        s,
-        s.workers.find((x) => x.id === 'p0w0')!,
-      ),
-    ).toBe(2);
-  });
 });
 
 describe('Аудит этапа 4: подсчёт и тай-брейк', () => {
@@ -181,17 +127,7 @@ describe('Аудит этапа 4: подсчёт и тай-брейк', () => {
     expect(getScores(s)[0]).toMatchObject({ influenceVp: 0, firstVp: 1, vp: 1 });
   });
 
-  it('Тай-брейк: Цитадель Города у одного из равных даёт ему первое место', () => {
-    const s = edit(newGame(), (d) => {
-      d.players[0]!.prestige = 5;
-      d.players[1]!.prestige = 5;
-      d.players[2]!.prestige = 5;
-      d.buildings.push({ type: 'citadel', owner: 2, region: 'city', plot: null });
-    });
-    expect(getScores(s).map((x) => x.rank)).toEqual([2, 2, 1]);
-  });
-
-  it('Тай-брейк: при равных ПО и престиже без Цитадели Города — ничья', () => {
+  it('Тай-брейк: при равных ПО и престиже — ничья', () => {
     const s = edit(newGame(), (d) => {
       d.players[0]!.prestige = 5;
       d.players[1]!.prestige = 5;

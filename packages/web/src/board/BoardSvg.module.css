@@ -122,11 +122,6 @@
   vertical-align: -5px;
 }
 
-.starIcon {
-  display: flex;
-  justify-content: center;
-}
-
 .trackTitle {
   fill: #f0d48a;
   font-family: 'Forum', 'Cormorant SC', Georgia, serif;
@@ -249,11 +244,6 @@
   line-height: 1;
 }
 
-/* Неактивное место Цитадели (Б1). */
-.dim {
-  opacity: 0.5;
-}
-
 /* Подпись «Вход» у цены входа в Город (Е1). */
 .entryLabel {
   font-family: 'Forum', 'Cormorant SC', Georgia, serif;
@@ -329,27 +319,6 @@
   font-weight: 800;
   color: #e9c87c;
   margin: 0 2px;
-}
-
-/* Эксперимент «обратные треки»: ПО, которые принёс Шпиль, и отметки взятых наград. */
-.spireVp {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  font-weight: 800;
-  font-size: 22px;
-  color: #ffe9a8;
-  text-shadow: 0 1px 3px #000;
-}
-
-.takenDot {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  border: 1px solid #000;
-  margin-left: 2px;
 }
 
 /* Фишка рабочего, на карту которого навели курсор на планшете. */

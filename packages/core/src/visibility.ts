@@ -19,8 +19,6 @@ const EVENT_VISIBILITY: VisibilityTable = {
   workerPlaced: 'public',
   cityEntryPaid: 'public',
   trackBoost: 'public',
-  undergroundMark: 'public',
-  spireVp: 'public',
   workerDisplaced: 'public',
   passed: 'public',
   locationActionResolved: 'public',
@@ -50,10 +48,6 @@ const EVENT_VISIBILITY: VisibilityTable = {
   upkeepPaid: 'public',
   tavernSwapped: 'public',
   roundEnded: 'public',
-  // Квесты компромата: добор и сброс видит только владелец руки, раскладка в конце открыта.
-  questCardsDrawn: 'own',
-  questCardDiscarded: 'own',
-  questScored: 'public',
   gameOver: 'public',
 };
 
@@ -105,8 +99,6 @@ const PREVIEW_HIDES_INFO: Record<Decision['kind'], boolean> = {
   spyMove: true,
   // Решение принимается до вскрытия жетонов боя: итог зависит от скрытого.
   garrison: true,
-  questDiscard: false,
-  questScoring: false,
 };
 
 /** Можно ли показывать итог хода в этом решении заранее (false — раскрыло бы скрытое). */

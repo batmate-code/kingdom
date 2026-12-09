@@ -1,7 +1,7 @@
 /** Этап 5: эффекты персонажей — каждый со своим тестом (rules.md, «Персонажи»; ответы автора). */
 import {
+  DISPLACEMENT,
   CHARACTER_PARAMS as P,
-  REVERSE_TRACK,
   type CharacterId,
   type LocationId,
   type ProfessionId,
@@ -68,18 +68,18 @@ describe('Персонажи, содержание 0', () => {
     expect(res(s, 0)).toMatchObject({
       gold: gold + 2 * P.scavenger.goldPerHospitalWorker,
       blood: 2 * P.scavenger.bloodPerHospitalWorker,
-      compromat: 0,
     });
   });
 
-  it('Доносчик (автор 30.11): +1 компромат за каждого соперника с рабочим в регионе', () => {
+  it('Доносчик (OQ-66): +2 золота за каждого соперника с рабочим в регионе', () => {
     let s = moveWorker(start(), 'p1w0', at('witchCircle'));
     s = moveWorker(s, 'p1w1', at('lair', 2));
     s = moveWorker(s, 'p2w0', at('mass'));
     s = give(s, 'p0w0', 'snitch', 'aristocrat');
-    s = place(s, 'mine', 1, { workerId: 'p0w0' });
+    const gold = res(s, 0).gold;
+    s = place(s, 'lair', 1, { workerId: 'p0w0' });
     // В Лесу — только соперник 1 (двумя рабочими); соперник 2 — в Долине.
-    expect(res(s, 0).compromat).toBe(P.snitch.compromatPerRival);
+    expect(res(s, 0).gold).toBe(gold + P.snitch.goldPerRival);
   });
 
   it('Кровосос: +1 кровь', () => {
@@ -105,7 +105,7 @@ describe('Персонажи, содержание 0', () => {
     });
     s = give(s, 'p0w0', 'marauder', 'spy');
     s = place(s, 'mine', 2, { workerId: 'p0w0', displace: true });
-    expect(res(s, 0).gold).toBe(2 + 2);
+    expect(res(s, 0).gold).toBe(2 + 2 + DISPLACEMENT.compensation);
   });
 
   it('Летописец (автор 24.11): +3 престижа', () => {
@@ -149,17 +149,10 @@ describe('Персонажи, содержание 1', () => {
     expect(res(s, 0).gold).toBe(2 + P.storekeeper.gold);
   });
 
-  it('Казначей (автор 30.11): 1 компромат → 2 золота и 2 крови; без компромата не срабатывает', () => {
-    let s = give(start({ compromat: 1 }), 'p0w0', 'treasurer');
+  it('Казначей (OQ-66): +2 крови без траты', () => {
+    let s = give(start(), 'p0w0', 'treasurer');
     s = place(s, 'lair', 1, { workerId: 'p0w0' });
-    expect(res(s, 0)).toMatchObject({
-      gold: 2 + P.treasurer.gold,
-      blood: P.treasurer.blood,
-      compromat: 0,
-    });
-    let t = give(start({ compromat: 0 }), 'p0w0', 'treasurer');
-    t = place(t, 'lair', 1, { workerId: 'p0w0' });
-    expect(res(t, 0).gold).toBe(2);
+    expect(res(s, 0)).toMatchObject({ gold: 2, blood: P.treasurer.blood });
   });
 
   it('Оборотень (автор 24.11): 2 жетона силы, если у соперника в регионе сила на 1+ больше', () => {
@@ -180,10 +173,15 @@ describe('Персонажи, содержание 1', () => {
     expect(s.powerTokens).toEqual([]);
   });
 
-  it('Информатор (автор 24.11): +1 компромат только себе', () => {
+  it('Информатор (OQ-66): +2 золота только себе', () => {
     let s = give(start(), 'p0w0', 'informant');
+    const gold = s.players.map((p) => p.resources.gold);
     s = place(s, 'lair', 1, { workerId: 'p0w0' });
-    expect(s.players.map((p) => p.resources.compromat)).toEqual([P.informant.compromat, 0, 0]);
+    expect(s.players.map((p) => p.resources.gold)).toEqual([
+      (gold[0] ?? 0) + P.informant.gold,
+      gold[1],
+      gold[2],
+    ]);
   });
 
   it('Латник (автор 24.11): действие локации выполняется дважды', () => {
@@ -224,12 +222,12 @@ describe('Персонажи, содержание 1', () => {
     expect(s.pending?.kind).toBe('placement');
   });
 
-  it('Каменщик (автор 24.11): +2 золота за каждое своё здание в регионе (с Цитаделью), максимум 4', () => {
+  it('Каменщик (автор 24.11): +2 золота за каждое своё здание в регионе максимум 4', () => {
     let s = give(start(), 'p0w0', 'mason');
     s = edit(s, (d) => {
       d.buildings.push(
         { type: 'crypt', owner: 0, region: 'forest', plot: 'forest-mine' },
-        { type: 'citadel', owner: 0, region: 'forest', plot: null },
+        { type: 'abbey', owner: 0, region: 'forest', plot: 'forest-mine-lair' },
         { type: 'abbey', owner: 1, region: 'forest', plot: 'forest-lair' },
         { type: 'crypt', owner: 0, region: 'valley', plot: 'valley-mass' },
       );
@@ -256,26 +254,6 @@ describe('Персонажи, содержание 1', () => {
     let t = give(start(), 'p0w0', 'renegade');
     t = place(t, 'witchCircle', 1, { workerId: 'p0w0' });
     expect(t.pending?.kind).toBe('placement');
-  });
-
-  it('Ренегат (автор 24.11, обратные треки): срабатывает при 0 и ниже, но не на дне трека', () => {
-    const reverse = (influence: number) =>
-      edit(
-        give(
-          setResources(turnTo(newGame({ rules: { influenceModel: 'reverse' } }), 0), 0, {}),
-          'p0w0',
-          'renegade',
-        ),
-        (d) => {
-          d.players[0]!.influence.forest = influence;
-        },
-      );
-    let s = place(reverse(0), 'witchCircle', 1, { workerId: 'p0w0' });
-    // 3 руды Ренегата и 1 руда отметки −1 обратного трека.
-    expect(res(s, 0).ore).toBe(P.renegade.ore + 1);
-    expect(s.players[0]!.influence.forest).toBe(-P.renegade.influenceLoss);
-    s = place(reverse(REVERSE_TRACK.min), 'witchCircle', 1, { workerId: 'p0w0' });
-    expect(res(s, 0).ore).toBe(0);
   });
 });
 
@@ -421,8 +399,8 @@ describe('Персонажи, содержание 2', () => {
     });
   });
 
-  it('Шантажист (автор 24.11): 3 компромата → забрать 1 влияние у соперника в регионе (не у того, у кого 0)', () => {
-    let s = give(start({ compromat: P.blackmailer.compromatCost }), 'p0w0', 'blackmailer');
+  it('Шантажист (OQ-66): 4 золота → забрать 1 влияние у соперника в регионе (не у того, у кого 0)', () => {
+    let s = give(start({ gold: P.blackmailer.goldCost }), 'p0w0', 'blackmailer');
     s = edit(s, (d) => {
       d.players[1]!.influence.forest = 2;
     });
@@ -436,26 +414,11 @@ describe('Персонажи, содержание 2', () => {
     ]);
     s = pick(s, { kind: 'blackmailer', target: 1 });
     expect(s.players.map((p) => p.influence.forest)).toEqual([1, 1, 1]);
-    expect(res(s, 0).compromat).toBe(0);
-  });
-
-  it('Шантажист с 3 компроматами: обе потраченные карты сбрасываются по одной, долга не остаётся', () => {
-    let s = give(start({ compromat: 3 }), 'p0w0', 'blackmailer');
-    const hand = [...(s.quests?.hands[0] ?? [])];
-    s = edit(s, (d) => {
-      d.players[1]!.influence.forest = 2;
-    });
-    s = place(s, 'lair', 1, { workerId: 'p0w0' });
-    expect(s.pending).toEqual({ kind: 'questDiscard', player: 0 });
-    s = act(s, { type: 'questDiscard', card: hand[0] as string });
-    expect(s.pending).toEqual({ kind: 'questDiscard', player: 0 });
-    s = act(s, { type: 'questDiscard', card: hand[1] as string });
-    expect(s.quests?.hands[0]).toEqual([hand[2]]);
-    expect(s.quests?.owed[0]).toBe(0);
+    expect(res(s, 0).gold).toBe(0);
   });
 
   it('Шантажист: единственная цель выбирается сама', () => {
-    let s = give(start({ compromat: P.blackmailer.compromatCost }), 'p0w0', 'blackmailer');
+    let s = give(start({ gold: P.blackmailer.goldCost }), 'p0w0', 'blackmailer');
     s = edit(s, (d) => {
       d.players[1]!.influence.forest = 2;
     });
@@ -463,8 +426,8 @@ describe('Персонажи, содержание 2', () => {
     expect(s.players.map((p) => p.influence.forest)).toEqual([1, 1, 0]);
   });
 
-  it('Шантажист: без 3 компроматов не срабатывает', () => {
-    let s = give(start({ compromat: P.blackmailer.compromatCost - 1 }), 'p0w0', 'blackmailer');
+  it('Шантажист: без 4 золота не срабатывает', () => {
+    let s = give(start({ gold: P.blackmailer.goldCost - 1 }), 'p0w0', 'blackmailer');
     s = edit(s, (d) => {
       d.players[1]!.influence.forest = 2;
     });
@@ -599,9 +562,9 @@ describe('Персонажи, содержание 3', () => {
 
 describe('Общие правила эффектов', () => {
   it('Эффект персонажа срабатывает до действия локации', () => {
-    let s = give(start({ compromat: 0 }), 'p0w0', 'informant');
+    let s = give(start(), 'p0w0', 'informant');
     s = place(s, 'chancery', 1, { workerId: 'p0w0' });
-    // Компромат Информатора уже можно тратить в Канцелярии.
+    // Золото Информатора уже можно тратить в Канцелярии.
     expect(
       getLegalActions(s).some((a) => a.type === 'locationAction' && a.choice.kind === 'chancery'),
     ).toBe(true);

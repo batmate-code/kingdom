@@ -15,8 +15,6 @@ interface Totals {
   resources: Partial<Resources>;
   influence: Partial<Record<RegionId, number>>;
   prestige: number;
-  /** Постоянные ПО (Шпиль, эксперимент influenceModel=reverse). */
-  vp: number;
 }
 
 export function summarizeEvents(events: readonly GameEvent[]): FeedLine[] {
@@ -24,7 +22,7 @@ export function summarizeEvents(events: readonly GameEvent[]): FeedLine[] {
   const totals = (player: number): Totals => {
     let t = byPlayer.get(player);
     if (!t) {
-      t = { resources: {}, influence: {}, prestige: 0, vp: 0 };
+      t = { resources: {}, influence: {}, prestige: 0 };
       byPlayer.set(player, t);
     }
     return t;
@@ -40,8 +38,6 @@ export function summarizeEvents(events: readonly GameEvent[]): FeedLine[] {
       t.influence[e.region] = (t.influence[e.region] ?? 0) + e.to - e.from;
     } else if (e.type === 'prestigeChanged') {
       totals(e.player).prestige += e.to - e.from;
-    } else if (e.type === 'spireVp') {
-      totals(e.player).vp += e.vp;
     }
   }
 
@@ -55,7 +51,6 @@ export function summarizeEvents(events: readonly GameEvent[]): FeedLine[] {
       if (d !== 0) parts.push(`${d > 0 ? '+' : ''}${d} вл ${regionName(region)}`);
     }
     if (t.prestige !== 0) parts.push(`${t.prestige > 0 ? '+' : ''}${t.prestige} престиж`);
-    if (t.vp !== 0) parts.push(`+${t.vp} ПО`);
     if (parts.length > 0) lines.push({ player, text: parts.join(', ') });
   }
   return lines;

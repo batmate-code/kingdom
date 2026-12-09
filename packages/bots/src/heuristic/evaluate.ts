@@ -1,14 +1,7 @@
 import {
-  atBuildingLimit,
   cityEntryPrice,
   combatStrengths,
   getScores,
-  questCard,
-  questConditionMet,
-  questReward,
-  questTierReached,
-  monumentSlots,
-  monumentsAt,
   type GameState,
   type PlayerId,
   type Phase,
@@ -17,10 +10,8 @@ import {
   BUILDINGS,
   BUILDING_ORDER,
   CHARACTERS,
-  MONUMENTS,
   PRESTIGE_TRACK,
   REGION_ORDER,
-  REVERSE_TRACK,
   TRACKS,
   UPKEEP_TIERS,
   type CharacterId,
@@ -75,10 +66,7 @@ function resourceValue(r: Resources, bloodNeed: number, w: Weights): number {
   return (
     r.gold * w.resource.gold +
     (fullBlood + surplus * w.bloodSurplus) * w.resource.blood +
-    r.ore * w.resource.ore +
-    r.compromat * w.resource.compromat +
-    Math.floor(r.compromat / 2) * w.compromatPair +
-    (r.compromat % 2) * w.compromatSingle
+    r.ore * w.resource.ore
   );
 }
 
@@ -97,49 +85,14 @@ export function playerValue(state: GameState, player: PlayerId, w: Weights = WEI
   if (state.phase === 'gameOver') {
     return (score?.vp ?? 0) + (score?.rank === 1 ? w.winBonus : 0) + (score?.prestige ?? 0) * 0.01;
   }
-  // Квесты компромата: пока раскладка не закончена, награды разложенных квестов — как будущие ПО.
-  let questValue = 0;
-  if (state.quests && !state.quests.done[player]) {
-    for (const s of state.quests.scored[player] ?? []) {
-      const tier = questTierReached(state, player, s);
-      if (tier === 0) continue;
-      const r = questReward(s.quest, tier);
-      questValue += (r.vp ?? 0) + (r.prestige ?? 0) * w.questPrestigeVp;
-    }
-    // До раскладки: карта на руке, чей уровень I уже выполнен, — доля его награды. Так бот при
-    // сбросе за потраченный компромат оставляет перспективные карты, а не случайные.
-    if ((state.quests.scored[player] ?? []).length === 0) {
-      for (const id of state.quests.hands[player] ?? []) {
-        if (!questConditionMet(state, player, questCard(id).tiers[0].condition)) continue;
-        const r = questReward(id, 1);
-        questValue += w.questHandShare * ((r.vp ?? 0) + (r.prestige ?? 0) * w.questPrestigeVp);
-      }
-    }
-  }
-
   // Влияние и первенство: ПО по позициям уже в getScores, сверху — продвижение к отметкам.
-  // Постоянные ПО Шпиля (эксперимент influenceModel=reverse) — как есть.
-  let value = (score?.firstVp ?? 0) + (score?.spireVp ?? 0);
-  const reverse = state.config.rules.influenceModel === 'reverse';
+  let value = score?.firstVp ?? 0;
   const hope = Math.min(1, 0.5 + future);
-  // Запас больших зданий кончился (3 на игрока, п. 81) — порог звезды больше ничего не даёт.
-  const monumentsLeft = !atBuildingLimit(state, player, 'citadel');
   for (const region of REGION_ORDER) {
     const track = TRACKS[region];
     const inf = p.influence[region];
     value += trackValue(inf, track.vpMarks, w) * hope;
     value += inf * w.influenceExtraVp * hope;
-    // Порог Цитадели, пока на звезде есть место (обратные треки: Шпиль и Обелиск, до 2 мест).
-    const citadelFree =
-      monumentsLeft &&
-      (reverse
-        ? monumentsAt(state, region).length < monumentSlots(state)
-        : !state.buildings.some((b) => b.type === 'citadel' && b.region === region));
-    if (citadelFree && inf >= track.citadelAt) value += w.citadelAccess * future;
-    if (reverse && citadelFree && inf <= REVERSE_TRACK.min) value += w.citadelAccess * future;
-    // Постоянная сила отметки −3 работает в боях до конца партии.
-    if (reverse)
-      value += p.undergroundStrength[region] * w.undergroundStrengthPerRound * roundsLeft(state);
     // Гонка за жетоном первенства: ценность пути к максимуму у лидера трека.
     if (state.firstToMax[region] === undefined) {
       const best = Math.max(...state.players.map((o) => o.influence[region]));
@@ -254,15 +207,10 @@ export function playerValue(state: GameState, player: PlayerId, w: Weights = WEI
   // Здания приносят пользу до конца партии.
   for (const b of state.buildings) {
     if (b.owner === player) value += w.building[b.type] * future;
-    if (reverse && b.owner === player && b.type === 'citadel') {
-      value += w.spireVpPerRound * roundsLeft(state);
-    }
   }
-  // Начатая цепочка зданий обещает престиж следующего здания того же типа. Большие здания — не
-  // цепочка: следующее зависит от порога влияния на звезде (citadelAccess выше).
+  // Начатая цепочка зданий обещает престиж следующего здания того же типа.
   if (w.buildingChain > 0) {
     for (const type of BUILDING_ORDER) {
-      if (MONUMENTS.includes(type)) continue;
       const owned = state.buildings.filter((b) => b.owner === player && b.type === type).length;
       const next = BUILDINGS[type].prestige[owned];
       if (owned === 0 || next === undefined) continue;
@@ -278,7 +226,7 @@ export function playerValue(state: GameState, player: PlayerId, w: Weights = WEI
   // Жетоны боя в руке.
   const hand = p.combatTokens.hand;
   value += (hand.attack + 2 * hand.massacre + hand.defense) * w.combatTokenStrength;
-  return value + questValue;
+  return value;
 }
 
 /** Оценка для игрока: своя ценность против сильнейшего и среднего соперника. */

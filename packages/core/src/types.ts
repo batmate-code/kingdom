@@ -4,9 +4,6 @@ import type {
   CombatTokenId,
   LocationId,
   ProfessionId,
-  QuestCardId,
-  QuestReward,
-  QuestTier,
   RegionId,
   Resources,
   SlotIndex,
@@ -20,8 +17,8 @@ export type Position =
   | { kind: 'reserve' }
   | { kind: 'slot'; location: LocationId; slot: SlotIndex }
   | { kind: 'hospital' }
-  /** У места Цитадели региона (перемещённые Шпион и Отступление): в бою считаются, в локации не стоят. */
-  | { kind: 'citadelSpot'; region: RegionId };
+  /** У звезды региона региона (перемещённые Шпион и Отступление): в бою считаются, в локации не стоят. */
+  | { kind: 'starSpot'; region: RegionId };
 
 export interface Worker {
   id: string;
@@ -48,52 +45,21 @@ export interface PlayerState {
    */
   combatTokens: { hand: Record<CombatTokenId, number>; discard: Record<CombatTokenId, number> };
   /**
-   * Полученные бонусы позиций треков (переключатель trackBoosts) и награды отметок отрицательного
-   * трека (influenceModel=reverse): ключи «регион-позиция», например `forest-2`, `forest--3`.
+   * Полученные бонусы позиций треков (переключатель trackBoosts): ключи «регион-позиция»,
+   * например `forest-2`.
    */
   trackBoostsTaken: string[];
-  /** Постоянные ПО (Шпиль, influenceModel=reverse). */
-  bonusVp: number;
-  /** Постоянная сила в боях региона — награда отметки −3 (influenceModel=reverse). */
-  undergroundStrength: Record<RegionId, number>;
-  /** ПО за квесты компромата (kompromatQuests). */
-  questVp: number;
 }
 
-/** Квест в конце партии: карта-квест и вложенные в неё карты-улучшения. */
-export interface QuestScore {
-  quest: QuestCardId;
-  upgrades: QuestCardId[];
-}
-
-/**
- * Квесты компромата (kompromatQuests): колода и руки карт. Рука игрока скрыта от соперников,
- * они видят только размер руки (= компромат). Раскладка в конце партии открыта.
- */
-export interface QuestState {
-  /** Колода. Порядок скрыт. */
-  deck: QuestCardId[];
-  /** Сброшенные в счёт потраченного компромата (лицом вниз). Скрыты. */
-  discard: QuestCardId[];
-  /** Руки игроков. */
-  hands: QuestCardId[][];
-  /** Сколько карт игрок ещё должен сбросить за потраченный компромат. */
-  owed: number[];
-  /** Раскладка в конце партии. */
-  scored: QuestScore[][];
-  /** Игрок закончил раскладку. */
-  done: boolean[];
-}
-
-/** Постройка. Цитадель стоит на звезде региона (plot = null), остальные — на участке. */
+/** Постройка на участке региона. */
 export interface Building {
   type: BuildingId;
   owner: PlayerId;
   region: RegionId;
-  plot: string | null;
+  plot: string;
 }
 
-/** Ресурсы на карте персонажа рабочего: Доносчик — компромат, Рудный барон — руда региона. */
+/** Ресурсы на карте персонажа рабочего: Рудный барон — руда региона. */
 export interface CardStash {
   workerId: string;
   owner: PlayerId;
@@ -102,11 +68,11 @@ export interface CardStash {
   region: RegionId;
 }
 
-/** Что строится: тип, регион и участок (Цитадель — на звезде региона, plot = null). */
+/** Что строится: тип, регион и участок. */
 export interface BuildChoice {
   building: BuildingId;
   region: RegionId;
-  plot: string | null;
+  plot: string;
   /** Алхимик: 1 руда цены заменена на 1 золото. */
   alchemy?: true;
   /** Доплата участка, выбранная игроком (участки из PLOT_SURCHARGE_CHOICES). */
@@ -120,10 +86,6 @@ export type BuildSource =
   /** Ренегат: право стройки в регионе его локации. */
   | { kind: 'renegade'; region: RegionId }
   | { kind: 'architect'; workerId: string }
-  /** Отметка −2 отрицательного трека (influenceModel=reverse): стройка в этом регионе. */
-  | { kind: 'underground'; region: RegionId }
-  /** Отметка −4 (influenceModel=reverse): право построить Обелиск в этом регионе. */
-  | { kind: 'obelisk'; region: RegionId }
   /** Подрядчик: право стройки в регионе его локации. */
   | { kind: 'contractor'; region: RegionId };
 
@@ -131,8 +93,6 @@ export type BuildSource =
 export interface CombatPlay {
   player: PlayerId;
   token: CombatTokenId;
-  /** Приманка (influenceModel=reverse): сколько влияния игрок теряет при вскрытии. */
-  influenceLoss?: number;
 }
 
 /** Текущий бой: кто какой жетон положил. До вскрытия жетоны соперников скрыты. */
@@ -180,7 +140,7 @@ export type Decision =
   | { kind: 'upkeep'; player: PlayerId; workerId: string }
   /** Палач в первом слоте: вытеснить чужого рабочего из другой локации региона (или нет). */
   | { kind: 'executioner'; player: PlayerId; workerId: string }
-  /** Перед боями: Шпион может перейти в другой регион (к месту Цитадели) или остаться. */
+  /** Перед боями: Шпион может перейти в другой регион (к звезде региона) или остаться. */
   | { kind: 'spyMove'; player: PlayerId; workerId: string }
   /** Перед боем региона: положить в закрытую жетон боя. */
   | { kind: 'combatToken'; player: PlayerId; region: RegionId }
@@ -193,11 +153,7 @@ export type Decision =
   /** Отступление: выбрать регион, где боя ещё не было. */
   | { kind: 'retreat'; player: PlayerId; region: RegionId }
   /** Наёмник: перед боем региона выложить жетоны силы с карты (или придержать). */
-  | { kind: 'garrison'; player: PlayerId; region: RegionId }
-  /** Квесты компромата: какую карту сбросить за потраченный компромат. */
-  | { kind: 'questDiscard'; player: PlayerId }
-  /** Квесты компромата, конец партии: разложить карты в квесты и улучшения. */
-  | { kind: 'questScoring'; player: PlayerId };
+  | { kind: 'garrison'; player: PlayerId; region: RegionId };
 
 /** Эффект размещения: персонаж, действие локации, профессия. */
 export type EffectStep = 'character' | 'location' | 'profession';
@@ -218,9 +174,7 @@ export type Task =
   | { t: 'askGarrison'; player: PlayerId; region: RegionId }
   | { t: 'combatOutcome'; region: RegionId }
   | { t: 'combatAftermath'; region: RegionId }
-  | { t: 'askQuestDiscard'; player: PlayerId }
-  | { t: 'askQuestScoring'; player: PlayerId }
-  /** Конец партии после раскладки квестов. */
+  /** Конец партии. */
   | { t: 'endGame' }
   | { t: 'askBuild'; player: PlayerId; source: BuildSource }
   /** Эффект персонажа размещённого рабочего (до действия локации). */
@@ -255,8 +209,8 @@ export interface GoldBlood {
   blood: number;
 }
 
-/** Одна конверсия Канцелярии: 1 компромат → золото/кровь или руда. */
-export type ChanceryConversion = { to: 'goldBlood'; gold: number; blood: number } | { to: 'ore' };
+/** Одна конверсия Канцелярии: золото → кровь или руда (OQ-65). */
+export type ChanceryConversion = { to: 'blood' } | { to: 'ore' };
 
 /** Выбор игрока при выполнении действия слота. */
 export type LocationChoice =
@@ -267,14 +221,14 @@ export type LocationChoice =
   | { kind: 'powerToken'; region: RegionId }
   | { kind: 'marketBuy'; pay: GoldBlood }
   | { kind: 'marketSell'; receive: GoldBlood; alchemy?: true }
-  /** Канцелярия: обмены компромата и, если buildRight, затем право стройки. */
+  /** Канцелярия: обмены за золото и, если buildRight, затем право стройки. */
   | { kind: 'chancery'; conversions: ChanceryConversion[]; buildRight?: true }
   /** Ратуша; `split` — второе влияние обмена на 2 в другой регион (автор 24.11). */
   | { kind: 'cityHall'; offer: number; region: RegionId; split?: RegionId; alchemy?: true }
   | { kind: 'copy'; location: LocationId; slot: SlotIndex }
   | { kind: 'revive'; workerId: string; alchemy?: true }
   | { kind: 'commissariat'; region: RegionId }
-  /** Канцелярия: заплатить компромат за право стройки. */
+  /** Канцелярия: заплатить золото за право стройки. */
   | { kind: 'buildRight' }
   | { kind: 'tavernSwap'; character: CharacterId; profession: ProfessionId };
 
@@ -311,8 +265,7 @@ export type Action =
   | { type: 'place'; workerId: string; location: LocationId; slot: SlotIndex; displace: boolean }
   | { type: 'pass' }
   | { type: 'locationAction'; choice: LocationChoice }
-  /** Награда за бой; 'vp' — постоянное ПО вместо награды (Шпиль, influenceModel=reverse). */
-  | { type: 'combatReward'; choice: 'influence' | 'build' | 'vp' }
+  | { type: 'combatReward'; choice: 'influence' | 'build' }
   | { type: 'build'; choice: BuildChoice | null }
   | { type: 'character'; choice: CharacterChoice }
   | { type: 'effectOrder'; effect: EffectStep }
@@ -322,23 +275,14 @@ export type Action =
   | { type: 'executioner'; target: string | null }
   /** Шпион перед боем: в свободный слот `slot` локации `location` региона `region` (автор 23.11) или остаться. */
   | { type: 'spyMove'; region: RegionId | null; location?: LocationId; slot?: SlotIndex }
-  | { type: 'combatToken'; token: CombatTokenId; influenceLoss?: number }
+  | { type: 'combatToken'; token: CombatTokenId }
   | { type: 'retreat'; to: RegionId }
   /** Наёмник: выложить жетоны с карты в бой региона. */
-  | { type: 'garrison'; deploy: boolean }
-  | { type: 'questDiscard'; card: QuestCardId }
-  /** Раскладка квестов: карта — квест, карта — улучшение квеста с номером `quest`, или готово. */
-  | { type: 'questScoring'; op: 'quest'; card: QuestCardId }
-  | { type: 'questScoring'; op: 'upgrade'; quest: number; card: QuestCardId }
-  /** Убрать выложенный квест: его карта и карты оплаты возвращаются в руку (автор 30.11). */
-  | { type: 'questScoring'; op: 'remove'; quest: number }
-  | { type: 'questScoring'; op: 'done' };
+  | { type: 'garrison'; deploy: boolean };
 
 /** Причина изменения ресурсов (для журнала и статистики). */
 export type ResourceReason =
   | 'location'
-  /** Квесты компромата: стартовые карты. */
-  | 'questStart'
   | 'lairStash'
   | 'lairExchange'
   | 'mass'
@@ -355,13 +299,10 @@ export type ResourceReason =
   | 'build'
   | 'abbey'
   | 'shop'
-  | 'cityCitadel'
   | 'character'
   | 'snitch'
   | 'oreBaron'
-  | 'trackBoost'
-  | 'underground'
-  | 'obelisk';
+  | 'trackBoost';
 
 /** Откуда изменение влияния (для журнала и статистики). */
 export type InfluenceReason =
@@ -373,13 +314,10 @@ export type InfluenceReason =
   | 'manipulator'
   | 'renegade'
   | 'blackmailer'
-  | 'patron'
-  | 'decoy'
-  | 'retreat'
-  | 'obelisk';
+  | 'patron';
 
 /** Откуда престиж: постройка или сохранённый персонаж в конце игры. */
-export type PrestigeReason = 'building' | 'character' | 'effect' | 'quest';
+export type PrestigeReason = 'building' | 'character' | 'effect';
 
 export interface CombatStrength {
   player: PlayerId;
@@ -399,12 +337,8 @@ export type GameEvent =
     }
   | { type: 'cityEntryPaid'; player: PlayerId; price: Partial<Resources> }
   | { type: 'trackBoost'; player: PlayerId; region: RegionId; at: number }
-  /** Награда отметки отрицательного трека (influenceModel=reverse). */
-  | { type: 'undergroundMark'; player: PlayerId; region: RegionId; at: number }
   /** Наёмник: жетоны силы с карты выложены в бой региона. */
   | { type: 'garrisonDeployed'; player: PlayerId; region: RegionId; count: number }
-  /** Шпиль: победитель взял постоянное ПО вместо награды. */
-  | { type: 'spireVp'; player: PlayerId; region: RegionId; vp: number }
   | {
       type: 'workerDisplaced';
       by: PlayerId;
@@ -500,16 +434,6 @@ export type GameEvent =
       profession: ProfessionId;
     }
   | { type: 'roundEnded'; round: number }
-  | { type: 'questCardsDrawn'; player: PlayerId; cards: QuestCardId[] }
-  | { type: 'questCardDiscarded'; player: PlayerId; card: QuestCardId }
-  | {
-      type: 'questScored';
-      player: PlayerId;
-      quest: QuestCardId;
-      level: QuestTier;
-      tier: QuestTier | 0;
-      reward: QuestReward;
-    }
   | { type: 'gameOver' };
 
 export interface GameState {
@@ -556,8 +480,6 @@ export interface GameState {
   professionPool: ProfessionId[];
   tasks: Task[];
   pending: Decision | null;
-  /** Квесты компромата (kompromatQuests); null — выключены. */
-  quests: QuestState | null;
   /** Состояние генератора случайных чисел. Скрыто от игроков. */
   rng: number;
 }
@@ -582,7 +504,7 @@ export interface Observation {
   combat: {
     region: RegionId;
     revealed: boolean;
-    plays: { player: PlayerId; token: CombatTokenId | null; influenceLoss?: number }[];
+    plays: { player: PlayerId; token: CombatTokenId | null }[];
   } | null;
   combatWinners: GameState['combatWinners'];
   cardStash: CardStash[];
@@ -597,16 +519,6 @@ export interface Observation {
   /** Очередь предстоящих шагов (без скрытых данных). */
   tasks: Task[];
   pending: Decision | null;
-  /** Квесты компромата: своя рука, размеры чужих рук, открытая раскладка. */
-  quests: {
-    hand: QuestCardId[];
-    handSizes: number[];
-    owed: number[];
-    deckSize: number;
-    discardSize: number;
-    scored: QuestScore[][];
-    done: boolean[];
-  } | null;
 }
 
 export interface ApplyResult {

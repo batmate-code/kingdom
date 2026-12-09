@@ -7,6 +7,7 @@ import type {
   Resources,
   TrackDef,
 } from './types';
+import { LOCATION_PARAMS } from './effects';
 
 /** Регионы в порядке боёв: Лес → Долина → Город. */
 export const REGIONS: readonly RegionDef[] = [
@@ -64,8 +65,7 @@ export const LOCATIONS: Readonly<Record<LocationId, LocationDef>> = {
     slots: [
       // Автор 23.11: 2 руды за 2 (или 3) золота/крови в любом соотношении, продажи руды нет.
       { kind: 'market', ore: 2, buyCost: 2, sellGain: null },
-      // Автор 29.11: компромат стоит 2 золота — второй слот только +1 компромат (было +1 и 1 золото).
-      { kind: 'gain', gain: { compromat: 1 } },
+      { kind: 'gain', gain: { gold: LOCATION_PARAMS.marketGold } }, // OQ-65
     ],
   },
   tavern: {
@@ -79,18 +79,16 @@ export const LOCATIONS: Readonly<Record<LocationId, LocationDef>> = {
     name: 'Канцелярия',
     region: 'city',
     slots: [
-      // Автор 23.11: до 2 действий — 1 компромат → 3 золота/крови, → 2 руды или → право стройки
-      // (OQ-47: обмены повторяются, право стройки один раз); 2-й слот — право стройки за 2.
+      // OQ-65: до 2 действий по 2 золота — 4 крови, 1 руда + 1 золото или право стройки
+      // (OQ-47: обмены повторяются, право стройки один раз); 2-й слот — право стройки бесплатно.
       {
         kind: 'chancery',
-        maxActions: 2,
-        conversionCost: 1,
-        // Автор 29.11 (компромат = 2 золота): 1 → 4 золота/крови, 1 → 1 руда + 1 золото.
-        goldBlood: 4,
-        oreConversion: { compromat: 1, gain: { ore: 1, gold: 1 } },
-        buildRightCost: 1,
+        maxActions: LOCATION_PARAMS.chanceryActions,
+        goldCost: LOCATION_PARAMS.chanceryActionGold,
+        blood: LOCATION_PARAMS.chanceryBlood,
+        oreGain: LOCATION_PARAMS.chanceryOreGain,
       },
-      { kind: 'chanceryBuild', compromatCost: 0 }, // автор 29.11: бесплатно (было 1 компромат)
+      { kind: 'chanceryBuild', goldCost: 0 },
     ],
   },
   underground: {
@@ -99,16 +97,14 @@ export const LOCATIONS: Readonly<Record<LocationId, LocationDef>> = {
     region: 'city',
     slots: [
       // Автор 23.11: копирование бесплатно (было 1 золото).
-      // Автор 24.11: первый слот копирует только Лес и Долину; второй — компромат → влияние.
+      // Автор 24.11: первый слот копирует только Лес и Долину; второй — золото → влияние (OQ-65).
       { kind: 'copy', goldCost: 0, scope: ['forest', 'valley'] },
       {
         kind: 'cityHall',
-        // Автор 24.11: 3 компромата → 1 влияние или 5 → 2 (было 2 → 1).
-        offers: [
-          // Автор 29.11: 1 → 1 и 3 → 2 — карта компромата дороже 2 золота (квесты).
-          { cost: { compromat: 1 }, influence: 1 },
-          { cost: { compromat: 3 }, influence: 2 },
-        ],
+        offers: LOCATION_PARAMS.undergroundOffers.map(([gold, influence]) => ({
+          cost: { gold },
+          influence,
+        })),
       },
     ],
   },
@@ -156,9 +152,9 @@ export const LOCATION_ORDER: readonly LocationId[] = [
 ];
 
 export const TRACKS: Readonly<Record<RegionId, TrackDef>> = {
-  forest: { region: 'forest', max: 6, vpMarks: [3, 6], citadelAt: 4, cityEntryRaiseAt: 5 },
-  valley: { region: 'valley', max: 6, vpMarks: [3, 6], citadelAt: 4, cityEntryRaiseAt: 5 },
-  city: { region: 'city', max: 8, vpMarks: [3, 5, 8], citadelAt: 6, cityEntryRaiseAt: null },
+  forest: { region: 'forest', max: 6, vpMarks: [3, 6], cityEntryRaiseAt: 5 },
+  valley: { region: 'valley', max: 6, vpMarks: [3, 6], cityEntryRaiseAt: 5 },
+  city: { region: 'city', max: 8, vpMarks: [3, 5, 8], cityEntryRaiseAt: null },
 };
 
 /** Вход в Город: базовая цена в золоте, +raiseStep за каждый сработавший рубеж, не больше max. */
@@ -179,8 +175,6 @@ export const TRACK_BOOSTS: Readonly<
 > = {
   forest: [{ at: 2, gain: { gold: 2 } }],
   valley: [{ at: 2, gain: { blood: 2 } }],
-  // Автор 24.11: на треке Города позиции 2, 4 и 7 дают компромат (было по руде на 2 и 4).
-  // Автор 24.11 (позже): руда вместо компромата.
   city: [
     { at: 2, gain: { ore: 1 } },
     { at: 4, gain: { ore: 1 } },
@@ -189,7 +183,7 @@ export const TRACK_BOOSTS: Readonly<
 };
 
 /** Престиж: трек до max, по 1 ПО на каждой отметке. */
-// Автор 24.11: трек до 58 (максимум за партию); 53 — максимум с Обелиском вместо Шпиля.
+// Автор 24.11: трек до 58 (максимум за партию).
 export const PRESTIGE_TRACK = {
   max: 58,
   vpMarks: [3, 6, 10, 15, 20, 26, 33, 40, 48, 53, 58],
@@ -213,9 +207,6 @@ export const PLOT_SURCHARGE_VARIANTS = {
  */
 export const MASS_WEAK_BLOOD_TO_GOLD_PENALTY = 1;
 
-/** Правило автора (22.11, citadelCost=cheap, по умолчанию): Цитадель — 6 золота и 2 руды (было 7 и 3). */
-export const CITADEL_COST_CHEAP = { gold: 6, ore: 2 } as const;
-
 /**
  * Доплата за участок на выбор игрока вместо доплаты по plotSurcharge (id участка → варианты).
  * Сейчас пусто: выбор у Таверны–Рынка отменён автором 23.11 (п. 22), доплата там — руда.
@@ -223,7 +214,7 @@ export const CITADEL_COST_CHEAP = { gold: 6, ore: 2 } as const;
 export const PLOT_SURCHARGE_CHOICES: Readonly<Record<string, readonly Partial<Resources>[]>> = {};
 
 /**
- * Участки под здания: по 6 на регион (автор 23.11). Цитадель стоит на звезде, не на участке.
+ * Участки под здания: по 6 на регион (автор 23.11).
  * В Городе все участки двойные и бесплатные; в Лесу и Долине доплата двойных — по plotSurcharge.
  */
 export const PLOTS: readonly PlotDef[] = [

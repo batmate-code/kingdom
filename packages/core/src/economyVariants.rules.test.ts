@@ -1,7 +1,6 @@
 import { produce } from 'immer';
 import { describe, expect, it } from 'vitest';
 import { LOCATIONS } from '@vampire/data';
-import { buildCost } from './buildings';
 import { changeInfluence, cityEntryPrice } from './economy';
 import { createGame } from './engine';
 import type { GameEvent, GameState } from './types';
@@ -27,7 +26,6 @@ describe('Правила автора 23.11: старт, вход в Город,
     expect(s.config.rules.cityEntryResource).toBe('mixed');
     expect(s.config.rules.plotSurcharge).toBe('ore');
     expect(s.config.rules.massBloodToGold).toBe('base');
-    expect(s.config.rules.citadelCost).toBe('cheap');
     expect(s.config.rules.trackBoosts).toBe(true);
     expect(res(s, 0)).toMatchObject({ gold: 2, blood: 1 });
   });
@@ -91,18 +89,6 @@ describe('Правила автора 23.11: старт, вход в Город,
       times: 1,
     });
     expect(res(s, 0)).toMatchObject({ gold: 0, blood: 6 });
-  });
-
-  it('citadelCost=cheap: Цитадель стоит 6 золота и 2 руды вместо 7 и 3', () => {
-    const citadel = { building: 'citadel', region: 'forest', plot: null } as const;
-    expect(buildCost(newGame({ rules: { citadelCost: 'base' } }), citadel)).toEqual({
-      gold: 7,
-      ore: 3,
-    });
-    expect(buildCost(newGame({ rules: { citadelCost: 'cheap' } }), citadel)).toEqual({
-      gold: 6,
-      ore: 2,
-    });
   });
 
   it('trackBoosts: бонус за позицию один раз за партию', () => {

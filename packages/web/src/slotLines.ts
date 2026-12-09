@@ -2,14 +2,13 @@ import { massRate, type Observation } from '@vampire/core';
 import { COMMISSARIAT_STRENGTH_PER_WORKER, type SlotAction } from '@vampire/data';
 
 /** Краткие подписи ресурсов для действий слотов. */
-const R = { gold: 'зол', blood: 'кр', ore: 'руд', compromat: 'комп' } as const;
+const R = { gold: 'зол', blood: 'кр', ore: 'руд' } as const;
 
 /** Короткие слова ресурсов в подписях слотов (заменяются значками). */
 const RES_WORD: Record<string, string> = {
   gold: 'зол',
   blood: 'кр',
   ore: 'руд',
-  compromat: 'комп',
 };
 
 /** Ресурсы строкой: «1 руд + 1 зол». */
@@ -47,12 +46,12 @@ export function slotLines(a: SlotAction, obs: Pick<Observation, 'config'>): stri
     case 'chancery':
       return [
         `до ${a.maxActions} действий:`,
-        `${a.conversionCost} комп → ${a.goldBlood} зол/кр`,
-        `${a.oreConversion.compromat} комп → ${resLine(a.oreConversion.gain)}`,
-        `${a.buildRightCost} комп → стройка`,
+        `${a.goldCost} зол → ${a.blood} кр`,
+        `${a.goldCost} зол → ${resLine(a.oreGain)}`,
+        `${a.goldCost} зол → стройка`,
       ];
     case 'chanceryBuild':
-      return [a.compromatCost > 0 ? `${a.compromatCost} комп → стройка` : 'право стройки'];
+      return [a.goldCost > 0 ? `${a.goldCost} зол → стройка` : 'право стройки'];
     case 'copy':
       return [
         a.goldCost > 0 ? `${a.goldCost} зол → любое действие` : 'любое действие',

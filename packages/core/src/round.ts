@@ -9,7 +9,7 @@ import {
 } from '@vampire/data';
 import { combatTokensRefreshAfter, refreshCombatTokens } from './combat';
 import type { Ctx } from './context';
-import { clearOffer, dealDraft, turnOrder } from './draft';
+import { clearOffer, dealDraft } from './draft';
 import { canTakePlacementTurn } from './placement';
 import { awardCharacterPrestige } from './prestige';
 import { shuffleInPlace } from './rng';
@@ -122,13 +122,7 @@ export function finishRound(c: Ctx): void {
 
   if (d.round >= d.config.rounds) {
     awardCharacterPrestige(c);
-    // Квесты компромата: после содержания и престижа персонажей каждый раскладывает карты.
-    d.tasks.unshift(
-      ...(d.quests
-        ? turnOrder(d).map((player) => ({ t: 'askQuestScoring' as const, player }))
-        : []),
-      { t: 'endGame' },
-    );
+    d.tasks.unshift({ t: 'endGame' });
     return;
   }
   d.round += 1;

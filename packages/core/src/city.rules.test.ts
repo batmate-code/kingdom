@@ -59,8 +59,8 @@ describe('Вход в Город', () => {
     s = choose(s, { kind: 'cityHall', offer: 0, region: 'forest' });
     expect(cityEntryCost(s)).toBe(2);
 
-    // Игрок 1 тоже доходит до 5 в Лесу (Подполье-2: 3 компромата → 1 влияние) — рубеж уже сработал.
-    s = setResources(s, 1, { compromat: 3 });
+    // Игрок 1 тоже доходит до 5 в Лесу (Подполье-2: 2 золота → 1 влияние) — рубеж уже сработал.
+    s = setResources(s, 1, { gold: 4 });
     s = place(s, 'underground', 2);
     s = choose(s, { kind: 'cityHall', offer: 0, region: 'forest' });
     expect(s.players[1]?.influence.forest).toBe(5);

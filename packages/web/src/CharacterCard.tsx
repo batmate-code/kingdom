@@ -13,7 +13,7 @@ export type CardSize = 'lg' | 'md' | 'sm';
 /** Сколько букв названия помещается в строку без уменьшения шрифта. */
 const NAME_FIT: Record<CardSize, number> = { lg: 12, md: 12, sm: 8 };
 
-const RES_ICON = { gold: 'gold', blood: 'blood', ore: 'ore', compromat: 'compromat' } as const;
+const RES_ICON = { gold: 'gold', blood: 'blood', ore: 'ore' } as const;
 
 function Severance({ value }: { value: Partial<Resources> }) {
   const parts = Object.entries(value).filter(([, n]) => (n ?? 0) > 0) as [

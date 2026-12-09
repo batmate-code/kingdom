@@ -1,6 +1,4 @@
-import { BUILDING_EFFECTS, CHARACTERS, HOSPITAL } from '@vampire/data';
-import { ownsCitadel } from './buildings';
-import { isReverse } from './reverse';
+import { CHARACTERS, HOSPITAL } from '@vampire/data';
 import { settleCardStash } from './characters';
 import { getWorker } from './board';
 import type { Ctx } from './context';
@@ -10,16 +8,11 @@ import type { GameState, PlayerId, Task, Worker } from './types';
 
 /**
  * Содержание персонажа: кровь по карте, −1 если рабочий в госпитале, не ниже 0.
- * С Цитаделью Долины ещё −1.
  */
 export function upkeepCost(state: GameState, worker: Worker): number {
   if (worker.character === null) return 0;
   let cost = CHARACTERS[worker.character].upkeep;
   if (worker.position.kind === 'hospital') cost -= HOSPITAL.upkeepDiscount;
-  // У Шпиля (эксперимент influenceModel=reverse) региональных эффектов нет.
-  if (!isReverse(state) && ownsCitadel(state, worker.owner, 'valley')) {
-    cost -= BUILDING_EFFECTS.valleyCitadelUpkeepDiscount;
-  }
   return Math.max(0, cost);
 }
 

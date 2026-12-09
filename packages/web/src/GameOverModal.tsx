@@ -81,7 +81,7 @@ export function GameOverModal({
           <div className={styles.sub}>
             {top.vp} ПО
             {tiedOnVp && winners.length === 1 ? ' · при равных ПО решил престиж' : ''}
-            {winners.length > 1 ? ' · равны ПО, престиж и Цитадель Города' : ''}
+            {winners.length > 1 ? ' · равны ПО и престиж' : ''}
           </div>
         )}
         <ol className={round.ladder}>
@@ -106,8 +106,6 @@ export function GameOverModal({
                 <span className={round.breakdown} title="Из чего сложились очки">
                   престиж {s.prestigeVp} · влияние {s.influenceVp}
                   {s.firstVp > 0 ? ` · первенство ${s.firstVp}` : ''}
-                  {s.spireVp > 0 ? ` · Шпиль ${s.spireVp}` : ''}
-                  {s.questVp > 0 ? ` · квесты ${s.questVp}` : ''}
                 </span>
                 <span className={round.same} title="Престиж на треке (первый тай-брейк)">
                   {s.prestige} престижа

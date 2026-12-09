@@ -7,6 +7,7 @@ import {
   PLOTS,
   PRESTIGE_TRACK,
   TRACKS,
+  LOCATION_PARAMS,
   UPKEEP_TIERS,
   type LocationId,
 } from '@vampire/data';
@@ -60,27 +61,26 @@ describe('Данные: числа таблиц против rules.md и изо�
     ]);
     expect(slots('market')).toEqual([
       { kind: 'market', ore: 2, buyCost: 2, sellGain: null },
-      { kind: 'gain', gain: { compromat: 1 } },
+      { kind: 'gain', gain: { gold: LOCATION_PARAMS.marketGold } }, // OQ-65
     ]);
     expect(slots('tavern')[1]).toEqual({ kind: 'gain', gain: { gold: 1, blood: 1 } });
     expect(slots('chancery')).toEqual([
       {
         kind: 'chancery',
         maxActions: 2,
-        conversionCost: 1,
-        goldBlood: 4,
-        oreConversion: { compromat: 1, gain: { ore: 1, gold: 1 } },
-        buildRightCost: 1,
+        goldCost: LOCATION_PARAMS.chanceryActionGold,
+        blood: LOCATION_PARAMS.chanceryBlood,
+        oreGain: LOCATION_PARAMS.chanceryOreGain,
       },
-      { kind: 'chanceryBuild', compromatCost: 0 },
+      { kind: 'chanceryBuild', goldCost: 0 },
     ]);
     expect(slots('underground')).toEqual([
       { kind: 'copy', goldCost: 0, scope: ['forest', 'valley'] },
       {
         kind: 'cityHall',
         offers: [
-          { cost: { compromat: 1 }, influence: 1 },
-          { cost: { compromat: 3 }, influence: 2 },
+          { cost: { gold: 2 }, influence: 1 }, // OQ-65
+          { cost: { gold: 6 }, influence: 2 },
         ],
       },
     ]);
@@ -107,19 +107,16 @@ describe('Данные: числа таблиц против rules.md и изо�
     expect(TRACKS.forest).toMatchObject({
       max: 6,
       vpMarks: [3, 6],
-      citadelAt: 4,
       cityEntryRaiseAt: 5,
     });
     expect(TRACKS.valley).toMatchObject({
       max: 6,
       vpMarks: [3, 6],
-      citadelAt: 4,
       cityEntryRaiseAt: 5,
     });
     expect(TRACKS.city).toMatchObject({
       max: 8,
       vpMarks: [3, 5, 8],
-      citadelAt: 6,
       cityEntryRaiseAt: null,
     });
     expect(CITY_ENTRY).toEqual({ base: 1, raiseStep: 1, max: 3 });
@@ -158,7 +155,6 @@ describe('Данные: числа таблиц против rules.md и изо�
     expect(BUILDINGS.crypt).toMatchObject({ cost: { gold: 2 }, prestige: [1, 3, 8] });
     expect(BUILDINGS.abbey).toMatchObject({ cost: { gold: 4 }, prestige: [4, 4, 4] });
     expect(BUILDINGS.shop).toMatchObject({ cost: { gold: 3, ore: 1 }, prestige: [5, 2, 5] });
-    expect(BUILDINGS.citadel).toMatchObject({ cost: { gold: 7, ore: 3 }, prestige: [10, 10, 10] }); // автор 30.11: до 3 больших зданий
     const strength = (id: keyof typeof COMBAT_TOKENS) => COMBAT_TOKENS[id].strength;
     // Защита: +1 только при отмене Резни (автор 23.11) — DEFENSE_COUNTER_BONUS.
     expect([strength('attack'), strength('massacre'), strength('defense')]).toEqual([1, 2, 0]);
@@ -178,8 +174,7 @@ describe('Параметры партии: 2–4 игрока', () => {
       const s = createGame({ playerCount: n }, 1);
       expect(s.workers).toHaveLength(3 * n);
       for (const p of s.players) {
-        // Компромат на старте — случайная карта квеста (автор 29.11).
-        expect(p.resources).toEqual({ gold: 2, blood: 1, ore: 0, compromat: 1 });
+        expect(p.resources).toEqual({ gold: 2, blood: 1, ore: 0 });
         expect(p.influence).toEqual({ forest: 0, valley: 0, city: 0 });
       }
     }
@@ -347,18 +342,18 @@ describe('Локации: граничные случаи', () => {
     expect(res(s, 0)).toMatchObject({ gold: 1, blood: 0, ore: 0 });
   });
 
-  it('Подполье, второй слот (автор 29.11): 1 компромат → 1 влияние или 3 → 2', () => {
-    let s = setResources(turnTo(newGame(), 0), 0, { gold: 3, compromat: 1 });
+  it('Подполье, второй слот (OQ-65): 2 золота → 1 влияние или 6 золота → 2', () => {
+    let s = setResources(turnTo(newGame(), 0), 0, { gold: 3 }); // + вход в Город 1
     const before = s.players[0]!.influence.valley;
     s = place(s, 'underground', 2, { workerId: 'p0w0' });
     s = choose(s, { kind: 'cityHall', offer: 0, region: 'valley' });
-    expect(res(s, 0).compromat).toBe(0);
+    expect(res(s, 0).gold).toBe(0);
     expect(s.players[0]!.influence.valley).toBe(before + 1);
 
-    let t = setResources(turnTo(newGame(), 0), 0, { gold: 3, compromat: 3 });
+    let t = setResources(turnTo(newGame(), 0), 0, { gold: 7 });
     t = place(t, 'underground', 2, { workerId: 'p0w0' });
     t = choose(t, { kind: 'cityHall', offer: 1, region: 'valley', split: 'city' });
-    expect(res(t, 0).compromat).toBe(0);
+    expect(res(t, 0).gold).toBe(0);
     expect(t.players[0]!.influence).toMatchObject({ valley: 1, city: 1 });
   });
 
