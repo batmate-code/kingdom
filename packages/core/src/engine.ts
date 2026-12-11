@@ -1,24 +1,15 @@
 import {
-  COMBAT_TOKEN_ORDER,
   DRAFT_BY_PLAYERS,
   GAME,
   PROFESSION_ORDER,
   LOCATION_ORDER,
-  type CombatTokenId,
   type LocationId,
 } from '@vampire/data';
 import { produce } from 'immer';
 import { buildOptions } from './buildings';
 import { startCharacterEffect } from './characters';
 import { chooseEffect, professionEffect } from './placement';
-import {
-  combatAftermath,
-  combatOutcome,
-  combatTokenCount,
-  revealCombat,
-  startCombat,
-  startSpyMoves,
-} from './combat';
+import { combatAftermath, combatOutcome, revealCombat, startCombat, startSpyMoves } from './combat';
 import { characterDeck, resolveConfig, type GameConfigInput } from './config';
 import type { Ctx } from './context';
 import { assertInvariants } from './invariants';
@@ -26,7 +17,9 @@ import { autoResolves, legalFor, resolve } from './decisions';
 import { randomInt, seedToState, shuffleInPlace } from './rng';
 import { draftOptions, upgradeOptions } from './draft';
 import { finishRound, placementTurn, startRound } from './round';
+import { newRuler } from './ruler';
 import { startUpkeep } from './upkeep';
+import { rearmApplies, rearmOptions, startCombatTokens } from './arsenal';
 import type {
   Action,
   ApplyResult,
@@ -88,6 +81,12 @@ const TASKS: { [K in Task['t']]: (c: Ctx, task: Extract<Task, { t: K }>) => void
     c.draft.pending = { kind: 'executioner', player: task.player, workerId: task.workerId };
   },
   startUpkeep: (c) => startUpkeep(c),
+  askRearm: (c, task) => {
+    if (!rearmApplies(c.draft, task.player) || rearmOptions(c.draft, task.player).length <= 1) {
+      return;
+    }
+    c.draft.pending = { kind: 'rearm', player: task.player };
+  },
   askUpkeep: (c, task) => {
     c.draft.pending = { kind: 'upkeep', player: task.player, workerId: task.workerId };
   },
@@ -127,14 +126,6 @@ function stableKey(value: unknown): string {
   );
 }
 
-/** Счётчик по каждому виду жетона боя. */
-function tokenRecord(count: (t: CombatTokenId) => number): Record<CombatTokenId, number> {
-  return COMBAT_TOKEN_ORDER.reduce<Partial<Record<CombatTokenId, number>>>(
-    (acc, t) => ({ ...acc, [t]: count(t) }),
-    {},
-  ) as Record<CombatTokenId, number>;
-}
-
 /** Создать партию и получить события её начала (выкладка 1-го раунда и т. п.). */
 export function createGameWithEvents(input: GameConfigInput, seed: number): ApplyResult {
   const config = resolveConfig(input);
@@ -155,14 +146,13 @@ export function createGameWithEvents(input: GameConfigInput, seed: number): Appl
         ...GAME.startResources,
       },
       trackBoostsTaken: [],
+      presenceVp: 0,
       influence: { forest: 0, valley: 0, city: 0 },
       prestige: 0,
       passed: false,
       draftPick: { character: null, profession: null },
-      combatTokens: {
-        hand: tokenRecord((t) => combatTokenCount(config.rules, t)),
-        discard: tokenRecord(() => 0),
-      },
+      // Эксперимент «Арсенал»: стартовая рука — переключатель startTokens (по умолчанию весь набор).
+      combatTokens: startCombatTokens(config.rules),
     })),
     workers: Array.from({ length: n }, (_, owner) =>
       Array.from({ length: GAME.workersPerPlayer }, (_, i) => ({
@@ -197,6 +187,7 @@ export function createGameWithEvents(input: GameConfigInput, seed: number): Appl
         : [],
     tasks: [{ t: 'startRound' }],
     pending: null,
+    ruler: config.rules.ruler ? newRuler() : null,
     rng: seedToState(seed),
   };
   const events: GameEvent[] = [];
@@ -281,6 +272,7 @@ export function getObservation(state: GameState, player: PlayerId): Observation 
       plays: state.combat.plays.map(({ player: p, token }) =>
         state.combat?.revealed || p === player ? { player: p, token } : { player: p, token: null },
       ),
+      before: state.combat.before,
     },
     combatWinners: state.combatWinners,
     cardStash: state.cardStash,
@@ -293,6 +285,7 @@ export function getObservation(state: GameState, player: PlayerId): Observation 
     professionPool: state.professionPool,
     tasks: state.tasks,
     pending: state.pending,
+    ruler: state.ruler,
     // Квесты: своя рука; у соперников — только размер руки, колода и сброс скрыты.
   };
 }

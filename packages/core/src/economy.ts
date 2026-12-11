@@ -2,6 +2,7 @@ import {
   ALCHEMY,
   CITY_ENTRY,
   CITY_ENTRY_MIXED,
+  DECREE_EFFECT,
   TRACKS,
   TRACK_BOOSTS,
   type RegionId,
@@ -9,6 +10,7 @@ import {
   type Resources,
 } from '@vampire/data';
 import type { Ctx } from './context';
+import { suspicionExtra } from './ruler';
 import type { GameState, InfluenceReason, PlayerId, ResourceReason } from './types';
 
 const RESOURCE_IDS: readonly ResourceId[] = ['gold', 'blood', 'ore'];
@@ -105,13 +107,17 @@ export function paymentVariants(
   return out;
 }
 
-type CityEntryView = Pick<GameState, 'config' | 'cityEntryRaisedRegions'>;
+type CityEntryView = Pick<GameState, 'config' | 'cityEntryRaisedRegions' | 'ruler'>;
 
 /** Общая цена входа в Город (сумма ресурсов): база + шаг за каждый рубеж, не выше максимума. */
 export function cityEntryCost(state: CityEntryView): number {
-  return Math.min(
-    CITY_ENTRY.base + CITY_ENTRY.raiseStep * state.cityEntryRaisedRegions.length,
-    CITY_ENTRY.max,
+  // Указ «Пошлина Города» поверх базы (п. 104; удорожаний по влиянию при Правителе нет, OQ-67).
+  const decree = state.ruler?.decree === 'cityToll' ? DECREE_EFFECT.cityTollExtra : 0;
+  return (
+    Math.min(
+      CITY_ENTRY.base + CITY_ENTRY.raiseStep * state.cityEntryRaisedRegions.length,
+      CITY_ENTRY.max,
+    ) + decree
   );
 }
 
@@ -119,7 +125,15 @@ export function cityEntryCost(state: CityEntryView): number {
  * Цена входа в Город по ресурсам (переключатель cityEntryResource): целиком золотом, целиком кровью
  * или 'mixed' — база кровью, подорожания золотом (CITY_ENTRY_MIXED).
  */
-export function cityEntryPrice(state: CityEntryView): Partial<Resources> {
+export function cityEntryPrice(state: CityEntryView, player?: PlayerId): Partial<Resources> {
+  const price = baseCityEntryPrice(state);
+  // «Подозрение»: лидер по ПО платит золотом сверху (OQ-68).
+  const extra = player === undefined ? 0 : suspicionExtra(state, player);
+  if (extra > 0) price.gold = (price.gold ?? 0) + extra;
+  return price;
+}
+
+function baseCityEntryPrice(state: CityEntryView): Partial<Resources> {
   const total = cityEntryCost(state);
   const mode = state.config.rules.cityEntryResource;
   if (mode !== 'mixed') return { [mode]: total };
@@ -151,7 +165,12 @@ export function changeInfluence(
   c.events.push({ type: 'influenceChanged', player, region, from, to, reason });
 
   const raiseAt = track.cityEntryRaiseAt;
-  if (raiseAt !== null && to >= raiseAt && !c.draft.cityEntryRaisedRegions.includes(region)) {
+  if (
+    c.draft.ruler === null &&
+    raiseAt !== null &&
+    to >= raiseAt &&
+    !c.draft.cityEntryRaisedRegions.includes(region)
+  ) {
     c.draft.cityEntryRaisedRegions.push(region);
     c.events.push({ type: 'cityEntryRaised', region, cost: cityEntryCost(c.draft) });
   }

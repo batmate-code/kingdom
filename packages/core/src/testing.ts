@@ -32,6 +32,8 @@ export function newGame(
         professionTokensReroll: false,
         professionPairs: false,
         executionerAnySlot: false,
+        // Правитель проверяется отдельными сценариями (ruler.rules.test.ts, decree.rules.test.ts).
+        ruler: false,
         ...config.rules,
       },
     },

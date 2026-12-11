@@ -32,7 +32,8 @@ describe('API ядра', () => {
     for (let seed = 1; seed <= 150; seed++) {
       const { state } = randomPlayout(seed, 2 + (seed % 3));
       expect(isTerminal(state)).toBe(true);
-      expect(state.round).toBe(6);
+      // Правитель мог набрать порог раньше (все проиграли, п. 90).
+      expect(state.ruler?.won || state.round === 6).toBe(true);
       expect(findInvariantViolations(state)).toEqual([]);
       expect(getLegalActions(state)).toEqual([]);
     }

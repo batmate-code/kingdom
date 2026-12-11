@@ -20,7 +20,9 @@ import { BOT_FACTORIES } from '@vampire/bots';
 import {
   actionLabel,
   applyAction,
+  buildCost,
   buildLabel,
+  combatStrengths,
   cityEntryPrice,
   createGame,
   decisionTitle,
@@ -35,6 +37,8 @@ import {
   regionName,
   resText,
   workerLabel,
+  decreeText,
+  presenceText,
   type Action,
   type GameConfigInput,
   type GameState,
@@ -43,8 +47,11 @@ import {
   resolveConfig,
 } from '@vampire/core';
 import {
+  BUILDINGS,
+  BUILDING_EFFECTS,
   CHARACTERS,
   COMBAT_TOKENS,
+  LOCATIONS,
   COMBAT_TOKEN_ORDER,
   LOCATION_ORDER,
   PROFESSIONS,
@@ -53,6 +60,11 @@ import {
   CITY_ENTRY,
   PRESTIGE_TRACK,
   TRACK_BOOSTS,
+  PHYSICAL_TOKENS,
+  FORTIFY,
+  REARM,
+  DECREES,
+  type BuildingId,
   type CharacterId,
 } from '@vampire/data';
 import { botSeed } from './index';
@@ -164,11 +176,14 @@ export function renderView(g: AgentGame, s: GameState, seat: number): string {
     const hand = COMBAT_TOKEN_ORDER.filter((t) => p.combatTokens.hand[t] > 0)
       .map((t) => `${COMBAT_TOKENS[t].name}×${p.combatTokens.hand[t]}`)
       .join(', ');
+    const pile = PHYSICAL_TOKENS.filter((t) => p.combatTokens.discard[t] > 0)
+      .map((t) => (COMBAT_TOKENS[t].sharesWith ? 'Манёвр' : COMBAT_TOKENS[t].name))
+      .join(', ');
     out.push(
       `${playerName(i)}${i === seat ? ' (вы)' : ''}: ПО сейчас ${sc?.vp ?? 0}, престиж ${p.prestige}; ` +
         `ресурсы ${p.resources.gold} зол, ${p.resources.blood} кр, ${p.resources.ore} руд; ` +
         `влияние ${REGION_ORDER.map((r) => `${regionName(r)} ${p.influence[r]}/${TRACKS[r].max}`).join(', ')}` +
-        `${p.passed ? '; спасовал' : ''}; жетоны боя в руке: ${hand || 'нет'}` +
+        `${p.passed ? '; спасовал' : ''}; жетоны боя в руке: ${hand || 'нет'}; в сбросе: ${pile || 'нет'}` +
         (p.draftPick.character || p.draftPick.profession
           ? `; взято на драфте: ${[p.draftPick.character && CHARACTERS[p.draftPick.character].name, p.draftPick.profession && PROFESSIONS[p.draftPick.profession].name].filter(Boolean).join(' + ')}`
           : ''),
@@ -199,7 +214,9 @@ export function renderView(g: AgentGame, s: GameState, seat: number): string {
         : '',
       o.blocks.some((b) => b.location === l) ? 'заблокирована' : '',
     ].filter(Boolean);
-    out.push(`${locName(l)}: ${at(1)} / ${at(2)}${notes.length ? ` (${notes.join(', ')})` : ''}`);
+    out.push(
+      `${locName(l)} [${regionName(LOCATIONS[l].region)}]: ${at(1)} / ${at(2)}${notes.length ? ` (${notes.join(', ')})` : ''}`,
+    );
   }
   out.push(
     `Копилка Логова: ${JSON.stringify(o.lair)}. Вход в Город: ${priceText(cityEntryPrice(s))}.`,
@@ -208,13 +225,34 @@ export function renderView(g: AgentGame, s: GameState, seat: number): string {
     `Жетоны первенства: ${REGION_ORDER.map((r) => `${regionName(r)} — ${o.firstToMax[r] === undefined ? 'свободен' : playerName(o.firstToMax[r]!)}`).join(', ')}.`,
   );
   if (o.commissariat) out.push(`Жетон Комиссариата: ${JSON.stringify(o.commissariat)}`);
+  if (o.ruler) {
+    const r = o.ruler;
+    out.push(
+      '',
+      'ПРАВИТЕЛЬ (общий враг: дошёл до 16 очков — проиграли все)',
+      `Очки: ${r.vp} из 16 (+1 в конце каждого раунда, +2 за каждый выигранный им бой). Сила в боях этого раунда: ${REGION_ORDER.map((g) => `${regionName(g)} ${r.strength[g]}`).join(', ')}. Он дерётся в каждом регионе, где есть хоть один игрок; при равной силе побеждает тот, кто был слабее до вскрытия жетонов.`,
+      r.decree
+        ? `Указ раунда: ${DECREES[r.decree].name} — ${decreeText(r.decree)}.${r.presence ? ` Присутствие: ${regionName(r.presence)} — ${presenceText(DECREES[r.decree].presence)}; победитель боя там получает ещё ПО.` : ''}`
+        : 'Указа нет.',
+    );
+  }
+  if (o.phase === 'placement' || o.phase === 'combat') {
+    out.push('', 'СИЛА В БОЯХ РАУНДА (до жетонов: рабочие, жетоны силы, Склепы, Комиссариат)');
+    for (const r of REGION_ORDER) {
+      const st = combatStrengths(s, r);
+      const ruler = o.ruler && st.length ? `; Правитель ${o.ruler.strength[r]}` : '';
+      out.push(
+        `  ${regionName(r)}: ${st.length ? st.map((x) => `${playerName(x.player)}${x.player === seat ? ' (вы)' : ''} ${x.strength}`).join(', ') : 'никого'}${ruler}`,
+      );
+    }
+  }
   out.push('', 'ЗДАНИЯ');
   out.push(
     o.buildings.length
       ? o.buildings
           .map(
             (b) =>
-              `${playerName(b.owner)}: ${buildLabel({ building: b.type, region: b.region, plot: b.plot })}`,
+              `${playerName(b.owner)}: ${buildLabel({ building: b.type, region: b.region, plot: b.plot })}${b.fortified ? ` (укреплено: эффект ×${FORTIFY.multiplier})` : ''}`,
           )
           .join('; ')
       : 'нет',
@@ -267,8 +305,64 @@ export function renderView(g: AgentGame, s: GameState, seat: number): string {
     return out.join('\n');
   }
   out.push('', `РЕШЕНИЕ: ${decisionTitle(o)}`);
-  getLegalActions(s).forEach((a, i) => out.push(`  ${i + 1}. ${actionLabel(o, a)}`));
+  out.push(...optionLines(s, o, seat, getLegalActions(s)));
   return out.join('\n');
+}
+
+/** Эффект здания без укрепления. */
+function buildingEffect(b: BuildingId): string {
+  const e = BUILDING_EFFECTS;
+  switch (b) {
+    case 'crypt':
+      return `+${e.cryptStrength} к силе в бою за каждого своего рабочего в соседней локации`;
+    case 'abbey':
+      return `+${e.abbeyBloodPerDisplacement} кр за каждое вытеснение из соседней локации`;
+    case 'shop':
+      return `+${e.shopGoldPerVisit} зол, когда чужой рабочий приходит в соседнюю локацию`;
+  }
+}
+
+/**
+ * Варианты решения с номерами. Размещение — сгруппировано по рабочему и региону (иначе 40 строк);
+ * стройка — с ценой, приростом престижа и эффектом здания.
+ */
+function optionLines(s: GameState, o: Observation, seat: number, legal: Action[]): string[] {
+  const out: string[] = [];
+  const placeGroups = new Map<string, string[]>();
+  legal.forEach((a, i) => {
+    const n = i + 1;
+    if (a.type === 'place') {
+      const w = o.workers.find((x) => x.id === a.workerId);
+      const key = `${workerLabel(w)} [${a.workerId}] | ${regionName(LOCATIONS[a.location].region)}`;
+      const list = placeGroups.get(key) ?? [];
+      list.push(`${n}=${locName(a.location)} ${a.slot}${a.displace ? ' (вытеснить)' : ''}`);
+      placeGroups.set(key, list);
+      return;
+    }
+    if (a.type === 'build' && a.choice && s.pending?.kind === 'build') {
+      const c = a.choice;
+      const cost = buildCost(s, c, { player: seat, source: s.pending.source });
+      const owned = o.buildings.filter((b) => b.owner === seat && b.type === c.building).length;
+      const prestige = BUILDINGS[c.building].prestige[owned] ?? 0;
+      // У укрепления эффект уже в подписи хода.
+      const effect = c.fortify ? '' : `; эффект: ${buildingEffect(c.building)}`;
+      out.push(
+        `  ${n}. ${actionLabel(o, a)} — цена ${priceText(cost)}, престиж +${prestige}${effect}`,
+      );
+      return;
+    }
+    out.push(`  ${n}. ${actionLabel(o, a)}`);
+  });
+  if (!placeGroups.size) return out;
+  const groups = ['  Размещение: номер=локация слот (--expect "Рудник, слот 1").'];
+  let last = '';
+  for (const [key, list] of placeGroups) {
+    const [worker = '', region = ''] = key.split(' | ');
+    if (worker !== last) groups.push(`  ${worker}:`);
+    last = worker;
+    groups.push(`    ${region}: ${list.join(' · ')}`);
+  }
+  return [...groups, ...out];
 }
 
 /** Подсказки игроку: отметки ПО, вход в Город, бонусы треков, кровь на содержание. */
@@ -289,6 +383,32 @@ function hints(s: GameState, o: Observation, seat: number): string[] {
     `Престиж ${p.prestige}: по 1 ПО на отметках ${PRESTIGE_TRACK.vpMarks.join(', ')}` +
       (nextPrestige !== undefined ? `, до следующей ${nextPrestige - p.prestige}.` : '.'),
   );
+  const rules = o.config.rules;
+  if (rules.tokenLoss === 'winner') {
+    out.push(
+      'Жетоны боя: сыгранный жетон теряет только победитель боя; проигравшие (и все, если победил Правитель или победителя нет) забирают Натиск, Выпад и Щит обратно в руку. Манёвр уходит в сброс всегда.',
+    );
+  }
+  if (rules.tokenRefresh === 'buy') {
+    const d = PHYSICAL_TOKENS.filter((t) => p.combatTokens.discard[t] > 0).length;
+    const price = d > 0 ? REARM.byDiscard[Math.min(d, REARM.byDiscard.length) - 1] : null;
+    out.push(
+      'Бесплатного возврата жетонов нет. В конце раунда (кроме последнего), после содержания, можно выкупить жетоны из своего сброса: цена каждого — по числу жетонов в сбросе на момент выкупа: ' +
+        REARM.byDiscard.map((g, i) => `${i + 1} → ${g > 0 ? `${g} зол` : 'бесплатно'}`).join(', ') +
+        '. Выкупать можно любую часть.' +
+        (price !== null ? ` У вас в сбросе ${d}: сейчас по ${price} зол за жетон.` : ''),
+    );
+  }
+  if (rules.fortify) {
+    out.push(
+      rules.fortifyTokens === 'match'
+        ? 'Укрепление: при постройке можно вложить в здание «свой» жетон из руки (Склеп — Натиск, Аббатство — Щит, Лавка — Выпад). Эффект здания умножается на ' +
+            FORTIFY.multiplier +
+            ' до конца игры, жетон уходит в ' +
+            (rules.fortifyMode === 'discard' ? 'сброс (его можно выкупить).' : 'из игры.')
+        : `Укрепление: при постройке можно вложить в здание жетон из руки: эффект здания ×${FORTIFY.multiplier}.`,
+    );
+  }
   const aristocrat = o.workers.some((w) => w.owner === seat && w.profession === 'aristocrat');
   out.push(
     `Вход в Город сейчас ${priceText(cityEntryPrice(s))} (всего не больше ${CITY_ENTRY.max})` +
@@ -296,7 +416,8 @@ function hints(s: GameState, o: Observation, seat: number): string[] {
   );
   for (const r of REGION_ORDER) {
     const at = TRACKS[r].cityEntryRaiseAt;
-    if (at === null || o.cityEntryRaisedRegions.includes(r)) continue;
+    // При Правителе вход в Город от влияния не дорожает (OQ-67).
+    if (o.ruler || at === null || o.cityEntryRaisedRegions.includes(r)) continue;
     out.push(
       `Первый, кто дойдёт до ${at} влияния в регионе ${regionName(r)} (вы тоже), поднимет вход в Город на ${CITY_ENTRY.raiseStep}${o.config.rules.cityEntryResource === 'mixed' ? ' зол' : ''}.`,
     );

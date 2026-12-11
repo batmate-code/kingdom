@@ -19,7 +19,7 @@ describe('determinize', () => {
     s = moveWorker(s, 'p1w0', { kind: 'slot', location: 'witchCircle', slot: 1 });
     while (s.pending?.kind === 'placement') s = act(s, { type: 'pass' });
     const first = s.pending?.player ?? 0;
-    s = act(s, { type: 'combatToken', token: 'massacre' });
+    s = act(s, { type: 'combatToken', token: 'plus2' });
     const other = first === 0 ? 1 : 0;
     const d = determinize(getObservation(s, other), 5);
     const guess = d.combat?.plays[0]?.token;

@@ -53,6 +53,13 @@ export const WEIGHTS = {
   combatSharpness: 1.2,
   /** Вероятность победы без соперников. */
   combatUncontested: 0.95,
+  /**
+   * Правитель (OQ-67): у порога его очков все проиграют. За каждое очко ближе rulerPressureWindow
+   * к порогу оценка снижается на rulerPressure; победа Правителя — rulerWonPenalty.
+   */
+  rulerPressure: 0.5,
+  rulerPressureWindow: 6,
+  rulerWonPenalty: 50,
 
   /** Будущая ценность зданий за весь остаток партии. */
   building: { crypt: 0.3, abbey: 0.3, shop: 0.5 },
@@ -91,8 +98,26 @@ export const WEIGHTS = {
   prestigeVp: 0.22,
   /** Рабочий в запасе во время размещения: ценность будущего хода. */
   reserveWorker: 0.25,
-  /** Жетон боя в руке: за единицу силы. */
-  combatTokenStrength: 0.05,
+  /** Планировать жетоны боя по боям раунда (выключено — прежний бот heuristic-v6). */
+  tokenPlanner: true,
+  /** Жетон боя, сбереженный на следующий раунд цикла: ПО за единицу силы. */
+  combatTokenStrength: 0.25,
+  /** Сколько «единиц силы» стоит сбереженный жетон каждого вида. */
+  tokenHoldUnits: {
+    decoy: 0,
+    thrust: 3,
+    plus2: 2,
+    shield: 1,
+    // Манёвр — один жетон: его ценность записана на Подкрепление.
+    retreat: 0,
+    reinforce: 2,
+  },
+  /** Вероятность, что Щит соперника поймает Подкрепление (если у кого-то он в руке). */
+  reinforceAmbushRisk: 0.3,
+  /** Вероятность, что Выпад погаснет от чужого Выпада (если у кого-то он в руке). */
+  plus2CancelRisk: 0.3,
+  /** Вероятность, что Натиск погаснет от чужого Щита (если у кого-то он в руке). */
+  thrustShieldRisk: 0.3,
 
   /** Оценка относительно соперников: вес сильнейшего и среднего соперника. */
   versusBest: 0.5,
@@ -108,6 +133,14 @@ export const WEIGHTS_PREV: Weights = {
   ...WEIGHTS,
   resource: { ...WEIGHTS.resource, ore: 4 },
   buildingChain: 0,
+};
+
+/** Шестая версия: без планирования жетонов боя, рука — плоская ценность (до 11.12). */
+export const WEIGHTS_V6: Weights = {
+  ...WEIGHTS,
+  tokenPlanner: false,
+  combatTokenStrength: 0.05,
+  tokenHoldUnits: { decoy: 0, thrust: 3, plus2: 2, shield: 1, retreat: 0, reinforce: 0 },
 };
 
 /** Эксперимент: Аристократ ценится по цене входа в Город (слабее, см. aristocratEntryShare). */

@@ -32,7 +32,12 @@ export function startUpkeep(c: Ctx): void {
       }
     }
   }
-  d.tasks.unshift(...tasks, { t: 'finishRound' });
+  // Эксперимент «Арсенал» (И1): после содержания — перезарядка жетонов боя по очереди хода.
+  const rearm: Task[] =
+    d.config.rules.tokenRefresh === 'buy'
+      ? turnOrder(d).map((player): Task => ({ t: 'askRearm', player }))
+      : [];
+  d.tasks.unshift(...tasks, ...rearm, { t: 'finishRound' });
 }
 
 export function upkeepOptions(

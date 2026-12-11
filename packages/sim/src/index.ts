@@ -41,6 +41,12 @@ export interface GameResult {
   scores: PlayerScore[];
   /** Игроки на первом месте (несколько — ничья). */
   winners: number[];
+  /** Правитель дошёл до порога — все проиграли (winners пуст). */
+  rulerWon: boolean;
+  /** Очки Правителя в конце партии (null — без Правителя). */
+  rulerVp: number | null;
+  /** Последний сыгранный раунд. */
+  round: number;
   error: string | null;
   /** Есть только у партий с ошибкой. */
   record?: GameRecord;
@@ -127,7 +133,10 @@ export function playWithBots(
     actions: actions.length,
     ms: performance.now() - started,
     scores,
-    winners: scores.filter((s) => s.rank === 1).map((s) => s.player),
+    winners: state?.ruler?.won ? [] : scores.filter((s) => s.rank === 1).map((s) => s.player),
+    rulerWon: state?.ruler?.won ?? false,
+    rulerVp: state?.ruler?.vp ?? null,
+    round: state?.round ?? 0,
     error,
   };
   if (collector && state && !error) result.stats = collector.finish(state);
@@ -181,6 +190,10 @@ export interface SimulationSummary {
   winRateBySeat: number[];
   avgVp: number;
   avgActions: number;
+  /** Доля партий, выигранных Правителем, его средние очки и средний раунд его победы. */
+  rulerWinRate: number;
+  avgRulerVp: number;
+  avgRulerWinRound: number;
 }
 
 /** Прогнать N партий подряд: seed партии = baseSeed + номер. */
@@ -218,6 +231,7 @@ export function runSimulation(opts: SimulationOptions): {
 export function summarize(results: readonly GameResult[], seats: number): SimulationSummary {
   const ok = results.filter((r) => !r.error);
   const wins = Array.from({ length: seats }, () => 0);
+  const rulerWins = ok.filter((r) => r.rulerWon);
   let vp = 0;
   for (const r of ok) {
     for (const w of r.winners) wins[w] = (wins[w] ?? 0) + 1 / r.winners.length;
@@ -231,6 +245,11 @@ export function summarize(results: readonly GameResult[], seats: number): Simula
     winRateBySeat: wins.map((w) => (ok.length ? w / ok.length : 0)),
     avgVp: ok.length ? vp / ok.length : 0,
     avgActions: ok.length ? ok.reduce((s, r) => s + r.actions, 0) / ok.length : 0,
+    rulerWinRate: ok.length ? rulerWins.length / ok.length : 0,
+    avgRulerVp: ok.length ? ok.reduce((s, r) => s + (r.rulerVp ?? 0), 0) / ok.length : 0,
+    avgRulerWinRound: rulerWins.length
+      ? rulerWins.reduce((s, r) => s + r.round, 0) / rulerWins.length
+      : 0,
   };
 }
 

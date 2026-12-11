@@ -21,8 +21,8 @@ describe('Симулятор', () => {
 
   it('Партия детерминирована: те же config, seed и боты — тот же счёт и столько же ходов', () => {
     const bots = ['random', 'random-grouped', 'random'];
-    const a = playRecordedGame({ playerCount: 3 }, 5, bots);
-    const b = playRecordedGame({ playerCount: 3 }, 5, bots);
+    const a = playRecordedGame({ playerCount: 3, rules: { ruler: false } }, 5, bots);
+    const b = playRecordedGame({ playerCount: 3, rules: { ruler: false } }, 5, bots);
     expect(a.error).toBeNull();
     expect(a.scores).toHaveLength(3);
     expect(a.winners.length).toBeGreaterThan(0);
@@ -53,6 +53,8 @@ describe('Симулятор', () => {
       games: 5,
       bots: ['random', 'random'],
       baseSeed: 10,
+      // Случайные боты почти всегда проигрывают Правителю (все проиграли) — победители нужны сводке.
+      rules: { ruler: false },
     });
     expect(summary.games).toBe(5);
     expect(summary.errors).toBe(0);
@@ -71,7 +73,16 @@ describe('Симулятор', () => {
   });
 
   it('Сводка: ничья делит победу поровну, партии с ошибкой не считаются', () => {
-    const base = { playerCount: 2, bots: ['x', 'y'], actions: 1, ms: 1, scores: [] };
+    const base = {
+      playerCount: 2,
+      bots: ['x', 'y'],
+      actions: 1,
+      ms: 1,
+      scores: [],
+      rulerWon: false,
+      rulerVp: null,
+      round: 6,
+    };
     const results: GameResult[] = [
       { ...base, seed: 1, winners: [0, 1], error: null },
       { ...base, seed: 2, winners: [0], error: null },
@@ -92,9 +103,26 @@ describe('Симулятор', () => {
         ms: 0,
         scores: [],
         winners: [],
+        rulerWon: false,
+        rulerVp: null,
+        round: 0,
         error: 'плохо, "очень"',
       },
     ]);
     expect(csv.split('\n')[1]).toContain('"плохо, ""очень"""');
+  });
+
+  it('Сводка: победа Правителя — доля партий, очки и раунд (п. 90)', () => {
+    const base = { playerCount: 2, bots: ['x', 'y'], actions: 1, ms: 1, scores: [], seed: 1 };
+    const s = summarize(
+      [
+        { ...base, winners: [], rulerWon: true, rulerVp: 18, round: 4, error: null },
+        { ...base, winners: [0], rulerWon: false, rulerVp: 12, round: 6, error: null },
+      ],
+      2,
+    );
+    expect(s.rulerWinRate).toBe(0.5);
+    expect(s.avgRulerVp).toBe(15);
+    expect(s.avgRulerWinRound).toBe(4);
   });
 });

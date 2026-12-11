@@ -5,6 +5,7 @@ import {
   PROFESSIONS,
   SLOT_CAPACITY,
   type LocationId,
+  type Resources,
   type SlotIndex,
 } from '@vampire/data';
 import { busyWorkerIds, distinctWorkers, getWorker, reserveWorkers, workersAt } from './board';
@@ -12,6 +13,7 @@ import { onDisplaced, onVisit } from './buildings';
 import { onCharacterDisplaced } from './characters';
 import type { Ctx } from './context';
 import { canAfford, changeResources, cityEntryPrice, pay } from './economy';
+import { curfew, presenceToll, witchHuntClosed } from './ruler';
 import type { Action, EffectStep, GameState, PlayerId, Task, Worker } from './types';
 
 // Циклический импорт placement ↔ characters безопасен: на верхнем уровне модулей нет вызовов.
@@ -25,6 +27,27 @@ function paysCityEntry(w: Worker): boolean {
   return !(w.profession !== null && PROFESSIONS[w.profession].freeCityEntry);
 }
 
+/** Плата за размещение: вход в Город (кроме бесплатного входа) и пошлина присутствия Правителя. */
+function entryPrice(
+  state: GameState,
+  worker: Worker,
+  location: LocationId,
+  freeEntry: boolean,
+): Partial<Resources> {
+  const region = LOCATIONS[location].region;
+  const price: Partial<Resources> =
+    !freeEntry && region === 'city' && paysCityEntry(worker)
+      ? { ...cityEntryPrice(state, worker.owner) }
+      : {};
+  for (const [r, v] of Object.entries(presenceToll(state, region, worker.owner) ?? {}) as [
+    keyof Resources,
+    number,
+  ][]) {
+    price[r] = (price[r] ?? 0) + v;
+  }
+  return price;
+}
+
 /** Может ли рабочий, вставая во второй слот, вытеснить рабочих первого слота. */
 function canDisplace(
   state: GameState,
@@ -33,7 +56,7 @@ function canDisplace(
   occupants: readonly Worker[],
   location: LocationId,
 ): boolean {
-  if (occupants.length === 0) return false;
+  if (occupants.length === 0 || curfew(state)) return false;
   const tokens = state.locations[location].professionTokens;
   if (worker.profession === null || !tokens.includes(worker.profession)) return false;
   const busy = busyWorkerIds(state);
@@ -48,7 +71,7 @@ function canDisplace(
 }
 
 export function isBlocked(state: GameState, location: LocationId): boolean {
-  return state.blocks.some((b) => b.location === location);
+  return witchHuntClosed(state, location) || state.blocks.some((b) => b.location === location);
 }
 
 /**
@@ -66,14 +89,7 @@ export function placementsFor(
   for (const worker of distinctWorkers(workers)) {
     for (const location of LOCATION_ORDER) {
       if (isBlocked(state, location)) continue;
-      if (
-        !freeEntry &&
-        LOCATIONS[location].region === 'city' &&
-        paysCityEntry(worker) &&
-        !canAfford(state, player, cityEntryPrice(state))
-      ) {
-        continue;
-      }
+      if (!canAfford(state, player, entryPrice(state, worker, location, freeEntry))) continue;
       const slot1 = workersAt(state, location, 1);
       const slot2 = workersAt(state, location, 2);
       const base = { workerId: worker.id, location } as const;
@@ -152,10 +168,13 @@ export function applyPlace(
 
   // Вход в Город платят и при размещении Комиссаром (автор 24.11).
   if (def.region === 'city' && paysCityEntry(worker)) {
-    const price = cityEntryPrice(d);
+    const price = cityEntryPrice(d, player);
     pay(c, player, price, 'cityEntry');
     c.events.push({ type: 'cityEntryPaid', player, price });
   }
+  // Пошлина за рабочего в регионе присутствия Правителя (п. 105).
+  const toll = presenceToll(d, def.region, player);
+  if (toll) pay(c, player, toll, 'presenceToll');
   // Копилка Логова не растёт, если кто-то занял его второй слот (ответ автора, 22.11).
   if (a.location === 'lair' && a.slot === 2) d.lair.slot2Taken = true;
 

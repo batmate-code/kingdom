@@ -1,4 +1,3 @@
-import { combatTokenCount } from './combat';
 import { characterDeck } from './config';
 import {
   BUILDING_ORDER,
@@ -15,6 +14,7 @@ import {
   TRACKS,
   type CharacterId,
   type ResourceId,
+  COMBAT_TOKENS,
 } from '@vampire/data';
 import { workersAt } from './board';
 import type { GameState } from './types';
@@ -38,10 +38,11 @@ export function findInvariantViolations(state: GameState): string[] {
     // Жетоны боя: каждый из набора либо в руке, либо в сбросе.
     for (const t of COMBAT_TOKEN_ORDER) {
       const { hand, discard } = p.combatTokens;
+      const invested = p.combatTokens.invested?.[t] ?? 0;
       if (
         hand[t] < 0 ||
         discard[t] < 0 ||
-        hand[t] + discard[t] !== combatTokenCount(state.config.rules, t)
+        hand[t] + discard[t] + invested !== COMBAT_TOKENS[t].count
       ) {
         errors.push(`игрок ${i}: жетонов боя ${t} в руке ${hand[t]}, в сбросе ${discard[t]}`);
       }
@@ -118,6 +119,13 @@ export function findInvariantViolations(state: GameState): string[] {
       const n = profs.filter((x) => x === prof).length;
       if (n !== DRAFT_BY_PLAYERS.copiesPerProfession)
         errors.push(`жетонов профессии ${prof}: ${n}`);
+    }
+  }
+  const ruler = state.ruler;
+  if (ruler) {
+    if (!Number.isInteger(ruler.vp) || ruler.vp < 0) errors.push(`очки Правителя ${ruler.vp}`);
+    for (const r of REGION_ORDER) {
+      if (!(ruler.strength[r] >= 0)) errors.push(`сила Правителя ${r}: ${ruler.strength[r]}`);
     }
   }
   if (state.round < 1 || state.round > state.config.rounds) errors.push(`раунд ${state.round}`);

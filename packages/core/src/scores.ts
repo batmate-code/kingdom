@@ -12,6 +12,8 @@ export interface PlayerScore {
   influenceVp: number;
   /** ПО за жетоны первенства. */
   firstVp: number;
+  /** ПО за 1-е место в регионе присутствия Правителя (п. 106). */
+  presenceVp: number;
   prestige: number;
   /** Место после тай-брейка: 1 — победитель; при полной ничьей места совпадают. */
   rank: number;
@@ -36,10 +38,11 @@ export function getScores(state: GameState): PlayerScore[] {
     const firstVp = REGION_ORDER.filter((r) => state.firstToMax[r] === player).length;
     return {
       player,
-      vp: prestigeVp + influenceVp + firstVp,
+      vp: prestigeVp + influenceVp + firstVp + p.presenceVp,
       prestigeVp,
       influenceVp,
       firstVp,
+      presenceVp: p.presenceVp,
       prestige: p.prestige,
       rank: 0,
     };

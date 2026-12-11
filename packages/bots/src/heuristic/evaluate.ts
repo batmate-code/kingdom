@@ -1,20 +1,33 @@
 import {
   cityEntryPrice,
+  presencePenalty,
+  presenceWinVp,
   combatStrengths,
   getScores,
   type GameState,
   type PlayerId,
   type Phase,
+  type Worker,
 } from '@vampire/core';
 import {
+  BASE_WORKER_STRENGTH,
   BUILDINGS,
   BUILDING_ORDER,
   CHARACTERS,
+  COMBAT_TOKENS,
+  COMBAT_TOKEN_ORDER,
+  COMBAT_TOKENS_REFRESH_EVERY,
+  FORTIFY,
+  LOCATIONS,
+  PROFESSIONS,
   PRESTIGE_TRACK,
   REGION_ORDER,
+  RULER,
   TRACKS,
   UPKEEP_TIERS,
   type CharacterId,
+  type CombatTokenId,
+  type RegionId,
   type Resources,
 } from '@vampire/data';
 import { CHARACTER_EFFECT_VP } from './characterValues';
@@ -73,6 +86,168 @@ function resourceValue(r: Resources, bloodNeed: number, w: Weights): number {
 /** Вероятность победы в бою по разнице сил. */
 function winChance(diff: number, w: Weights): number {
   return 1 / (1 + Math.exp(-w.combatSharpness * diff));
+}
+
+/** Ценность жетонов, оставленных на следующий раунд цикла (в единицах силы). */
+function holdValue(hand: Record<CombatTokenId, number>, w: Weights): number {
+  let units = 0;
+  for (const t of COMBAT_TOKEN_ORDER) units += hand[t] * w.tokenHoldUnits[t];
+  return units * w.combatTokenStrength;
+}
+
+function workerStrength(wk: Worker): number {
+  return wk.profession ? PROFESSIONS[wk.profession].combatStrength : BASE_WORKER_STRENGTH;
+}
+
+function workerRegion(wk: Worker): RegionId | null {
+  const pos = wk.position;
+  if (pos.kind === 'slot') return LOCATIONS[pos.location].region;
+  return pos.kind === 'starSpot' ? pos.region : null;
+}
+
+/** Жетоны, которые планировщик раздаёт по боям раунда (остальные только берегутся). */
+const PLAN_TOKENS = ['thrust', 'plus2', 'shield', 'reinforce'] as const;
+
+/** Жетон уходит из руки; Манёвр — вместе со вторым вариантом (п. 116). */
+function spend(hand: Record<CombatTokenId, number>, t: CombatTokenId): void {
+  hand[t] -= 1;
+  const shared = COMBAT_TOKENS[t].sharesWith;
+  if (shared) hand[shared] -= 1;
+}
+
+/**
+ * Бои раунда впереди с учётом своих жетонов: по одному жетону каждого вида на весь цикл, поэтому
+ * перебираем, какой жетон в какой бой положить (или сберечь). Подкрепление приводит всех своих
+ * рабочих из других регионов — в остальных боях раунда игрок тогда не участвует. Жетоны,
+ * не положенные в этом раунде, ценны, только если рука не возвращается в конце раунда.
+ */
+function battlePlanValue(state: GameState, player: PlayerId, w: Weights): number {
+  const p = state.players[player];
+  if (!p) return 0;
+  const hand = { ...p.combatTokens.hand };
+  const combat = state.combat;
+  const regions = REGION_ORDER.filter((r) => !(r in state.combatWinners));
+  const own = state.workers.filter((wk) => wk.owner === player);
+  const rivalHas = (t: CombatTokenId) =>
+    state.players.some((o, i) => i !== player && o.combatTokens.hand[t] > 0);
+  const shieldRisk = rivalHas('shield') ? w.reinforceAmbushRisk : 0;
+  const thrustRisk = rivalHas('shield') ? w.thrustShieldRisk : 0;
+  const plus2Risk = rivalHas('plus2') ? w.plus2CancelRisk : 0;
+  const rivalReinforce = rivalHas('reinforce')
+    ? w.reinforceAmbushRisk * w.tokenHoldUnits.reinforce
+    : 0;
+  // Щит даёт силу, только если сломал Натиск или Манёвр соперника.
+  const shieldHit = Math.min(
+    1,
+    (rivalHas('thrust') ? w.thrustShieldRisk : 0) +
+      (rivalHas('reinforce') ? w.reinforceAmbushRisk : 0),
+  );
+
+  interface Battle {
+    region: RegionId;
+    mine: number | null;
+    rival: number | null;
+    presence: number;
+    /** Жетон уже положен в идущем бою (до вскрытия). */
+    fixed: CombatTokenId | null;
+  }
+  const battles: Battle[] = regions.map((region) => {
+    const strengths = combatStrengths(state, region);
+    const mine = strengths.find((s) => s.player === player)?.strength ?? null;
+    const rivals = [
+      ...strengths.filter((s) => s.player !== player).map((s) => s.strength),
+      ...(state.ruler ? [state.ruler.strength[region]] : []),
+    ];
+    const played =
+      combat?.region === region && !combat.revealed
+        ? (combat.plays.find((x) => x.player === player)?.token ?? null)
+        : null;
+    if (played) spend(hand, played);
+    return {
+      region,
+      mine,
+      rival: rivals.length > 0 ? Math.max(...rivals) : null,
+      presence:
+        state.ruler?.presence === region ? presenceWinVp(presencePenalty(state, region)) : 0,
+      fixed: played,
+    };
+  });
+  const elsewhere = (region: RegionId) =>
+    own.reduce((s, wk) => {
+      const at = workerRegion(wk);
+      return at !== null && at !== region ? s + workerStrength(wk) : s;
+    }, 0);
+  const bonus = (b: Battle, t: CombatTokenId | null): number => {
+    if (t === 'thrust') return COMBAT_TOKENS.thrust.strength * (1 - thrustRisk);
+    if (t === 'plus2') return COMBAT_TOKENS.plus2.strength * (1 - plus2Risk);
+    if (t === 'reinforce') return elsewhere(b.region) * (1 - shieldRisk);
+    // Щит: сила — если что-то сломал; ещё ценен тем, что пойманное Подкрепление уходит с поля.
+    if (t === 'shield') return COMBAT_TOKENS.shield.strength * shieldHit + rivalReinforce;
+    return t ? COMBAT_TOKENS[t].strength : 0;
+  };
+  const rawChance = (b: Battle, t: CombatTokenId | null): number => {
+    if (b.mine === null || t === 'retreat') return 0;
+    const mine = b.mine + bonus(b, t);
+    return b.rival === null ? w.combatUncontested : winChance(mine - b.rival, w);
+  };
+  const chanceOf = (b: Battle, t: CombatTokenId | null): number =>
+    rawChance(b, t) * (w.combatWinValue + b.presence);
+  // Эксперимент «Арсенал»: в режиме buy рука не возвращается сама — несыгранное ценно всегда.
+  const rules = state.config.rules;
+  const refresh = rules.tokenRefresh === 'cycle' && state.round % COMBAT_TOKENS_REFRESH_EVERY === 0;
+  // И2: проигравший забирает Натиск, Выпад и Щит обратно — жетон теряется только при победе.
+  const keepsOnLoss = rules.tokenLoss === 'winner';
+  // Прежний бот (heuristic-v6): бои без жетонов, рука — плоская ценность.
+  if (!w.tokenPlanner) {
+    return battles.reduce((s, b) => s + chanceOf(b, null), 0) + holdValue(p.combatTokens.hand, w);
+  }
+
+  let best = -Infinity;
+  const plan: (CombatTokenId | null)[] = battles.map((b) => b.fixed);
+  const walk = (k: number): void => {
+    if (k === battles.length) {
+      const reinforced = plan.indexOf('reinforce');
+      let v = 0;
+      battles.forEach((b, i) => {
+        // Подкрепление увело рабочих: в других боях раунда игрок не участвует.
+        if (reinforced >= 0 && reinforced !== i && b.fixed === null) return;
+        v += chanceOf(b, plan[i] ?? null);
+      });
+      if (!refresh) {
+        const left = { ...hand };
+        plan.forEach((t, i) => {
+          if (t && battles[i]?.fixed === null) spend(left, t);
+        });
+        v += holdValue(left, w);
+        if (keepsOnLoss) {
+          plan.forEach((t, i) => {
+            const b = battles[i];
+            if (!t || !b || COMBAT_TOKENS[t].sharesWith || t === 'decoy') return;
+            v += (1 - rawChance(b, t)) * w.tokenHoldUnits[t] * w.combatTokenStrength;
+          });
+        }
+      }
+      best = Math.max(best, v);
+      return;
+    }
+    const b = battles[k] as Battle;
+    if (b.fixed !== null) return walk(k + 1);
+    plan[k] = null;
+    walk(k + 1);
+    if (b.mine === null) return;
+    for (const t of PLAN_TOKENS) {
+      if (hand[t] - plan.filter((x, i) => i !== k && x === t).length <= 0) continue;
+      plan[k] = t;
+      walk(k + 1);
+    }
+    plan[k] = null;
+  };
+  // Уже положенный, но не вскрытый жетон считается как положенный.
+  battles.forEach((b, i) => {
+    if (b.fixed) plan[i] = b.fixed;
+  });
+  walk(0);
+  return Number.isFinite(best) ? best : 0;
 }
 
 /** Абсолютная ценность позиции игрока в «ПО». */
@@ -137,7 +312,7 @@ export function playerValue(state: GameState, player: PlayerId, w: Weights = WEI
   const marginalBlood = p.resources.blood > bloodNeed + w.bloodReserve ? w.bloodSurplus : 1;
   const bloodVp = w.resource.blood * w.goldToVp * marginalBlood;
   // Аристократ экономит вход в Город: доля текущей цены (в «золоте») за раунд.
-  const entry = cityEntryPrice(state);
+  const entry = cityEntryPrice(state, player);
   const entryGold = (entry.gold ?? 0) * w.resource.gold + (entry.blood ?? 0) * w.resource.blood;
   const aristocratBonus = w.aristocratEntryShare * entryGold * w.goldToVp;
   for (const worker of own) {
@@ -188,25 +363,18 @@ export function playerValue(state: GameState, player: PlayerId, w: Weights = WEI
     }
   }
 
-  // Бои этого раунда, которые ещё впереди.
+  // Бои этого раунда, которые ещё впереди, и жетоны боя в руке.
   if (state.phase === 'placement' || state.phase === 'combat') {
-    for (const region of REGION_ORDER) {
-      if (region in state.combatWinners) continue;
-      const strengths = combatStrengths(state, region);
-      const mine = strengths.find((s) => s.player === player);
-      if (!mine) continue;
-      const rivals = strengths.filter((s) => s.player !== player);
-      const chance =
-        rivals.length === 0
-          ? w.combatUncontested
-          : winChance(mine.strength - Math.max(...rivals.map((s) => s.strength)), w);
-      value += chance * w.combatWinValue;
-    }
+    value += battlePlanValue(state, player, w);
+  } else {
+    value += holdValue(p.combatTokens.hand, w);
   }
 
   // Здания приносят пользу до конца партии.
   for (const b of state.buildings) {
-    if (b.owner === player) value += w.building[b.type] * future;
+    // Т1: укреплённое здание работает вдвое сильнее.
+    if (b.owner === player)
+      value += w.building[b.type] * future * (b.fortified ? FORTIFY.multiplier : 1);
   }
   // Начатая цепочка зданий обещает престиж следующего здания того же типа.
   if (w.buildingChain > 0) {
@@ -223,19 +391,22 @@ export function playerValue(state: GameState, player: PlayerId, w: Weights = WEI
     value += own.filter((w) => w.position.kind === 'reserve').length * w.reserveWorker;
   }
 
-  // Жетоны боя в руке.
-  const hand = p.combatTokens.hand;
-  value += (hand.attack + 2 * hand.massacre + hand.defense) * w.combatTokenStrength;
   return value;
 }
 
 /** Оценка для игрока: своя ценность против сильнейшего и среднего соперника. */
 export function evaluate(state: GameState, player: PlayerId, w: Weights = WEIGHTS): number {
+  // Победа Правителя — проигрыш всех; у порога его очки дороги каждому.
+  const ruler = state.ruler;
+  if (ruler?.won) return -w.rulerWonPenalty;
+  const pressure = ruler
+    ? Math.max(0, ruler.vp - (RULER.vpTarget - w.rulerPressureWindow)) * w.rulerPressure
+    : 0;
   const values = state.players.map((_, i) => playerValue(state, i, w));
   const mine = values[player] ?? 0;
   const rivals = values.filter((_, i) => i !== player);
-  if (rivals.length === 0) return mine;
+  if (rivals.length === 0) return mine - pressure;
   const best = Math.max(...rivals);
   const mean = rivals.reduce((a, b) => a + b, 0) / rivals.length;
-  return mine - w.versusBest * best - w.versusMean * mean;
+  return mine - w.versusBest * best - w.versusMean * mean - pressure;
 }

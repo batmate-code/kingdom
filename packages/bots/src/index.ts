@@ -8,6 +8,7 @@ import {
   WEIGHTS_V5,
   WEIGHTS_ARISTO,
   WEIGHTS_PREV,
+  WEIGHTS_V6,
 } from './heuristic/weights';
 import { createGroupedRandomBot, createRandomBot } from './random';
 
@@ -49,5 +50,6 @@ export const BOT_FACTORIES: Readonly<Record<string, (seed: number) => Bot>> = {
   'heuristic-v4': (seed) => createHeuristicBot(seed, WEIGHTS_V4, 'heuristic-v4'),
   'heuristic-shortage': (seed) => createHeuristicBot(seed, WEIGHTS_V5, 'heuristic-shortage'),
   'heuristic-v5': (seed) => createHeuristicBot(seed, WEIGHTS_PREV, 'heuristic-v5'),
+  'heuristic-v6': (seed) => createHeuristicBot(seed, WEIGHTS_V6, 'heuristic-v6'),
   'heuristic-aristo': (seed) => createHeuristicBot(seed, WEIGHTS_ARISTO, 'heuristic-aristo'),
 };

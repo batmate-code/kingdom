@@ -1,6 +1,6 @@
-import { getLegalActions, type GameState } from '@vampire/core';
+import { ARSENAL_RULES, getLegalActions, type GameState } from '@vampire/core';
 import { describe, expect, it } from 'vitest';
-import { DONE, stepOptions } from './choiceSteps';
+import { DONE, NO_FORTIFY, stepOptions } from './choiceSteps';
 import { useGame } from './store';
 
 /** Партия, где игрок 0 стоит в первом слоте Канцелярии с запасом золота. */
@@ -66,5 +66,21 @@ describe('Окно выбора: шаги вложенного выбора', ()
     const first = stepOptions(s, legal, []).map((o) => o.label);
     expect(first.some((l) => l === 'Лес')).toBe(false);
     expect(stepOptions(s, legal, [first[0]!]).map((o) => o.label)).toContain('Лес');
+  });
+
+  it('Арсенал: постройка, затем «укрепить жетоном» или «без укрепления» с эффектом здания', () => {
+    useGame.getState().start(['human', 'human', 'human'], 3, ARSENAL_RULES);
+    const s = structuredClone(useGame.getState().state!) as GameState;
+    s.players[0]!.resources = { gold: 10, blood: 0, ore: 0 };
+    s.pending = { kind: 'build', player: 0, source: { kind: 'chancery' } };
+    const legal = getLegalActions(s).filter(
+      (a) => a.type === 'build' && a.choice?.building === 'crypt' && !a.choice.surcharge,
+    );
+    const first = stepOptions(s, legal, []);
+    const place = first[0]!;
+    expect(place.action).toBeNull();
+    const second = stepOptions(s, legal, [place.label]).map((o) => o.label);
+    expect(second).toContain(NO_FORTIFY);
+    expect(second.some((l) => l.startsWith('Укрепить жетоном «Натиск»: +2 к силе'))).toBe(true);
   });
 });

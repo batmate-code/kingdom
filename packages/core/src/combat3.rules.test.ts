@@ -81,7 +81,7 @@ describe('Жетоны боя (Бой, порядок для каждого ре
     });
     while (s.pending?.kind === 'placement') s = act(s, { type: 'pass' });
     expect(s.pending).toEqual({ kind: 'combatToken', player: 1, region: 'forest' });
-    s = act(s, { type: 'combatToken', token: 'attack' });
+    s = act(s, { type: 'combatToken', token: 'plus2' });
     expect(s.pending).toEqual({ kind: 'combatToken', player: 0, region: 'forest' });
   });
 
@@ -90,67 +90,145 @@ describe('Жетоны боя (Бой, порядок для каждого ре
       d.firstPlayer = 0;
     });
     while (s.pending?.kind === 'placement') s = act(s, { type: 'pass' });
-    s = act(s, { type: 'combatToken', token: 'massacre' });
+    s = act(s, { type: 'combatToken', token: 'plus2' });
     expect(getObservation(s, 1).combat?.plays).toEqual([{ player: 0, token: null }]);
-    expect(getObservation(s, 0).combat?.plays).toEqual([{ player: 0, token: 'massacre' }]);
-    expect(s.players[0]?.combatTokens.hand.massacre).toBe(1);
+    expect(getObservation(s, 0).combat?.plays).toEqual([{ player: 0, token: 'plus2' }]);
+    expect(s.players[0]?.combatTokens.hand.plus2).toBe(1);
     const log: GameEvent[] = [];
     s = act(s, { type: 'combatToken', token: 'decoy' }, log);
     expect(log).toContainEqual({
       type: 'combatTokensRevealed',
       region: 'forest',
       plays: [
-        { player: 0, token: 'massacre' },
+        { player: 0, token: 'plus2' },
         { player: 1, token: 'decoy' },
       ],
     });
-    expect(s.players[0]?.combatTokens.hand.massacre).toBe(0);
-    expect(s.players[0]?.combatTokens.discard.massacre).toBe(1);
+    expect(s.players[0]?.combatTokens.hand.plus2).toBe(0);
+    expect(s.players[0]?.combatTokens.discard.plus2).toBe(1);
+    // Автор 11.12, п. 113: Пустышка возвращается в руку сразу после боя.
+    expect(s.players[1]?.combatTokens.hand.decoy).toBe(1);
+    expect(s.players[1]?.combatTokens.discard.decoy).toBe(0);
   });
 
-  it('Атака +1, Резня +2', () => {
+  it('Натиск +3 бьёт Выпад +2 (п. 116)', () => {
     const log: GameEvent[] = [];
-    fight(duel(), { tokens: { '0:forest': 'attack', '1:forest': 'massacre' } }, log);
+    fight(duel(), { tokens: { '0:forest': 'thrust', '1:forest': 'plus2' } }, log);
     expect(combatIn(log, 'forest')?.strengths).toEqual([
-      { player: 0, strength: 2, workers: 1 },
+      { player: 0, strength: 4, workers: 1 },
       { player: 1, strength: 3, workers: 1 },
     ]);
+    expect(combatIn(log, 'forest')?.winner).toBe(0);
+  });
+
+  it('Щит гасит Натиск соперника и получает +1, Выпад бьёт Щит (п. 116)', () => {
+    const s = moveWorker(duel(), 'p2w0', at('lair'));
+    const log: GameEvent[] = [];
+    fight(s, { tokens: { '0:forest': 'thrust', '1:forest': 'shield', '2:forest': 'plus2' } }, log);
+    expect(combatIn(log, 'forest')?.strengths.map((x) => x.strength)).toEqual([1, 2, 3]);
+    expect(combatIn(log, 'forest')?.winner).toBe(2);
+  });
+
+  it('Выпад гаснет от чужого Выпада (п. 116)', () => {
+    const log: GameEvent[] = [];
+    fight(duel(), { tokens: { '0:forest': 'plus2', '1:forest': 'plus2' } }, log);
+    expect(combatIn(log, 'forest')?.strengths.map((x) => x.strength)).toEqual([1, 1]);
+    expect(combatIn(log, 'forest')?.winner).toBeNull();
+  });
+
+  it('Ничья: побеждает тот, кто был слабее до вскрытия жетонов (п. 115)', () => {
+    const s = moveWorker(duel(), 'p0w1', at('lair'));
+    const log: GameEvent[] = [];
+    // 2 против 1; Натиск гаснет, Щит получает +1: 2 против 2 — побеждает p1, он был слабее.
+    fight(s, { tokens: { '0:forest': 'thrust', '1:forest': 'shield' } }, log);
+    expect(combatIn(log, 'forest')?.strengths.map((x) => x.strength)).toEqual([2, 2]);
     expect(combatIn(log, 'forest')?.winner).toBe(1);
   });
 
-  it('Защита +1 и отменяет Резню соперника', () => {
+  it('Щит без добычи: силы не даёт, уходит в сброс (п. 116)', () => {
+    let s = moveWorker(duel(), 'p0w1', at('lair'));
+    s = moveWorker(s, 'p0w2', at('lair', 2));
     const log: GameEvent[] = [];
-    fight(duel(), { tokens: { '0:forest': 'defense', '1:forest': 'massacre' } }, log);
+    s = fight(s, { tokens: { '0:forest': 'shield', '1:forest': 'shield' } }, log);
+    expect(combatIn(log, 'forest')?.strengths).toEqual([
+      { player: 0, strength: 2, workers: 2 },
+      { player: 1, strength: 1, workers: 1 },
+    ]);
+    expect(s.players[0]?.combatTokens.hand.shield).toBe(0);
+    expect(s.players[1]?.combatTokens.hand.shield).toBe(0);
+  });
+
+  it('Подкрепление: все рабочие из других регионов приходят в бой (п. 113)', () => {
+    let s = moveWorker(duel(), 'p1w1', at('mass'));
+    s = moveWorker(s, 'p1w2', at('chancery', 2));
+    const log: GameEvent[] = [];
+    s = fight(s, { tokens: { '1:forest': 'reinforce' } }, log);
+    // Манёвр — один жетон: вместе с Подкреплением в сброс уходит и Отступление (п. 116).
+    expect(s.players[1]?.combatTokens.hand).toMatchObject({ reinforce: 0, retreat: 0 });
+    expect(s.players[1]?.combatTokens.discard).toMatchObject({ reinforce: 1, retreat: 1 });
+    expect(movedTo(log, 'p1w1')).toEqual(['forest']);
+    expect(movedTo(log, 'p1w2')).toEqual(['forest']);
+    expect(combatIn(log, 'forest')?.strengths.find((x) => x.player === 1)).toEqual({
+      player: 1,
+      strength: 3,
+      workers: 3,
+    });
+    expect(combatIn(log, 'valley')?.strengths).toEqual([]);
+  });
+
+  it('Щит ловит Подкрепление: рабочие уходят с поля, Щит получает +1 (п. 116)', () => {
+    let s = moveWorker(duel(), 'p1w1', at('mass'));
+    s = moveWorker(s, 'p1w2', at('chancery'));
+    const log: GameEvent[] = [];
+    s = fight(s, { tokens: { '0:forest': 'shield', '1:forest': 'reinforce' } }, log);
+    // Поймавший Щит уходит в сброс, как обычный жетон.
+    expect(s.players[0]?.combatTokens.hand.shield).toBe(0);
+    expect(log).toContainEqual({
+      type: 'ambushCaught',
+      player: 0,
+      target: 1,
+      region: 'forest',
+      token: 'reinforce',
+    });
+    // p1 остаётся в бою со своим рабочим.
     expect(combatIn(log, 'forest')?.strengths).toEqual([
       { player: 0, strength: 2, workers: 1 },
       { player: 1, strength: 1, workers: 1 },
     ]);
+    expect(combatIn(log, 'valley')?.strengths).toEqual([]);
+    expect(combatIn(log, 'city')?.strengths).toEqual([]);
   });
 
-  it('OQ-22: Защита отменяет Резню каждого соперника', () => {
-    const s = moveWorker(duel(), 'p2w0', at('lair'));
+  it('Щит ловит Отступление: отступающий выходит из боя, его рабочие уходят с поля (п. 116)', () => {
+    let s = setWorker(duel(), 'p1w0', { profession: 'spy' });
+    s = moveWorker(s, 'p1w1', at('witchCircle', 2));
+    const log: GameEvent[] = [];
+    fight(s, { tokens: { '0:forest': 'shield', '1:forest': 'retreat' } }, log);
+    expect(combatIn(log, 'forest')?.strengths).toEqual([{ player: 0, strength: 2, workers: 1 }]);
+    expect(log.some((e) => e.type === 'workerReturned' && e.workerId === 'p1w0')).toBe(true);
+    expect(movedTo(log, 'p1w0')).toEqual([]);
+    expect(log.some((e) => e.type === 'workerReturned' && e.workerId === 'p1w1')).toBe(true);
+    expect(combatIn(log, 'valley')?.strengths).toEqual([]);
+  });
+
+  it('Два Щита: Подкрепление ловит первый по очереди хода, +1 только ему (п. 116)', () => {
+    let s = edit(moveWorker(duel(), 'p2w0', at('lair')), (d) => {
+      d.firstPlayer = 1;
+    });
+    s = moveWorker(s, 'p0w1', at('mass'));
     const log: GameEvent[] = [];
     fight(
       s,
-      { tokens: { '0:forest': 'defense', '1:forest': 'massacre', '2:forest': 'massacre' } },
+      { tokens: { '0:forest': 'reinforce', '1:forest': 'shield', '2:forest': 'shield' } },
       log,
     );
-    expect(combatIn(log, 'forest')?.strengths.map((x) => x.strength)).toEqual([2, 1, 1]);
+    expect(combatIn(log, 'forest')?.strengths.map((x) => x.strength)).toEqual([1, 2, 1]);
+    expect(log.filter((e) => e.type === 'ambushCaught')).toEqual([
+      { type: 'ambushCaught', player: 1, target: 0, region: 'forest', token: 'reinforce' },
+    ]);
   });
 
-  it('Доминирование: при победе +1 влияние сверх обычной награды', () => {
-    let s = setWorker(duel(), 'p0w0', { profession: 'spy' });
-    s = fight(s, { tokens: { '0:forest': 'domination' } });
-    // 1 (победа) + 1 (Доминирование) + 1 (награда на выбор).
-    expect(s.players[0]?.influence.forest).toBe(3);
-  });
-
-  it('Доминирование без победы ничего не даёт', () => {
-    const s = fight(duel(), { tokens: { '0:forest': 'domination', '1:forest': 'attack' } });
-    expect(s.players[0]?.influence.forest).toBe(0);
-  });
-
-  it('Приманка без эффекта', () => {
+  it('Пустышка без эффекта', () => {
     const log: GameEvent[] = [];
     fight(duel(), { tokens: { '0:forest': 'decoy', '1:forest': 'decoy' } }, log);
     expect(combatIn(log, 'forest')?.winner).toBeNull();
@@ -166,10 +244,10 @@ describe('Жетоны боя (Бой, порядок для каждого ре
     while (s.pending?.kind === 'placement') s = act(s, { type: 'pass' });
     expect(s.pending).toMatchObject({ kind: 'combatToken', player: 1 });
     const log: GameEvent[] = [];
-    s = act(s, { type: 'combatToken', token: 'attack' }, log);
+    s = act(s, { type: 'combatToken', token: 'plus2' }, log);
     expect(combatIn(log, 'forest')?.strengths).toEqual([
       { player: 0, strength: 1, workers: 1 },
-      { player: 1, strength: 2, workers: 1 },
+      { player: 1, strength: 3, workers: 1 },
     ]);
   });
 
@@ -201,30 +279,29 @@ describe('Жетоны боя (Бой, порядок для каждого ре
     }
   });
 
-  it('Сыгранные жетоны возвращаются в руку в конце 3-го раунда, не раньше (combatTokenSet=base)', () => {
-    let s = fight(duel({ combatTokenSet: 'base' }), { tokens: { '0:forest': 'massacre' } });
+  it('Сыгранные жетоны возвращаются в руку в конце каждого 2-го раунда (п. 113)', () => {
+    let s = fight(duel(), { tokens: { '0:forest': 'plus2' } });
     const log: GameEvent[] = [];
-    const massacre = () => {
+    const plus2 = () => {
       const t = s.players[0]?.combatTokens;
-      return [t?.hand.massacre, t?.discard.massacre];
+      return [t?.hand.plus2, t?.discard.plus2];
     };
     // Дальше все пасуют: боёв с участниками нет.
-    while (s.round < 3 || (s.round === 3 && s.pending)) {
-      if (s.round <= 3) expect(massacre()).toEqual([0, 1]);
+    while (s.round < 3) {
+      expect(plus2()).toEqual([0, 1]);
       s = act(
         s,
         s.pending?.kind === 'placement' ? { type: 'pass' } : (getLegalActions(s)[0] as Action),
         log,
       );
-      if (s.round === 4) break;
     }
     expect(log.filter((e) => e.type === 'combatTokensRefreshed')).toHaveLength(1);
-    expect(massacre()).toEqual([1, 0]);
+    expect(plus2()).toEqual([1, 0]);
   });
 });
 
 describe('Отступление (Бой, жетон Отступление)', () => {
-  it('Игрок проигрывает и переносит всех рабочих региона, включая вторые слоты, к звезде региона', () => {
+  it('Игрок выходит из боя и переносит всех рабочих региона, включая вторые слоты, к звезде региона', () => {
     let s = moveWorker(duel(), 'p0w1', at('lair', 2));
     s = edit(s, (d) => {
       d.powerTokens.push({ owner: 0, region: 'forest', count: 3 });
@@ -264,23 +341,14 @@ describe('Отступление (Бой, жетон Отступление)', (
     expect(combatIn(log, 'city')?.strengths).toEqual([{ player: 0, strength: 1, workers: 1 }]);
   });
 
-  it('В Городе — просто проигрыш, рабочие остаются', () => {
+  it('В Городе Отступление не играется (п. 113)', () => {
     let s = newGame();
     s = moveWorker(s, 'p0w0', at('chancery'));
     s = moveWorker(s, 'p1w0', at('cityHall'));
-    s = setWorker(s, 'p0w0', { profession: 'spy' });
-    const log: GameEvent[] = [];
-    fight(s, { tokens: { '0:city': 'retreat' } }, log);
-    expect(combatIn(log, 'city')?.winner).toBe(1);
-    expect(movedTo(log, 'p0w0')).toEqual([]);
-  });
-
-  it('Доминирование соперника отменяет Отступление: игрок остаётся в бою со своей силой', () => {
-    const s = setWorker(duel(), 'p0w0', { profession: 'spy' });
-    const log: GameEvent[] = [];
-    fight(s, { tokens: { '0:forest': 'retreat', '1:forest': 'domination' } }, log);
-    expect(combatIn(log, 'forest')?.winner).toBe(0);
-    expect(movedTo(log, 'p0w0')).toEqual([]);
+    while (s.pending?.kind !== 'combatToken') s = act(s, { type: 'pass' });
+    expect(s.pending.region).toBe('city');
+    expect(getLegalActions(s)).not.toContainEqual({ type: 'combatToken', token: 'retreat' });
+    expect(getLegalActions(s)).toContainEqual({ type: 'combatToken', token: 'reinforce' });
   });
 });
 
@@ -293,6 +361,7 @@ describe('Крайние случаи боя', () => {
       region: 'forest',
       strengths: [],
       winner: null,
+      ruler: null,
     });
   });
 

@@ -11,6 +11,7 @@ import { distinctWorkers, getWorker } from './board';
 import { buildOptions } from './buildings';
 import type { Ctx } from './context';
 import { upkeepTier } from './draft';
+import { poorMinesLess, witchHuntClosed } from './ruler';
 import { changeInfluence, changeResources, pay, payMaybeAlchemy, paymentVariants } from './economy';
 import type {
   ChanceryConversion,
@@ -134,9 +135,14 @@ const HANDLERS: HandlerRegistry = {
   gain: {
     mandatory: true,
     options: () => [{ kind: 'gain' }],
-    apply(c, player, _ctx, action, choice) {
+    apply(c, player, ctx, action, choice) {
       if (choice.kind !== 'gain') mismatch(choice);
-      changeResources(c, player, action.gain, 'location');
+      // «Скудные копи»: Рудник и Ведьмин круг дают меньше (OQ-68).
+      const less = poorMinesLess(c.draft, ctx.location);
+      const gain = Object.fromEntries(
+        Object.entries(action.gain).map(([r, v]) => [r, Math.max(0, v - less)]),
+      );
+      changeResources(c, player, gain, 'location');
     },
   },
 
@@ -332,6 +338,8 @@ const HANDLERS: HandlerRegistry = {
         if (!action.scope.includes(def.region)) continue;
         // «Кроме Подполья»: копирующую локацию скопировать нельзя.
         if (def.slots.some((s) => s.kind === 'copy')) continue;
+        // «Охота на ведьм»: Ведьмин круг нельзя скопировать (OQ-68).
+        if (witchHuntClosed(state, location)) continue;
         for (const slot of [1, 2] as const) {
           if (usefulOnly) {
             const target = { workerId: ctx.workerId, location, slot, copy: true };

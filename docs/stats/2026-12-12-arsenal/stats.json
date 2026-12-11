@@ -1,0 +1,1103 @@
+{
+  "about": "Боты heuristic, 3 игрока, мешок Правителя 2,3,3,4,4,5, порог 16. Прогон: npx tsx packages/sim/src/arsenalRun.ts <вариант> <партий> <seed> <out.json>",
+  "variants": [
+    {
+      "id": "base",
+      "description": "текущие правила (жетоны возвращаются каждые 2 раунда, сбрасывают все участники боя)",
+      "rules": {},
+      "summary": {
+        "вариант": "base",
+        "партий": 120,
+        "ошибок": 0,
+        "общее пораж %": 8.3,
+        "очки Прав": 12.0,
+        "бои Прав %": 17.7,
+        "без победителя %": 9.1,
+        "слабый побеждает %": 18.7,
+        "лучший: 2 боя %": 29.5,
+        "лучший: 3 боя %": 1.1,
+        "жетонов в руке": 2.86,
+        "Пустышка %": 26.6,
+        "жетон сыгран/игрок": 8.4,
+        "выкуп жетонов/игрок": 0.0,
+        "выкуп золота/игрок": 0.0,
+        "стройка золота/игрок": 16.7,
+        "зданий/игрок": 5.48,
+        "укреплений/игрок": 0.0,
+        "укрепляют чем": {},
+        "укрепляют что": {},
+        "ПО ср": 13.01,
+        "кресла %": [45.5, 27.3, 27.3],
+        "выкуп по раундам": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+      },
+      "raw": {
+        "variant": "base",
+        "rules": {},
+        "games": 120,
+        "errors": 0,
+        "rulerWon": 10,
+        "rulerVp": 1440,
+        "vp": 1561.3333333333342,
+        "seatWins": [50, 30, 30],
+        "battles": 2004,
+        "battlesMulti": 1425,
+        "rulerBattleWins": 354,
+        "noWinner": 182,
+        "underdogWins": 225,
+        "underdogBattles": 1201,
+        "bestRound": [18, 481, 212, 8],
+        "tokenPlays": 3018,
+        "decoyPlays": 1093,
+        "handAtCombat": 11614,
+        "combatDecisions": 4061,
+        "rearmGold": 0,
+        "rearmTokens": 0,
+        "rearmByRound": [0, 0, 0, 0, 0, 0],
+        "buildGold": 6003,
+        "buildings": 1974,
+        "fortified": {},
+        "fortifiedBuilding": {},
+        "presenceVp": 183.33333333333334
+      }
+    },
+    {
+      "id": "noFortify",
+      "description": "правила 1+2: сбрасывает только победитель, выкуп вместо бесплатного возврата; без укрепления",
+      "rules": {
+        "tokenLoss": "winner",
+        "tokenRefresh": "buy"
+      },
+      "summary": {
+        "вариант": "noFortify",
+        "партий": 120,
+        "ошибок": 0,
+        "общее пораж %": 9.2,
+        "очки Прав": 12.3,
+        "бои Прав %": 19.0,
+        "без победителя %": 9.7,
+        "слабый побеждает %": 19.9,
+        "лучший: 2 боя %": 32.2,
+        "лучший: 3 боя %": 0.6,
+        "жетонов в руке": 3.34,
+        "Пустышка %": 14.1,
+        "жетон сыгран/игрок": 10.2,
+        "выкуп жетонов/игрок": 3.18,
+        "выкуп золота/игрок": 5.96,
+        "стройка золота/игрок": 15.3,
+        "зданий/игрок": 5.12,
+        "укреплений/игрок": 0.0,
+        "укрепляют чем": {},
+        "укрепляют что": {},
+        "ПО ср": 12.35,
+        "кресла %": [43.6, 28.9, 27.5],
+        "выкуп по раундам": [0.2, 0.58, 0.81, 0.85, 0.73, 0.0]
+      },
+      "raw": {
+        "variant": "noFortify",
+        "rules": {
+          "tokenLoss": "winner",
+          "tokenRefresh": "buy",
+          "fortify": false,
+          "startTokens": "all"
+        },
+        "games": 120,
+        "errors": 0,
+        "rulerWon": 11,
+        "rulerVp": 1474,
+        "vp": 1481.666666666667,
+        "seatWins": [47.5, 31.5, 30],
+        "battles": 2042,
+        "battlesMulti": 1553,
+        "rulerBattleWins": 389,
+        "noWinner": 199,
+        "underdogWins": 257,
+        "underdogBattles": 1293,
+        "bestRound": [26, 457, 231, 4],
+        "tokenPlays": 3682,
+        "decoyPlays": 603,
+        "handAtCombat": 14306,
+        "combatDecisions": 4278,
+        "rearmGold": 2146,
+        "rearmTokens": 1145,
+        "rearmByRound": [73, 210, 291, 307, 264, 0],
+        "buildGold": 5493,
+        "buildings": 1843,
+        "fortified": {},
+        "fortifiedBuilding": {},
+        "presenceVp": 178.00000000000003,
+        "playsEarly": {
+          "thrust": 683,
+          "decoy": 211,
+          "retreat": 60,
+          "reinforce": 134,
+          "plus2": 593,
+          "shield": 547
+        },
+        "playsLate": {
+          "retreat": 45,
+          "decoy": 392,
+          "plus2": 532,
+          "shield": 399,
+          "reinforce": 123,
+          "thrust": 566
+        }
+      }
+    },
+    {
+      "id": "matchAll",
+      "description": "итерация 2 (рекомендуемая): правила 1+2+3, укрепление только своим жетоном, жетон уходит в сброс, стартовый набор полный",
+      "rules": {
+        "tokenLoss": "winner",
+        "tokenRefresh": "buy",
+        "fortify": true,
+        "fortifyMode": "discard",
+        "fortifyTokens": "match"
+      },
+      "summary": {
+        "вариант": "matchAll",
+        "партий": 120,
+        "ошибок": 0,
+        "общее пораж %": 11.7,
+        "очки Прав": 12.3,
+        "бои Прав %": 18.9,
+        "без победителя %": 9.2,
+        "слабый побеждает %": 19.0,
+        "лучший: 2 боя %": 28.1,
+        "лучший: 3 боя %": 0.1,
+        "жетонов в руке": 3.17,
+        "Пустышка %": 15.6,
+        "жетон сыгран/игрок": 10.2,
+        "выкуп жетонов/игрок": 3.44,
+        "выкуп золота/игрок": 6.11,
+        "стройка золота/игрок": 15.5,
+        "зданий/игрок": 5.24,
+        "укреплений/игрок": 0.39,
+        "укрепляют чем": {
+          "shield": 104,
+          "thrust": 32,
+          "plus2": 3
+        },
+        "укрепляют что": {
+          "abbey": 104,
+          "crypt": 32,
+          "shop": 3
+        },
+        "ПО ср": 12.26,
+        "кресла %": [38.2, 35.4, 26.4],
+        "выкуп по раундам": [0.32, 0.72, 0.97, 0.73, 0.7, 0.0]
+      },
+      "raw": {
+        "variant": "matchAll",
+        "rules": {
+          "tokenLoss": "winner",
+          "tokenRefresh": "buy",
+          "fortify": true,
+          "startTokens": "all",
+          "fortifyMode": "discard",
+          "fortifyTokens": "match"
+        },
+        "games": 120,
+        "errors": 0,
+        "rulerWon": 14,
+        "rulerVp": 1475,
+        "vp": 1471,
+        "seatWins": [40.5, 37.5, 28],
+        "battles": 2024,
+        "battlesMulti": 1556,
+        "rulerBattleWins": 383,
+        "noWinner": 186,
+        "underdogWins": 255,
+        "underdogBattles": 1339,
+        "bestRound": [26, 488, 201, 1],
+        "tokenPlays": 3671,
+        "decoyPlays": 676,
+        "handAtCombat": 13739,
+        "combatDecisions": 4338,
+        "rearmGold": 2201,
+        "rearmTokens": 1237,
+        "rearmByRound": [114, 260, 348, 263, 252, 0],
+        "buildGold": 5594,
+        "buildings": 1886,
+        "fortified": {
+          "shield": 104,
+          "thrust": 32,
+          "plus2": 3
+        },
+        "fortifiedBuilding": {
+          "abbey": 104,
+          "crypt": 32,
+          "shop": 3
+        },
+        "presenceVp": 179.66666666666666,
+        "playsEarly": {
+          "shield": 417,
+          "retreat": 88,
+          "plus2": 646,
+          "decoy": 254,
+          "thrust": 721,
+          "reinforce": 147
+        },
+        "playsLate": {
+          "thrust": 564,
+          "plus2": 543,
+          "reinforce": 104,
+          "retreat": 52,
+          "shield": 389,
+          "decoy": 422
+        }
+      }
+    },
+    {
+      "id": "matchThree",
+      "description": "как matchAll, но стартовая рука из трёх жетонов",
+      "rules": {
+        "tokenLoss": "winner",
+        "tokenRefresh": "buy",
+        "fortify": true,
+        "fortifyMode": "discard",
+        "fortifyTokens": "match",
+        "startTokens": "three"
+      },
+      "summary": {
+        "вариант": "matchThree",
+        "партий": 120,
+        "ошибок": 0,
+        "общее пораж %": 16.7,
+        "очки Прав": 12.9,
+        "бои Прав %": 21.2,
+        "без победителя %": 9.0,
+        "слабый побеждает %": 18.5,
+        "лучший: 2 боя %": 26.1,
+        "лучший: 3 боя %": 0.6,
+        "жетонов в руке": 2.96,
+        "Пустышка %": 17.2,
+        "жетон сыгран/игрок": 9.5,
+        "выкуп жетонов/игрок": 4.33,
+        "выкуп золота/игрок": 6.79,
+        "стройка золота/игрок": 15.4,
+        "зданий/игрок": 5.17,
+        "укреплений/игрок": 0.38,
+        "укрепляют чем": {
+          "shield": 127,
+          "plus2": 5,
+          "thrust": 6
+        },
+        "укрепляют что": {
+          "abbey": 127,
+          "shop": 5,
+          "crypt": 6
+        },
+        "ПО ср": 11.88,
+        "кресла %": [38.0, 38.0, 24.0],
+        "выкуп по раундам": [0.84, 0.95, 0.94, 0.86, 0.74, 0.0]
+      },
+      "raw": {
+        "variant": "matchThree",
+        "rules": {
+          "tokenLoss": "winner",
+          "tokenRefresh": "buy",
+          "fortify": true,
+          "startTokens": "three",
+          "fortifyMode": "discard",
+          "fortifyTokens": "match"
+        },
+        "games": 120,
+        "errors": 0,
+        "rulerWon": 20,
+        "rulerVp": 1554,
+        "vp": 1425.3333333333337,
+        "seatWins": [38, 38, 24],
+        "battles": 1992,
+        "battlesMulti": 1488,
+        "rulerBattleWins": 422,
+        "noWinner": 179,
+        "underdogWins": 231,
+        "underdogBattles": 1251,
+        "bestRound": [47, 474, 185, 4],
+        "tokenPlays": 3430,
+        "decoyPlays": 711,
+        "handAtCombat": 12256,
+        "combatDecisions": 4137,
+        "rearmGold": 2444,
+        "rearmTokens": 1559,
+        "rearmByRound": [301, 343, 338, 309, 268, 0],
+        "buildGold": 5549,
+        "buildings": 1862,
+        "fortified": {
+          "shield": 127,
+          "plus2": 5,
+          "thrust": 6
+        },
+        "fortifiedBuilding": {
+          "abbey": 127,
+          "shop": 5,
+          "crypt": 6
+        },
+        "presenceVp": 168.00000000000009,
+        "playsEarly": {
+          "shield": 425,
+          "decoy": 342,
+          "reinforce": 162,
+          "plus2": 818,
+          "thrust": 315,
+          "retreat": 98
+        },
+        "playsLate": {
+          "decoy": 369,
+          "thrust": 585,
+          "reinforce": 126,
+          "plus2": 509,
+          "shield": 349,
+          "retreat": 43
+        }
+      }
+    },
+    {
+      "id": "all",
+      "description": "итерация 1: правила 1+2+3, укрепление любым жетоном, жетон уходит из игры",
+      "rules": {
+        "tokenLoss": "winner",
+        "tokenRefresh": "buy",
+        "fortify": true
+      },
+      "summary": {
+        "вариант": "all",
+        "партий": 120,
+        "ошибок": 0,
+        "общее пораж %": 4.2,
+        "очки Прав": 10.9,
+        "бои Прав %": 14.7,
+        "без победителя %": 8.8,
+        "слабый побеждает %": 19.6,
+        "лучший: 2 боя %": 29.1,
+        "лучший: 3 боя %": 1.1,
+        "жетонов в руке": 2.52,
+        "Пустышка %": 22.7,
+        "жетон сыгран/игрок": 9.2,
+        "выкуп жетонов/игрок": 3.18,
+        "выкуп золота/игрок": 6.39,
+        "стройка золота/игрок": 15.5,
+        "зданий/игрок": 5.31,
+        "укреплений/игрок": 0.97,
+        "укрепляют чем": {
+          "shield": 295,
+          "plus2": 35,
+          "retreat": 17,
+          "thrust": 3
+        },
+        "укрепляют что": {
+          "crypt": 180,
+          "shop": 119,
+          "abbey": 51
+        },
+        "ПО ср": 12.8,
+        "кресла %": [35.2, 43.0, 21.7],
+        "выкуп по раундам": [0.25, 0.71, 0.79, 0.73, 0.71, 0.0]
+      },
+      "raw": {
+        "variant": "all",
+        "rules": {
+          "tokenLoss": "winner",
+          "tokenRefresh": "buy",
+          "fortify": true,
+          "startTokens": "all"
+        },
+        "games": 120,
+        "errors": 0,
+        "rulerWon": 5,
+        "rulerVp": 1312,
+        "vp": 1535.6666666666672,
+        "seatWins": [40.5, 49.5, 25],
+        "battles": 2046,
+        "battlesMulti": 1528,
+        "rulerBattleWins": 301,
+        "noWinner": 180,
+        "underdogWins": 254,
+        "underdogBattles": 1298,
+        "bestRound": [14, 487, 209, 8],
+        "tokenPlays": 3296,
+        "decoyPlays": 968,
+        "handAtCombat": 10501,
+        "combatDecisions": 4169,
+        "rearmGold": 2301,
+        "rearmTokens": 1144,
+        "rearmByRound": [89, 254, 283, 264, 254, 0],
+        "buildGold": 5580,
+        "buildings": 1912,
+        "fortified": {
+          "shield": 295,
+          "plus2": 35,
+          "retreat": 17,
+          "thrust": 3
+        },
+        "fortifiedBuilding": {
+          "crypt": 180,
+          "shop": 119,
+          "abbey": 51
+        },
+        "presenceVp": 193
+      }
+    },
+    {
+      "id": "fortDiscard",
+      "description": "итерация 1, но жетон укрепления уходит в сброс (80 партий)",
+      "rules": {
+        "tokenLoss": "winner",
+        "tokenRefresh": "buy",
+        "fortify": true,
+        "fortifyMode": "discard"
+      },
+      "summary": {
+        "вариант": "fortDiscard",
+        "партий": 80,
+        "ошибок": 0,
+        "общее пораж %": 0.0,
+        "очки Прав": 11.0,
+        "бои Прав %": 14.8,
+        "без победителя %": 9.7,
+        "слабый побеждает %": 20.0,
+        "лучший: 2 боя %": 29.4,
+        "лучший: 3 боя %": 1.2,
+        "жетонов в руке": 3.02,
+        "Пустышка %": 18.9,
+        "жетон сыгран/игрок": 9.7,
+        "выкуп жетонов/игрок": 4.4,
+        "выкуп золота/игрок": 6.52,
+        "стройка золота/игрок": 15.5,
+        "зданий/игрок": 5.34,
+        "укреплений/игрок": 1.12,
+        "укрепляют чем": {
+          "shield": 230,
+          "plus2": 24,
+          "retreat": 10,
+          "thrust": 4
+        },
+        "укрепляют что": {
+          "crypt": 120,
+          "shop": 112,
+          "abbey": 36
+        },
+        "ПО ср": 12.85,
+        "кресла %": [35.0, 37.5, 27.5],
+        "выкуп по раундам": [0.45, 0.97, 1.35, 0.88, 0.75, 0.0]
+      },
+      "raw": {
+        "variant": "fortDiscard",
+        "rules": {
+          "tokenLoss": "winner",
+          "tokenRefresh": "buy",
+          "fortify": true,
+          "startTokens": "all",
+          "fortifyMode": "discard"
+        },
+        "games": 80,
+        "errors": 0,
+        "rulerWon": 0,
+        "rulerVp": 880,
+        "vp": 1028.0,
+        "seatWins": [28, 30, 22],
+        "battles": 1376,
+        "battlesMulti": 1013,
+        "rulerBattleWins": 203,
+        "noWinner": 133,
+        "underdogWins": 174,
+        "underdogBattles": 869,
+        "bestRound": [12, 321, 141, 6],
+        "tokenPlays": 2337,
+        "decoyPlays": 543,
+        "handAtCombat": 8673,
+        "combatDecisions": 2871,
+        "rearmGold": 1564,
+        "rearmTokens": 1055,
+        "rearmByRound": [108, 232, 324, 212, 179, 0],
+        "buildGold": 3730,
+        "buildings": 1282,
+        "fortified": {
+          "shield": 230,
+          "plus2": 24,
+          "retreat": 10,
+          "thrust": 4
+        },
+        "fortifiedBuilding": {
+          "crypt": 120,
+          "shop": 112,
+          "abbey": 36
+        },
+        "presenceVp": 125.33333333333334,
+        "playsEarly": {
+          "plus2": 417,
+          "shield": 129,
+          "thrust": 540,
+          "reinforce": 122,
+          "decoy": 215,
+          "retreat": 59
+        },
+        "playsLate": {
+          "plus2": 364,
+          "thrust": 362,
+          "reinforce": 78,
+          "shield": 233,
+          "decoy": 328,
+          "retreat": 33
+        }
+      }
+    },
+    {
+      "id": "three",
+      "description": "итерация 1, стартовая рука из трёх жетонов",
+      "rules": {
+        "tokenLoss": "winner",
+        "tokenRefresh": "buy",
+        "fortify": true,
+        "startTokens": "three"
+      },
+      "summary": {
+        "вариант": "three",
+        "партий": 120,
+        "ошибок": 0,
+        "общее пораж %": 5.8,
+        "очки Прав": 11.4,
+        "бои Прав %": 16.5,
+        "без победителя %": 7.9,
+        "слабый побеждает %": 17.5,
+        "лучший: 2 боя %": 28.8,
+        "лучший: 3 боя %": 0.7,
+        "жетонов в руке": 2.2,
+        "Пустышка %": 27.4,
+        "жетон сыгран/игрок": 8.4,
+        "выкуп жетонов/игрок": 3.98,
+        "выкуп золота/игрок": 7.37,
+        "стройка золота/игрок": 15.2,
+        "зданий/игрок": 5.22,
+        "укреплений/игрок": 0.97,
+        "укрепляют чем": {
+          "shield": 319,
+          "retreat": 15,
+          "plus2": 15,
+          "thrust": 2
+        },
+        "укрепляют что": {
+          "crypt": 190,
+          "shop": 93,
+          "abbey": 68
+        },
+        "ПО ср": 12.7,
+        "кресла %": [37.2, 34.5, 28.3],
+        "выкуп по раундам": [0.62, 0.86, 0.85, 0.85, 0.79, 0.0]
+      },
+      "raw": {
+        "variant": "three",
+        "rules": {
+          "tokenLoss": "winner",
+          "tokenRefresh": "buy",
+          "fortify": true,
+          "startTokens": "three"
+        },
+        "games": 120,
+        "errors": 0,
+        "rulerWon": 7,
+        "rulerVp": 1366,
+        "vp": 1523.666666666667,
+        "seatWins": [42, 39, 32],
+        "battles": 2040,
+        "battlesMulti": 1465,
+        "rulerBattleWins": 336,
+        "noWinner": 162,
+        "underdogWins": 222,
+        "underdogBattles": 1268,
+        "bestRound": [21, 484, 206, 5],
+        "tokenPlays": 3018,
+        "decoyPlays": 1141,
+        "handAtCombat": 8802,
+        "combatDecisions": 4009,
+        "rearmGold": 2653,
+        "rearmTokens": 1431,
+        "rearmByRound": [223, 310, 306, 306, 286, 0],
+        "buildGold": 5463,
+        "buildings": 1880,
+        "fortified": {
+          "shield": 319,
+          "retreat": 15,
+          "plus2": 15,
+          "thrust": 2
+        },
+        "fortifiedBuilding": {
+          "crypt": 190,
+          "shop": 93,
+          "abbey": 68
+        },
+        "presenceVp": 194.33333333333346
+      }
+    },
+    {
+      "id": "two",
+      "description": "итерация 1, стартовая рука из двух жетонов",
+      "rules": {
+        "tokenLoss": "winner",
+        "tokenRefresh": "buy",
+        "fortify": true,
+        "startTokens": "two"
+      },
+      "summary": {
+        "вариант": "two",
+        "партий": 120,
+        "ошибок": 0,
+        "общее пораж %": 9.2,
+        "очки Прав": 12.0,
+        "бои Прав %": 18.6,
+        "без победителя %": 7.2,
+        "слабый побеждает %": 16.6,
+        "лучший: 2 боя %": 30.0,
+        "лучший: 3 боя %": 0.8,
+        "жетонов в руке": 2.03,
+        "Пустышка %": 30.1,
+        "жетон сыгран/игрок": 8.1,
+        "выкуп жетонов/игрок": 4.52,
+        "выкуп золота/игрок": 7.75,
+        "стройка золота/игрок": 15.2,
+        "зданий/игрок": 5.18,
+        "укреплений/игрок": 0.94,
+        "укрепляют чем": {
+          "shield": 321,
+          "plus2": 12,
+          "thrust": 6,
+          "retreat": 1
+        },
+        "укрепляют что": {
+          "crypt": 182,
+          "shop": 93,
+          "abbey": 65
+        },
+        "ПО ср": 12.48,
+        "кресла %": [35.8, 35.8, 28.4],
+        "выкуп по раундам": [0.92, 1.04, 0.93, 0.8, 0.83, 0.0]
+      },
+      "raw": {
+        "variant": "two",
+        "rules": {
+          "tokenLoss": "winner",
+          "tokenRefresh": "buy",
+          "fortify": true,
+          "startTokens": "two"
+        },
+        "games": 120,
+        "errors": 0,
+        "rulerWon": 11,
+        "rulerVp": 1440,
+        "vp": 1497.3333333333333,
+        "seatWins": [39, 39, 31],
+        "battles": 2048,
+        "battlesMulti": 1521,
+        "rulerBattleWins": 381,
+        "noWinner": 148,
+        "underdogWins": 216,
+        "underdogBattles": 1304,
+        "bestRound": [25, 471, 215, 6],
+        "tokenPlays": 2904,
+        "decoyPlays": 1253,
+        "handAtCombat": 7978,
+        "combatDecisions": 3930,
+        "rearmGold": 2790,
+        "rearmTokens": 1626,
+        "rearmByRound": [330, 376, 334, 287, 299, 0],
+        "buildGold": 5485,
+        "buildings": 1865,
+        "fortified": {
+          "shield": 321,
+          "plus2": 12,
+          "thrust": 6,
+          "retreat": 1
+        },
+        "fortifiedBuilding": {
+          "crypt": 182,
+          "shop": 93,
+          "abbey": 65
+        },
+        "presenceVp": 187.33333333333331
+      }
+    },
+    {
+      "id": "none",
+      "description": "итерация 1, старт без жетонов",
+      "rules": {
+        "tokenLoss": "winner",
+        "tokenRefresh": "buy",
+        "fortify": true,
+        "startTokens": "none"
+      },
+      "summary": {
+        "вариант": "none",
+        "партий": 120,
+        "ошибок": 0,
+        "общее пораж %": 14.2,
+        "очки Прав": 12.9,
+        "бои Прав %": 20.9,
+        "без победителя %": 9.9,
+        "слабый побеждает %": 15.0,
+        "лучший: 2 боя %": 31.4,
+        "лучший: 3 боя %": 1.0,
+        "жетонов в руке": 2.77,
+        "Пустышка %": 30.6,
+        "жетон сыгран/игрок": 8.1,
+        "выкуп жетонов/игрок": 6.73,
+        "выкуп золота/игрок": 5.49,
+        "стройка золота/игрок": 16.1,
+        "зданий/игрок": 5.34,
+        "укреплений/игрок": 0.76,
+        "укрепляют чем": {
+          "shield": 241,
+          "retreat": 16,
+          "plus2": 12,
+          "thrust": 3
+        },
+        "укрепляют что": {
+          "shop": 224,
+          "abbey": 23,
+          "crypt": 25
+        },
+        "ПО ср": 12.42,
+        "кресла %": [36.9, 33.0, 30.1],
+        "выкуп по раундам": [4.0, 0.4, 0.81, 0.78, 0.75, 0.0]
+      },
+      "raw": {
+        "variant": "none",
+        "rules": {
+          "tokenLoss": "winner",
+          "tokenRefresh": "buy",
+          "fortify": true,
+          "startTokens": "none"
+        },
+        "games": 120,
+        "errors": 0,
+        "rulerWon": 17,
+        "rulerVp": 1546,
+        "vp": 1490.3333333333333,
+        "seatWins": [38, 34, 31],
+        "battles": 2075,
+        "battlesMulti": 1524,
+        "rulerBattleWins": 433,
+        "noWinner": 206,
+        "underdogWins": 191,
+        "underdogBattles": 1277,
+        "bestRound": [56, 431, 226, 7],
+        "tokenPlays": 2910,
+        "decoyPlays": 1281,
+        "handAtCombat": 9545,
+        "combatDecisions": 3450,
+        "rearmGold": 1977,
+        "rearmTokens": 2424,
+        "rearmByRound": [1440, 143, 290, 281, 270, 0],
+        "buildGold": 5786,
+        "buildings": 1922,
+        "fortified": {
+          "shield": 241,
+          "retreat": 16,
+          "plus2": 12,
+          "thrust": 3
+        },
+        "fortifiedBuilding": {
+          "shop": 224,
+          "abbey": 23,
+          "crypt": 25
+        },
+        "presenceVp": 179.9999999999999
+      }
+    },
+    {
+      "id": "allHalf",
+      "description": "итерация 1 + бесплатная выдача руки после 3-го раунда",
+      "rules": {
+        "tokenLoss": "winner",
+        "tokenRefresh": "buy",
+        "fortify": true,
+        "tokenGrant": "half"
+      },
+      "summary": {
+        "вариант": "allHalf",
+        "партий": 120,
+        "ошибок": 0,
+        "общее пораж %": 0.8,
+        "очки Прав": 10.6,
+        "бои Прав %": 13.3,
+        "без победителя %": 9.9,
+        "слабый побеждает %": 19.4,
+        "лучший: 2 боя %": 30.4,
+        "лучший: 3 боя %": 1.2,
+        "жетонов в руке": 2.64,
+        "Пустышка %": 20.4,
+        "жетон сыгран/игрок": 9.5,
+        "выкуп жетонов/игрок": 1.96,
+        "выкуп золота/игрок": 4.39,
+        "стройка золота/игрок": 16.2,
+        "зданий/игрок": 5.46,
+        "укреплений/игрок": 0.98,
+        "укрепляют чем": {
+          "shield": 297,
+          "plus2": 34,
+          "retreat": 19,
+          "thrust": 4
+        },
+        "укрепляют что": {
+          "crypt": 175,
+          "shop": 123,
+          "abbey": 56
+        },
+        "ПО ср": 13.07,
+        "кресла %": [31.9, 42.9, 25.2],
+        "выкуп по раундам": [0.25, 0.71, 0.0, 0.42, 0.59, 0.0]
+      },
+      "raw": {
+        "variant": "allHalf",
+        "rules": {
+          "tokenLoss": "winner",
+          "tokenRefresh": "buy",
+          "fortify": true,
+          "startTokens": "all",
+          "tokenGrant": "half"
+        },
+        "games": 120,
+        "errors": 0,
+        "rulerWon": 1,
+        "rulerVp": 1267,
+        "vp": 1568.6666666666667,
+        "seatWins": [38, 51, 30],
+        "battles": 2052,
+        "battlesMulti": 1509,
+        "rulerBattleWins": 272,
+        "noWinner": 203,
+        "underdogWins": 249,
+        "underdogBattles": 1286,
+        "bestRound": [17, 475, 219, 9],
+        "tokenPlays": 3406,
+        "decoyPlays": 873,
+        "handAtCombat": 11142,
+        "combatDecisions": 4228,
+        "rearmGold": 1579,
+        "rearmTokens": 706,
+        "rearmByRound": [89, 254, 0, 152, 211, 0],
+        "buildGold": 5827,
+        "buildings": 1967,
+        "fortified": {
+          "shield": 297,
+          "plus2": 34,
+          "retreat": 19,
+          "thrust": 4
+        },
+        "fortifiedBuilding": {
+          "crypt": 175,
+          "shop": 123,
+          "abbey": 56
+        },
+        "presenceVp": 195.66666666666657
+      }
+    },
+    {
+      "id": "flat",
+      "description": "итерация 1, фиксированная цена каждого жетона",
+      "rules": {
+        "tokenLoss": "winner",
+        "tokenRefresh": "buy",
+        "fortify": true,
+        "rearmPrice": "flat"
+      },
+      "summary": {
+        "вариант": "flat",
+        "партий": 120,
+        "ошибок": 0,
+        "общее пораж %": 0.8,
+        "очки Прав": 10.5,
+        "бои Прав %": 13.3,
+        "без победителя %": 9.4,
+        "слабый побеждает %": 20.8,
+        "лучший: 2 боя %": 29.2,
+        "лучший: 3 боя %": 0.4,
+        "жетонов в руке": 2.65,
+        "Пустышка %": 21.3,
+        "жетон сыгран/игрок": 9.4,
+        "выкуп жетонов/игрок": 3.74,
+        "выкуп золота/игрок": 5.21,
+        "стройка золота/игрок": 16.0,
+        "зданий/игрок": 5.4,
+        "укреплений/игрок": 1.05,
+        "укрепляют чем": {
+          "shield": 310,
+          "plus2": 34,
+          "retreat": 25,
+          "thrust": 9
+        },
+        "укрепляют что": {
+          "crypt": 181,
+          "shop": 139,
+          "abbey": 58
+        },
+        "ПО ср": 13.01,
+        "кресла %": [42.9, 26.1, 31.1],
+        "выкуп по раундам": [0.48, 0.75, 0.92, 0.84, 0.74, 0.0]
+      },
+      "raw": {
+        "variant": "flat",
+        "rules": {
+          "tokenLoss": "winner",
+          "tokenRefresh": "buy",
+          "fortify": true,
+          "startTokens": "all",
+          "rearmPrice": "flat"
+        },
+        "games": 120,
+        "errors": 0,
+        "rulerWon": 1,
+        "rulerVp": 1259,
+        "vp": 1561.3333333333335,
+        "seatWins": [51, 31, 37],
+        "battles": 2045,
+        "battlesMulti": 1501,
+        "rulerBattleWins": 271,
+        "noWinner": 193,
+        "underdogWins": 269,
+        "underdogBattles": 1296,
+        "bestRound": [9, 498, 210, 3],
+        "tokenPlays": 3375,
+        "decoyPlays": 916,
+        "handAtCombat": 11191,
+        "combatDecisions": 4230,
+        "rearmGold": 1874,
+        "rearmTokens": 1345,
+        "rearmByRound": [174, 270, 332, 301, 268, 0],
+        "buildGold": 5745,
+        "buildings": 1945,
+        "fortified": {
+          "shield": 310,
+          "plus2": 34,
+          "retreat": 25,
+          "thrust": 9
+        },
+        "fortifiedBuilding": {
+          "crypt": 181,
+          "shop": 139,
+          "abbey": 58
+        },
+        "presenceVp": 197.6666666666667,
+        "playsEarly": {
+          "plus2": 608,
+          "shield": 154,
+          "thrust": 852,
+          "reinforce": 183,
+          "decoy": 320,
+          "retreat": 103
+        },
+        "playsLate": {
+          "thrust": 631,
+          "plus2": 528,
+          "retreat": 66,
+          "reinforce": 179,
+          "decoy": 596,
+          "shield": 71
+        }
+      }
+    },
+    {
+      "id": "bundle",
+      "description": "итерация 1, цена за весь выкуп по размеру сброса",
+      "rules": {
+        "tokenLoss": "winner",
+        "tokenRefresh": "buy",
+        "fortify": true,
+        "rearmPrice": "bundle"
+      },
+      "summary": {
+        "вариант": "bundle",
+        "партий": 120,
+        "ошибок": 0,
+        "общее пораж %": 1.7,
+        "очки Прав": 10.7,
+        "бои Прав %": 13.6,
+        "без победителя %": 8.8,
+        "слабый побеждает %": 21.9,
+        "лучший: 2 боя %": 28.9,
+        "лучший: 3 боя %": 1.2,
+        "жетонов в руке": 2.61,
+        "Пустышка %": 23.2,
+        "жетон сыгран/игрок": 9.1,
+        "выкуп жетонов/игрок": 3.53,
+        "выкуп золота/игрок": 4.85,
+        "стройка золота/игрок": 15.7,
+        "зданий/игрок": 5.35,
+        "укреплений/игрок": 1.01,
+        "укрепляют чем": {
+          "shield": 301,
+          "plus2": 38,
+          "retreat": 18,
+          "thrust": 7
+        },
+        "укрепляют что": {
+          "crypt": 178,
+          "shop": 130,
+          "abbey": 56
+        },
+        "ПО ср": 12.87,
+        "кресла %": [39.0, 36.0, 25.0],
+        "выкуп по раундам": [0.31, 0.81, 0.89, 0.87, 0.65, 0.0]
+      },
+      "raw": {
+        "variant": "bundle",
+        "rules": {
+          "tokenLoss": "winner",
+          "tokenRefresh": "buy",
+          "fortify": true,
+          "startTokens": "all",
+          "rearmPrice": "bundle"
+        },
+        "games": 120,
+        "errors": 0,
+        "rulerWon": 2,
+        "rulerVp": 1279,
+        "vp": 1544.9999999999998,
+        "seatWins": [46, 42.5, 29.5],
+        "battles": 2041,
+        "battlesMulti": 1496,
+        "rulerBattleWins": 278,
+        "noWinner": 180,
+        "underdogWins": 284,
+        "underdogBattles": 1299,
+        "bestRound": [16, 487, 208, 9],
+        "tokenPlays": 3283,
+        "decoyPlays": 990,
+        "handAtCombat": 10906,
+        "combatDecisions": 4184,
+        "rearmGold": 1746,
+        "rearmTokens": 1270,
+        "rearmByRound": [112, 291, 321, 313, 233, 0],
+        "buildGold": 5652,
+        "buildings": 1926,
+        "fortified": {
+          "shield": 301,
+          "plus2": 38,
+          "retreat": 18,
+          "thrust": 7
+        },
+        "fortifiedBuilding": {
+          "crypt": 178,
+          "shop": 130,
+          "abbey": 56
+        },
+        "presenceVp": 194.66666666666663,
+        "playsEarly": {
+          "plus2": 593,
+          "shield": 153,
+          "thrust": 830,
+          "reinforce": 204,
+          "decoy": 350,
+          "retreat": 96
+        },
+        "playsLate": {
+          "plus2": 497,
+          "decoy": 640,
+          "thrust": 615,
+          "reinforce": 151,
+          "retreat": 59,
+          "shield": 85
+        }
+      }
+    }
+  ]
+}

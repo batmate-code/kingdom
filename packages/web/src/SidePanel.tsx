@@ -1,13 +1,23 @@
-import { playerName } from '@vampire/core';
-import { getScores, type GameState, type Observation, type Worker } from '@vampire/core';
+import { decreeText, playerName, presenceText, presenceWinVp } from '@vampire/core';
+import {
+  discardedTokens,
+  getScores,
+  rearmCost,
+  type GameState,
+  type Observation,
+  type Worker,
+} from '@vampire/core';
 import {
   BUILDING_EFFECTS,
   BUILDINGS,
   CHARACTERS,
   COMBAT_TOKENS,
   COMBAT_TOKEN_ORDER,
+  DECREES,
   PROFESSION_ORDER,
   PROFESSIONS,
+  REGION_ORDER,
+  RULER,
   type BuildingId,
 } from '@vampire/data';
 import { PLAYER_COLORS } from './players';
@@ -300,7 +310,56 @@ function PlayerCard({
           ];
         })}
       </div>
+      <RearmNote state={state} player={player} />
     </section>
+  );
+}
+
+/** «Арсенал»: сколько жетонов в сбросе и почём их выкупить в конце раунда. */
+function RearmNote({ state, player }: { state: GameState; player: number }) {
+  const p = state.players[player];
+  const rules = state.config.rules;
+  if (!p || rules.tokenRefresh !== 'buy') return null;
+  const n = discardedTokens(p).length;
+  if (n === 0) return null;
+  const unit = rules.rearmPrice === 'perToken' ? rearmCost(rules, n, ['thrust']) : null;
+  return (
+    <div className={styles.rearmNote}>
+      В сбросе {n} — выкуп в конце раунда
+      {unit !== null && `: ${unit === 0 ? 'бесплатно' : `${unit} зол за жетон`}`}
+    </div>
+  );
+}
+
+/** Полоса Правителя: очки до порога, указ, где стоит и сила по регионам (п. 112, OQ-67). */
+function RulerStrip({ obs }: { obs: Observation }) {
+  const ruler = obs.ruler;
+  if (!ruler) return null;
+  return (
+    <div
+      className={styles.ruler}
+      title={`Правитель: +${RULER.vpPerRound} в конце раунда, +${RULER.vpPerWin} за первое место в бою региона. Наберёт ${RULER.vpTarget} — все проиграли`}
+    >
+      <b>
+        Правитель {ruler.vp}/{RULER.vpTarget}
+      </b>
+      <span title="Сила Правителя в бою каждого региона в этом раунде">
+        {REGION_ORDER.map(
+          (r) => `${regionName(r)} ♜${ruler.strength[r]}${ruler.presence === r ? '★' : ''}`,
+        ).join(' · ')}
+      </span>
+      {(ruler.decree || ruler.presence) && (
+        <span
+          title={`Первое место там, где стоит Правитель, — +${presenceWinVp(ruler.decree ? DECREES[ruler.decree].presence : null)} ПО`}
+        >
+          {ruler.decree
+            ? `Указ «${DECREES[ruler.decree].name}»: ${decreeText(ruler.decree)}`
+            : 'Указа нет'}
+          {ruler.presence &&
+            ` · Правитель: ${regionName(ruler.presence)}${ruler.decree ? ` — ${presenceText(DECREES[ruler.decree].presence)}` : ''}, 1-е место +${presenceWinVp(ruler.decree ? DECREES[ruler.decree].presence : null)} ПО`}
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -327,6 +386,7 @@ export function PlayersPanel({
   const scores = getScores(state);
   return (
     <div className={styles.panel}>
+      <RulerStrip obs={obs} />
       <div className={styles.tabs} role="tablist">
         {obs.players.map((_, i) => {
           const color = PLAYER_COLORS[i];

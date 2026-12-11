@@ -21,7 +21,7 @@ export type Resources = Record<ResourceId, number>;
 
 export type BuildingId = 'crypt' | 'abbey' | 'shop';
 
-export type CombatTokenId = 'retreat' | 'attack' | 'massacre' | 'domination' | 'defense' | 'decoy';
+export type CombatTokenId = 'decoy' | 'thrust' | 'plus2' | 'shield' | 'retreat' | 'reinforce';
 
 export type SlotIndex = 1 | 2;
 
@@ -132,8 +132,10 @@ export interface CombatTokenDef {
   name: string;
   /** Сколько таких жетонов в наборе игрока. */
   count: number;
-  /** Прибавка к силе. */
+  /** Прибавка к силе (у Щита — только если он что-то сломал). */
   strength: number;
+  /** Один физический жетон на два варианта (Манёвр): сыгран один — в сброс уходят оба. */
+  sharesWith?: CombatTokenId;
   /** Эффект жетона для интерфейса (правила, таблица жетонов боя). */
   text: string;
 }

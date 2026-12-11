@@ -1,7 +1,17 @@
-import { plotSurcharge, type Action, type Observation, type Worker } from '@vampire/core';
+import {
+  fortifyEffect,
+  plotSurcharge,
+  presenceText,
+  presenceWinVp,
+  type Action,
+  type Observation,
+  type Worker,
+} from '@vampire/core';
 import {
   BUILDINGS,
   CHARACTERS,
+  DECREES,
+  FORTIFY,
   PROFESSIONS,
   LOCATIONS,
   LOCATION_ORDER,
@@ -42,6 +52,8 @@ const TRACK_NUM_RIGHT = 44;
 const TRACK_MARKS_X = 58;
 /** Строка силы в бою под треком влияния региона. */
 const STATUS_H = 76;
+/** Высота флажка «Правитель здесь» у колонки трека. */
+const RULER_FLAG_H = 56;
 import { CityWall, Ground, HospitalGarden, LandscapeDefs, Scenery, smooth } from './Landscape';
 import {
   CARD,
@@ -423,10 +435,31 @@ function RegionStatus({
   const rows = strengths?.[region] ?? [];
   const power = obs.powerTokens.filter((t) => t.region === region && t.count > 0);
   const commissar = obs.commissariat?.region === region ? obs.commissariat.owner : null;
-  if (rows.length === 0 && power.length === 0 && commissar === null) return null;
+  // Сила Правителя в бою региона и его фигурка (присутствие) — прямо у трека региона.
+  const ruler = obs.ruler;
+  const rulerStrength = ruler?.strength[region];
+  const here = ruler?.presence === region;
+  const rulerTitle = [
+    `Сила Правителя в бою региона: ${rulerStrength ?? 0}`,
+    here
+      ? `Правитель здесь${ruler?.decree ? ` — ${presenceText(DECREES[ruler.decree].presence)}` : ''}; 1-е место +${presenceWinVp(ruler?.decree ? DECREES[ruler.decree].presence : null)} ПО`
+      : '',
+  ]
+    .filter(Boolean)
+    .join('; ');
+  if (rows.length === 0 && power.length === 0 && commissar === null && !ruler) return null;
   return (
     <Html x={x} y={y} w={w} h={STATUS_H} className={styles.statusWrap}>
       <div className={styles.status}>
+        {ruler && (
+          <span
+            className={`${styles.statusPill} ${styles.rulerPill} ${here ? styles.rulerHere : ''}`}
+            title={rulerTitle}
+          >
+            ♜ {rulerStrength ?? 0}
+            {here ? ' ★' : ''}
+          </span>
+        )}
         {rows.map((r) => (
           <span
             key={`s${r.player}`}
@@ -576,6 +609,30 @@ function Plot({
       {built ? (
         <>
           <BuildingGlyph type={built.type} cx={c[0]} cy={c[1] - 12} />
+          {built.fortified && (
+            // «Арсенал» (Т1): укреплённое здание — жетон в углу шестиугольника, эффект ×2.
+            <g>
+              <title>{`Укреплено жетоном: ${fortifyEffect(built.type)}`}</title>
+              <circle
+                cx={c[0] + 26}
+                cy={c[1] - 30}
+                r={11}
+                fill="#1d1722"
+                stroke={GOLD}
+                strokeWidth={2}
+              />
+              <text
+                x={c[0] + 26}
+                y={c[1] - 26}
+                textAnchor="middle"
+                fontSize={12}
+                fontWeight={700}
+                fill={GOLD}
+              >
+                ×{FORTIFY.multiplier}
+              </text>
+            </g>
+          )}
           <Html x={c[0] - 56} y={c[1] + 8} w={112} h={26} className={styles.hexText}>
             <span className={styles.builtName}>{BUILDINGS[built.type].name}</span>
           </Html>
@@ -647,6 +704,43 @@ function Star({ region, obs }: { region: RegionId; obs: Observation }) {
   );
 }
 
+/** Правитель на звезде региона присутствия: фигура и штраф указа; полный текст — в подсказке. */
+function PresenceNote({ obs }: { obs: Observation }) {
+  const ruler = obs.ruler;
+  if (!ruler?.presence) return null;
+  const c = STARS[ruler.presence];
+  const r = STAR_R;
+  const penalty = ruler.decree ? DECREES[ruler.decree].presence : null;
+  return (
+    <Html x={c[0] - r} y={c[1] - r} w={r * 2} h={r * 2} className={styles.statusWrap}>
+      <div
+        className={styles.presenceNote}
+        title={`Правитель здесь${penalty ? ` — ${presenceText(penalty)}` : ''}; 1-е место +${presenceWinVp(penalty)} ПО`}
+      >
+        <span className={styles.presenceRook}>♜</span>
+        {(penalty?.kind === 'toll' || penalty?.kind === 'leaderToll') &&
+          (['gold', 'blood', 'ore'] as const)
+            .filter((k) => penalty.resources[k])
+            .map((k) => (
+              <span key={k}>
+                {penalty.kind === 'leaderToll' && 'лидер '}
+                {penalty.resources[k]}
+                <Icon name={k} size={26} />
+                /раб.
+              </span>
+            ))}
+        {penalty?.kind === 'rulerStrength' && (
+          <span>
+            сила {penalty.amount > 0 ? '+' : '−'}
+            {Math.abs(penalty.amount)}
+          </span>
+        )}
+        {penalty?.kind === 'favorVp' && <span>+{penalty.vp} ПО за 1-е</span>}
+      </div>
+    </Html>
+  );
+}
+
 function InfluenceTrack({ region, obs }: { region: RegionId; obs: Observation }) {
   const base = TRACK_BOXES[region];
   const track = TRACKS[region];
@@ -694,7 +788,8 @@ function InfluenceTrack({ region, obs }: { region: RegionId; obs: Observation })
             </span>,
           );
         }
-        if (v === track.cityEntryRaiseAt)
+        // При Правителе вход в Город от влияния не дорожает (п. 104) — отметки нет.
+        if (v === track.cityEntryRaiseAt && !obs.ruler)
           marks.push(<Icon key="e" name="cityEntryRaise" size={28} />);
         for (const b of boosts.filter((x) => x.at === v)) {
           const [k, n] = Object.entries(b.gain)[0]!;
@@ -771,6 +866,27 @@ function InfluenceTrack({ region, obs }: { region: RegionId; obs: Observation })
         y={box.y + 44 + box.cell * values.length}
         w={box.w - 8}
       />
+      {obs.ruler?.presence === region && (
+        // Фигурка Правителя — над колонкой (в Городе — под ней, там сверху край поля).
+        <Html
+          x={box.x}
+          y={
+            region === 'city'
+              ? box.y + 44 + box.cell * values.length + STATUS_H + 6
+              : box.y - RULER_FLAG_H - 6
+          }
+          w={box.w}
+          h={RULER_FLAG_H}
+          className={styles.statusWrap}
+        >
+          <div
+            className={styles.rulerFlag}
+            title={`Правитель стоит здесь в этом раунде${obs.ruler.decree ? `: ${presenceText(DECREES[obs.ruler.decree].presence)}` : ''}; 1-е место +${presenceWinVp(obs.ruler.decree ? DECREES[obs.ruler.decree].presence : null)} ПО`}
+          >
+            ♜ Правитель
+          </div>
+        </Html>
+      )}
     </g>
   );
 }
@@ -1168,6 +1284,7 @@ export function BoardSvg({
             {LOCATION_ORDER.map((l) => (
               <LocationCard key={l} id={l} obs={obs} onHover={setHovered} />
             ))}
+            <PresenceNote obs={obs} />
             {REGION_ORDER.map((r) => (
               <InfluenceTrack key={r} region={r} obs={obs} />
             ))}

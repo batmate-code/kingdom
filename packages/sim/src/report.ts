@@ -243,7 +243,6 @@ export function renderReport(s: AggregateStats, title: string): string {
   const INF_REASON: Record<string, string> = {
     combat: 'победа в бою',
     combatBonus: 'награда за бой',
-    domination: 'Доминация',
     cityHall: 'Ратуша',
     diplomat: 'Дипломат',
     manipulator: 'Манипулятор',
@@ -289,6 +288,27 @@ export function renderReport(s: AggregateStats, title: string): string {
     ),
     '',
   );
+  // Победы за раунд: цель автора — не больше двух боёв из трёх у одного игрока.
+  const rw = s.roundWins ?? { player: [], best: [] };
+  const rwTotal = (xs: number[]) => xs.reduce((a, b) => a + (b ?? 0), 0);
+  if (rwTotal(rw.best) > 0) {
+    out.push('## Победы в боях за раунд', '');
+    out.push(
+      'Доля игроков-раундов (и раундов по лучшему игроку), где выиграно ровно k боёв из трёх.',
+      '',
+    );
+    out.push(
+      table(
+        ['Побед за раунд', 'Игрок', 'Лучший игрок раунда'],
+        [0, 1, 2, 3].map((k) => [
+          String(k),
+          pct((rw.player[k] ?? 0) / rwTotal(rw.player)),
+          pct((rw.best[k] ?? 0) / rwTotal(rw.best)),
+        ]),
+      ),
+      '',
+    );
+  }
   // Жетоны боя: частота и доля выигранных боёв у сыгравшего.
   const tokens = s.combatTokens ?? {};
   if (Object.keys(tokens).length > 0) {

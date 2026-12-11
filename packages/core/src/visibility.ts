@@ -39,6 +39,7 @@ const EVENT_VISIBILITY: VisibilityTable = {
   commissariatTaken: 'public',
   combatTokenPlayed: 'public',
   combatTokensRevealed: 'public',
+  ambushCaught: 'public',
   combatTokensRefreshed: 'public',
   combatResolved: 'public',
   draftOffered: 'public',
@@ -48,6 +49,10 @@ const EVENT_VISIBILITY: VisibilityTable = {
   upkeepPaid: 'public',
   tavernSwapped: 'public',
   roundEnded: 'public',
+  rulerVp: 'public',
+  rulerWon: 'public',
+  decreeRevealed: 'public',
+  presenceVp: 'public',
   gameOver: 'public',
 };
 
@@ -95,6 +100,7 @@ const PREVIEW_HIDES_INFO: Record<Decision['kind'], boolean> = {
   upkeep: false,
   combatReward: false,
   combatToken: true,
+  rearm: false,
   retreat: true,
   spyMove: true,
   // Решение принимается до вскрытия жетонов боя: итог зависит от скрытого.

@@ -239,6 +239,11 @@ console.log(`Победы по креслам: ${summary.winRateBySeat.map(pct).
 console.log(
   `Средние ПО: ${summary.avgVp.toFixed(2)}, ходов за партию: ${summary.avgActions.toFixed(0)}`,
 );
+if (summary.avgRulerVp > 0) {
+  console.log(
+    `Правитель: побед ${pct(summary.rulerWinRate)} (в среднем в ${summary.avgRulerWinRound.toFixed(1)}-м раунде), очков ${summary.avgRulerVp.toFixed(1)}`,
+  );
+}
 console.log(
   `Время: ${(summary.totalMs / 1000).toFixed(1)} с, ${(summary.totalMs / Math.max(1, summary.games)).toFixed(1)} мс на партию`,
 );

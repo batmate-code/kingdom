@@ -1,4 +1,13 @@
-import { actionLabel, regionName, resText, type Action, type GameState } from '@vampire/core';
+import {
+  actionLabel,
+  buildPlaceLabel,
+  fortifyLabel,
+  fortifyTokens,
+  regionName,
+  resText,
+  type Action,
+  type GameState,
+} from '@vampire/core';
 import { LOCATIONS } from '@vampire/data';
 
 /**
@@ -36,8 +45,21 @@ export function choiceSteps(state: GameState, a: Action): string[] {
       return [`${head}${c.alchemy ? ' (Алхимик)' : ''}`, where];
     }
   }
+  // «Арсенал» (Т1): постройка, затем шаг «укрепить жетоном / без укрепления».
+  if (a.type === 'build' && a.choice && state.pending?.kind === 'build') {
+    const c = a.choice;
+    if (fortifyTokens(state, state.pending.player, c.building).length > 0) {
+      const fort = c.fortify ? fortifyLabel(c.building, c.fortify) : null;
+      return [
+        `Построить ${buildPlaceLabel(c)}`,
+        fort ? fort[0]?.toUpperCase() + fort.slice(1) : NO_FORTIFY,
+      ];
+    }
+  }
   return [actionLabel(state, a)];
 }
+
+export const NO_FORTIFY = 'Без укрепления';
 
 /** Подпись «закончить на этом шаге»: ход, путь которого кончается здесь. */
 export const DONE = 'Готово';

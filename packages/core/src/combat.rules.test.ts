@@ -35,14 +35,14 @@ describe('Бои', () => {
     expect(forest?.winner).toBe(1);
   });
 
-  it('При равной силе побеждает тот, у кого больше рабочих', () => {
+  it('Автор 11.12, п. 115: при равной силе без жетонов больше рабочих — не победа', () => {
     const { forest } = fight((s) => {
       s = moveWorker(s, 'p0w0', slot1('mine'));
       s = moveWorker(s, 'p0w1', slot1('lair'));
       s = moveWorker(s, 'p1w0', slot1('witchCircle'));
       return setWorker(s, 'p1w0', { profession: 'spy' });
     });
-    expect(forest?.winner).toBe(0);
+    expect(forest?.winner).toBeNull();
   });
 
   it('Равны и сила, и число рабочих — победителя нет', () => {

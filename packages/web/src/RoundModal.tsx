@@ -1,4 +1,5 @@
-import { playerName } from '@vampire/core';
+import { decreeText, playerName, presenceText, presenceWinVp, regionName } from '@vampire/core';
+import { DECREES, REGION_ORDER, RULER } from '@vampire/data';
 import { seatLabel } from './labels';
 import type { GameState, PlayerScore } from '@vampire/core';
 import { useEffect } from 'react';
@@ -93,6 +94,36 @@ export function RoundModal({
             );
           })}
         </ol>
+        {state.ruler && (
+          // Указ и место Правителя открываются в начале раунда (пп. 103, 105).
+          <div className={styles.ruler}>
+            <b>
+              Правитель {state.ruler.vp}/{RULER.vpTarget}
+            </b>
+            <span>
+              Сила:{' '}
+              {REGION_ORDER.map(
+                (r) =>
+                  `${regionName(r)} ♜${state.ruler?.strength[r] ?? 0}${state.ruler?.presence === r ? '★' : ''}`,
+              ).join(' · ')}
+            </span>
+            {state.ruler.decree && (
+              <span>
+                Указ «{DECREES[state.ruler.decree].name}»: {decreeText(state.ruler.decree)}
+              </span>
+            )}
+            {state.ruler.presence && (
+              <span>
+                Стоит в регионе {regionName(state.ruler.presence)}
+                {state.ruler.decree
+                  ? ` — ${presenceText(DECREES[state.ruler.decree].presence)}`
+                  : ''}
+                ; 1-е место там +
+                {presenceWinVp(state.ruler.decree ? DECREES[state.ruler.decree].presence : null)} ПО
+              </span>
+            )}
+          </div>
+        )}
         <button type="button" className={styles.go} onClick={onClose}>
           К драфту ▸
         </button>

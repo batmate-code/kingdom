@@ -10,19 +10,26 @@ import type {
 } from './types';
 import {
   BUILDINGS,
+  BUILDING_EFFECTS,
   LOCATION_PARAMS,
   CHARACTERS,
   COMBAT_TOKENS,
+  FORTIFY,
   LOCATIONS,
   PLOTS,
   PROFESSIONS,
   REGIONS,
   type BuildingId,
+  type CombatTokenId,
   type LocationId,
   type RegionId,
   type Resources,
   CHARACTER_PARAMS,
   COMBAT_REWARD,
+  DECREES,
+  DECREE_EFFECT,
+  type DecreeId,
+  type PresencePenalty,
 } from '@vampire/data';
 import { massRate } from './locationActions';
 
@@ -89,8 +96,38 @@ function plotName(plot: string): string {
 }
 
 export function buildLabel(b: BuildChoice): string {
+  const fort = b.fortify ? ` + ${fortifyLabel(b.building, b.fortify)}` : '';
+  return `${buildPlaceLabel(b)}${fort}`;
+}
+
+/** Постройка без укрепления: здание, участок, доплата, Алхимик. */
+export function buildPlaceLabel(b: BuildChoice): string {
   const pay = b.surcharge ? ` (доплата ${resText(b.surcharge)})` : '';
   return `${buildingLabel(b.building)}: ${plotName(b.plot)}${pay}${b.alchemy ? ' (Алхимик)' : ''}`;
+}
+
+/** Т1: имя жетона для укрепления (Манёвр — одним жетоном). */
+function tokenName(t: CombatTokenId): string {
+  return COMBAT_TOKENS[t].sharesWith ? 'Манёвр' : COMBAT_TOKENS[t].name;
+}
+
+/** Т1: что даёт укреплённое здание — эффект обычного и укреплённого. */
+export function fortifyEffect(building: BuildingId): string {
+  const m = FORTIFY.multiplier;
+  const e = BUILDING_EFFECTS;
+  switch (building) {
+    case 'crypt':
+      return `+${e.cryptStrength * m} к силе в бою вместо +${e.cryptStrength}`;
+    case 'abbey':
+      return `+${e.abbeyBloodPerDisplacement * m} крови за вытеснение рядом вместо +${e.abbeyBloodPerDisplacement}`;
+    case 'shop':
+      return `+${e.shopGoldPerVisit * m} золота за чужой визит рядом вместо +${e.shopGoldPerVisit}`;
+  }
+}
+
+/** Т1: подпись укрепления: жетон и конкретный эффект. */
+export function fortifyLabel(building: BuildingId, t: CombatTokenId): string {
+  return `укрепить жетоном «${tokenName(t)}»: ${fortifyEffect(building)}`;
 }
 
 /** Обмен во втором слоте Логова: сколько крови за руду (из данных локации). */
@@ -216,6 +253,10 @@ export function actionLabel(s: View, a: Action): string {
       return `Отступить в ${regionName(a.to)}`;
     case 'garrison':
       return a.deploy ? 'Наёмник: выложить жетоны силы в бой' : 'Наёмник: придержать жетоны';
+    case 'rearm':
+      return a.tokens.length
+        ? `Арсенал: выкупить ${a.tokens.map((t) => COMBAT_TOKENS[t].name).join(', ')}`
+        : 'Арсенал: ничего не выкупать';
     case 'build':
       return a.choice ? `Построить ${buildLabel(a.choice)}` : 'Не строить';
     case 'character':
@@ -257,6 +298,8 @@ export function decisionTitle(s: View): string {
       return `${who}: куда отступить`;
     case 'garrison':
       return `${who}: жетоны Наёмника (${regionName(p.region)})`;
+    case 'rearm':
+      return `${who}: арсенал`;
     case 'build':
       return `${who}: стройка`;
     case 'character':
@@ -267,6 +310,46 @@ export function decisionTitle(s: View): string {
 }
 
 /** Событие журнала по-русски (null — не показывать). */
+/** Правило указа на весь раунд. */
+export function decreeText(id: DecreeId): string {
+  switch (id) {
+    case 'cityToll':
+      return `вход в Город +${DECREE_EFFECT.cityTollExtra}`;
+    case 'buildTax':
+      return `все здания +${DECREE_EFFECT.buildTaxGold} зол, право стройки из награды за бой +${DECREE_EFFECT.buildTaxRewardGold} зол`;
+    case 'curfew':
+      return 'вытеснять нельзя';
+    case 'mobilization':
+      return `сила Правителя во всех регионах +${DECREE_EFFECT.mobilizationStrength}`;
+    case 'confiscation':
+      return `лидер по руде (один, от ${DECREE_EFFECT.confiscationMinOre}) отдаёт ${DECREE_EFFECT.confiscationOre} руду`;
+    case 'royalFavor':
+      return `один отстающий по ПО получает ${DECREE_EFFECT.royalFavorGold} зол`;
+    case 'poorMines':
+      return `Рудник и Ведьмин круг дают на ${DECREE_EFFECT.poorMinesLess} меньше`;
+    case 'unrest':
+      return 'Правитель не получает очко в конце раунда';
+    case 'witchHunt':
+      return 'Ведьмин круг закрыт (и для Подполья)';
+    case 'suspicion':
+      return `лидер по ПО (один) платит +${DECREE_EFFECT.suspicionGold} зол за вход в Город и за здания`;
+  }
+}
+
+/** Штраф там, где стоит Правитель. */
+export function presenceText(p: PresencePenalty): string {
+  switch (p.kind) {
+    case 'toll':
+      return `пошлина ${priceText(p.resources)} за каждого рабочего`;
+    case 'rulerStrength':
+      return `сила Правителя ${p.amount > 0 ? '+' : '−'}${Math.abs(p.amount)}`;
+    case 'favorVp':
+      return `+${p.vp} ПО за 1-е место`;
+    case 'leaderToll':
+      return `лидер платит ${priceText(p.resources)} за каждого рабочего`;
+  }
+}
+
 export function eventText(s: View, e: GameEvent): string | null {
   switch (e.type) {
     case 'roundStarted':
@@ -286,11 +369,21 @@ export function eventText(s: View, e: GameEvent): string | null {
     case 'combatTokensRevealed':
       return `Бой ${regionName(e.region)}: ${e.plays.map((p) => `${playerName(p.player)} — ${COMBAT_TOKENS[p.token].name}`).join(', ')}`;
     case 'combatResolved':
-      return `Бой ${regionName(e.region)}: ${e.strengths.map((x) => `${playerName(x.player)} ${x.strength}`).join(', ') || 'никого'} → ${e.winner === null ? 'победителя нет' : `побеждает ${playerName(e.winner)}`}`;
+      return `Бой ${regionName(e.region)}: ${[...e.strengths.map((x) => `${playerName(x.player)} ${x.strength}`), ...(e.ruler ? [`Правитель ${e.ruler.strength}`] : [])].join(', ') || 'никого'} → ${e.ruler?.wins ? 'побеждает Правитель' : e.winner === null ? 'победителя нет' : `побеждает ${playerName(e.winner)}`}`;
+    case 'decreeRevealed':
+      return `Указ раунда: ${e.decree ? `«${DECREES[e.decree].name}» — ${decreeText(e.decree)}` : 'нет'}${e.presence ? `; Правитель в регионе ${regionName(e.presence)}${e.decree ? ` — ${presenceText(DECREES[e.decree].presence)}` : ''}` : ''}${e.target === null ? '' : `; цель указа: ${playerName(e.target)}`}`;
+    case 'presenceVp':
+      return `${playerName(e.player)}: +${e.vp} ПО — первое место там, где стоит Правитель (${regionName(e.region)})`;
+    case 'rulerVp':
+      return `Правитель: +${e.vp} (${e.reason === 'round' ? 'конец раунда' : 'победа в бою'}), всего ${e.total}`;
+    case 'rulerWon':
+      return `Правитель набрал ${e.vp} очков — все игроки проиграли`;
     case 'workerMoved':
-      return `${playerName(e.player)}: ${workerLabel(workerOf(s, e.workerId))} → ${regionName(e.to)} (${e.method === 'spy' ? 'Шпион' : 'Отступление'})`;
+      return `${playerName(e.player)}: ${workerLabel(workerOf(s, e.workerId))} → ${regionName(e.to)} (${{ spy: 'Шпион', retreat: 'Отступление', reinforce: 'Подкрепление' }[e.method]})`;
+    case 'ambushCaught':
+      return `Щит ${playerName(e.player)} ловит ${COMBAT_TOKENS[e.token].name} ${playerName(e.target)}: рабочие уходят с поля до конца раунда`;
     case 'buildingBuilt':
-      return `${playerName(e.player)} строит ${buildingLabel(e.building)}: ${plotName(e.plot)}`;
+      return `${playerName(e.player)} строит ${buildingLabel(e.building)}: ${plotName(e.plot)}${e.fortify ? ` и укрепляет его жетоном «${tokenName(e.fortify)}»` : ''}`;
     case 'draftPicked':
       return `${playerName(e.player)} берёт ${e.pick.kind === 'character' ? CHARACTERS[e.pick.character].name : PROFESSIONS[e.pick.profession].name}`;
     case 'workerUpgraded':

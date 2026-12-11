@@ -23,6 +23,7 @@ import {
 import { applyExecutioner, executionerTargets } from './professions';
 import type { Action, Decision, GameState } from './types';
 import { applyUpkeep, upkeepOptions } from './upkeep';
+import { applyRearm, rearmOptions } from './arsenal';
 
 type DecisionOf<K extends Decision['kind']> = Extract<Decision, { kind: K }>;
 type ActionOf<T extends Action['type']> = Extract<Action, { type: T }>;
@@ -106,7 +107,7 @@ const DECISIONS: { [K in Decision['kind']]: DecisionHandler<DecisionOf<K>> } = {
     ],
     apply(c, d, action) {
       const { choice } = expectAction(action, 'build');
-      if (choice) applyBuild(c, d.player, choice);
+      if (choice) applyBuild(c, d.player, choice, d.source);
     },
   },
   draftPick: {
@@ -174,6 +175,12 @@ const DECISIONS: { [K in Decision['kind']]: DecisionHandler<DecisionOf<K>> } = {
     apply: (c, d, action) => {
       if (expectAction(action, 'garrison').deploy) deployGarrison(c, d.player, d.region);
     },
+  },
+  rearm: {
+    autoResolve: true,
+    legal: (state, d) =>
+      rearmOptions(state, d.player).map((tokens): Action => ({ type: 'rearm', tokens })),
+    apply: (c, d, action) => applyRearm(c, d.player, expectAction(action, 'rearm').tokens),
   },
   retreat: {
     autoResolve: true,

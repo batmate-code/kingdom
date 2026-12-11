@@ -91,9 +91,16 @@ describe.skipIf(COUNT <= 0)('Прогон интерфейса случайны�
                 plays: revealed[e.region] ?? [],
                 strengths: e.strengths,
                 winner: e.winner,
+                ruler: e.ruler,
               };
               renderToStaticMarkup(
-                <CombatResultModal report={report} earlier={[]} viewer={0} onClose={() => {}} />,
+                <CombatResultModal
+                  report={report}
+                  earlier={[]}
+                  viewer={0}
+                  rules={state.config.rules}
+                  onClose={() => {}}
+                />,
               );
             }
           }

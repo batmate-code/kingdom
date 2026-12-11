@@ -1,4 +1,5 @@
-import { COMBAT_REWARD, COMBAT_TOKENS, REGIONS } from '@vampire/data';
+import { returnsToHand, type RuleToggles } from '@vampire/core';
+import { COMBAT_REWARD, COMBAT_TOKENS, REGIONS, RULER } from '@vampire/data';
 import { useEffect } from 'react';
 import { PLAYER_COLORS } from './players';
 import base from './CombatModal.module.css';
@@ -15,9 +16,12 @@ export function CombatResultModal({
   report,
   earlier,
   viewer,
+  rules,
   onClose,
 }: {
   report: CombatReport;
+  /** Правила партии: при tokenLoss = winner проигравшие забирают жетон обратно. */
+  rules: RuleToggles;
   /** Уже прошедшие бои этого раунда — для полосы Лес → Долина → Город. */
   earlier: CombatReport[];
   viewer: number;
@@ -46,9 +50,6 @@ export function CombatResultModal({
     }))
     .sort((a, b) => (b.strength ?? -1) - (a.strength ?? -1));
   const winner = report.winner;
-  const domination =
-    winner !== null && report.plays.some((p) => p.player === winner && p.token === 'domination');
-  const gain = COMBAT_REWARD.influence + (domination ? COMBAT_REWARD.dominationInfluence : 0);
   const who = (p: number) => (p === viewer ? 'Вы' : playerName(p));
 
   return (
@@ -97,6 +98,9 @@ export function CombatResultModal({
                   <>
                     <img src={TOKEN_IMG[r.token]} alt="" />
                     {COMBAT_TOKENS[r.token].name}
+                    {returnsToHand(rules, r.player, r.token, winner) && (
+                      <small title="Проигравший забирает жетон обратно в руку"> ↩ в руку</small>
+                    )}
                   </>
                 ) : (
                   <i>без жетона</i>
@@ -108,12 +112,26 @@ export function CombatResultModal({
               <span className={styles.crown}>{r.player === winner ? '♛' : ''}</span>
             </li>
           ))}
+          {report.ruler && (
+            <li className={`${styles.row} ${report.ruler.wins ? styles.win : ''}`}>
+              <span className={base.dot}>♜</span>
+              <span className={styles.name}>Правитель</span>
+              <span className={styles.token}>{report.ruler.workers} раб.</span>
+              <span className={styles.power}>{report.ruler.strength}</span>
+              <span className={styles.crown}>{report.ruler.wins ? '♛' : ''}</span>
+            </li>
+          )}
         </ul>
 
         <p className={styles.verdict}>
-          {winner === null
-            ? 'Ничья — победителя нет, награды нет'
-            : `Победа: ${who(winner)} — +${gain} влияния${domination ? ' (с Доминацией)' : ''}, дальше награда на выбор`}
+          {report.ruler?.wins
+            ? `Первое место у Правителя: +${RULER.vpPerWin} к его очкам, награды за бой нет`
+            : winner === null
+              ? 'Ничья — победителя нет, награды нет'
+              : `Победа: ${who(winner)} — +${COMBAT_REWARD.influence} влияния, дальше награда на выбор`}
+          {report.presenceVp && winner !== null
+            ? `. Здесь стоит Правитель: ${who(winner)} +${report.presenceVp} ПО`
+            : ''}
         </p>
         <button type="button" className={styles.go} onClick={onClose} autoFocus>
           Дальше ▸

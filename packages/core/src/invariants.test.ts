@@ -53,15 +53,16 @@ describe('Инварианты ловят испорченное состоян�
 
   it('Потерянный жетон боя', () => {
     const s = edit(ok, (d) => {
-      d.players[0]!.combatTokens.hand.attack = 0;
+      d.players[0]!.combatTokens.hand.plus2 = 0;
     });
-    expect(findInvariantViolations(s).join()).toMatch(/жетонов боя attack/);
+    expect(findInvariantViolations(s).join()).toMatch(/жетонов боя plus2/);
   });
 });
 
 describe('Нестандартное число раундов', () => {
   it('7 раундов: колода кончается, драфт пропускается, партия доигрывается', () => {
-    let s: GameState = createGame({ playerCount: 3, rounds: 7 }, 3);
+    // Без Правителя: пассивные ходы иначе отдают ему 16 очков раньше конца.
+    let s: GameState = createGame({ playerCount: 3, rounds: 7, rules: { ruler: false } }, 3);
     let guard = 0;
     while (s.phase !== 'gameOver') {
       s = act(s, getLegalActions(s)[0] as Action);
@@ -78,6 +79,7 @@ describe('События начала партии', () => {
     expect(events.map((e) => e.type)).toEqual([
       'roundStarted',
       'professionTokensDealt',
+      'decreeRevealed',
       'draftOffered',
     ]);
     expect(state).toEqual(createGame({ playerCount: 3 }, 1));

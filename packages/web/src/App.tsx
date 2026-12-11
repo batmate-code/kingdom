@@ -1,4 +1,5 @@
 import {
+  ARSENAL_RULES,
   getScores,
   RULE_OPTIONS,
   type Action,
@@ -20,6 +21,7 @@ import { UndoVoteModal } from './UndoVoteModal';
 import { ResourceToasts } from './ResourceToasts';
 import { useMotionBusy } from './board/tokenMotion';
 import { ChoiceModal } from './ChoiceModal';
+import { RearmModal } from './RearmModal';
 import { DraftModal } from './DraftModal';
 import { RoundModal } from './RoundModal';
 import { GameOverModal } from './GameOverModal';
@@ -32,11 +34,16 @@ import { inviteUrl, joinAsGuest, useOnline } from './online/connect';
 import { inviteFrom } from './online/invite';
 
 /** Экспериментальные и прежние правила — чекбоксы из ядра (RULE_OPTIONS). */
-const EXPERIMENTS: { label: string; rules: Partial<RuleToggles> }[] = (
-  Object.entries(RULE_OPTIONS) as [keyof RuleToggles, readonly RuleOption[]][]
-).flatMap(([key, options]) =>
-  options.map((o) => ({ label: o.label, rules: { [key]: o.value } as Partial<RuleToggles> })),
-);
+const EXPERIMENTS: { label: string; rules: Partial<RuleToggles> }[] = [
+  {
+    label: 'Арсенал: сбрасывает победитель боя, выкуп жетонов за золото, укрепление зданий',
+    rules: ARSENAL_RULES,
+  },
+  ...(Object.entries(RULE_OPTIONS) as [keyof RuleToggles, readonly RuleOption[]][]).flatMap(
+    ([key, options]) =>
+      options.map((o) => ({ label: o.label, rules: { [key]: o.value } as Partial<RuleToggles> })),
+  ),
+];
 
 const SEAT_NAME: Record<string, string> = {
   human: 'Человек',
@@ -259,6 +266,8 @@ function Game() {
     pending.kind !== 'upgrade' &&
     // Жетоны боя — в окне жетонов.
     pending.kind !== 'combatToken' &&
+    // Выкуп жетонов — в окне арсенала.
+    pending.kind !== 'rearm' &&
     barLegal.length >= 2
       ? barLegal
       : null);
@@ -362,6 +371,7 @@ function Game() {
               (r) => r.round === combatResult.round && r.id < combatResult.id,
             )}
             viewer={viewer}
+            rules={state.config.rules}
             onClose={() => setCombatSeen(combatResult.id)}
           />
         )}
@@ -410,6 +420,12 @@ function Game() {
             onCancel={focus ? () => setFocus(null) : undefined}
           />
         )}
+        {pending?.kind === 'rearm' &&
+          !botTurn &&
+          barLegal.length > 0 &&
+          !motionBusy &&
+          !combatResult &&
+          !roundOpen && <RearmModal state={state} actions={barLegal} onPick={act} />}
         {drafting && (
           <DraftModal
             state={state}
@@ -457,7 +473,7 @@ function Game() {
       <div className={styles.barArea}>
         <ActionBar
           state={state}
-          legal={modalChoice || combatResult ? [] : barLegal}
+          legal={modalChoice || combatResult || pending?.kind === 'rearm' ? [] : barLegal}
           botTurn={botTurn}
           hint={
             combatResult
@@ -476,7 +492,9 @@ function Game() {
                           ? 'Выберите карту в окне драфта'
                           : pending?.kind === 'combatToken'
                             ? 'Выберите жетон боя в окне над полем'
-                            : null
+                            : pending?.kind === 'rearm'
+                              ? 'Отметьте жетоны для выкупа в окне арсенала'
+                              : null
           }
           error={error}
           onAct={act}

@@ -2,6 +2,7 @@ import {
   BUILDING_ORDER,
   BUILDINGS,
   BUILDING_EFFECTS,
+  DECREE_EFFECT,
   LOCATIONS,
   MAX_BUILDINGS_PER_TYPE,
   PLOTS,
@@ -16,7 +17,9 @@ import {
 import { getWorker } from './board';
 import type { Ctx } from './context';
 import { changeResources, payMaybeAlchemy, paymentVariants } from './economy';
+import { suspicionExtra } from './ruler';
 import { addPrestige } from './prestige';
+import { buildingMultiplier, fortifyTokens, investToken } from './arsenal';
 import type { BuildChoice, BuildSource, GameState, PlayerId } from './types';
 
 /** Доплата за участок по текущему правилу plotSurcharge. */
@@ -33,10 +36,20 @@ export function plotSurcharge(
 
 /** Цена постройки: цена здания + доплата двойного участка. */
 export function buildCost(
-  state: Pick<GameState, 'config'>,
+  state: Pick<GameState, 'config' | 'ruler'>,
   choice: BuildChoice,
+  who?: { player: PlayerId; source: BuildSource },
 ): Partial<Resources> {
   const cost: Partial<Resources> = { ...BUILDINGS[choice.building].cost };
+  // Указ «Налог на стройку» — все здания дороже золотом, право из награды за бой — ещё (OQ-68).
+  if (state.ruler?.decree === 'buildTax') {
+    cost.gold = (cost.gold ?? 0) + DECREE_EFFECT.buildTaxGold;
+    if (who?.source.kind === 'reward') cost.gold += DECREE_EFFECT.buildTaxRewardGold;
+  }
+  // «Подозрение»: лидер по ПО платит за здания больше (OQ-68).
+  if (who && suspicionExtra(state, who.player) > 0) {
+    cost.gold = (cost.gold ?? 0) + suspicionExtra(state, who.player);
+  }
   for (const [r, v] of Object.entries(choice.surcharge ?? plotSurcharge(state, choice.plot)) as [
     keyof Resources,
     number,
@@ -94,8 +107,16 @@ export function buildOptions(
         return choices ? choices.map((surcharge) => ({ ...base, surcharge })) : [base];
       });
       for (const choice of candidates) {
-        for (const v of paymentVariants(state, player, buildCost(state, choice))) {
-          out.push(v.alchemy ? { ...choice, alchemy: true } : choice);
+        // Т1: постройку можно укрепить жетоном из руки.
+        const fortify = fortifyTokens(state, player, building);
+        for (const v of paymentVariants(
+          state,
+          player,
+          buildCost(state, choice, { player, source }),
+        )) {
+          const base: BuildChoice = v.alchemy ? { ...choice, alchemy: true } : choice;
+          out.push(base);
+          for (const t of fortify) out.push({ ...base, fortify: t });
         }
       }
     }
@@ -109,15 +130,22 @@ export function atBuildingLimit(state: GameState, player: PlayerId, building: Bu
 }
 
 /** Построить: оплата, здание на участке, престиж по номеру здания типа. */
-export function applyBuild(c: Ctx, player: PlayerId, choice: BuildChoice): void {
+export function applyBuild(
+  c: Ctx,
+  player: PlayerId,
+  choice: BuildChoice,
+  source: BuildSource,
+): void {
   const number = ownedOfType(c.draft, player, choice.building);
-  const cost = buildCost(c.draft, choice);
+  const cost = buildCost(c.draft, choice, { player, source });
   payMaybeAlchemy(c, player, cost, choice.alchemy, 'build');
+  if (choice.fortify) investToken(c, player, choice.fortify);
   c.draft.buildings.push({
     type: choice.building,
     owner: player,
     region: choice.region,
     plot: choice.plot,
+    ...(choice.fortify ? { fortified: choice.fortify } : {}),
   });
   const { alchemy: _alchemy, ...built } = choice;
   c.events.push({ type: 'buildingBuilt', player, ...built });
@@ -134,7 +162,12 @@ function adjacentBuildings(state: GameState, type: BuildingId, location: Locatio
 /** Аббатство: +2 крови владельцу за каждое вытеснение из соседней локации (и Палачом). */
 export function onDisplaced(c: Ctx, location: LocationId): void {
   for (const b of adjacentBuildings(c.draft, 'abbey', location)) {
-    changeResources(c, b.owner, { blood: BUILDING_EFFECTS.abbeyBloodPerDisplacement }, 'abbey');
+    changeResources(
+      c,
+      b.owner,
+      { blood: BUILDING_EFFECTS.abbeyBloodPerDisplacement * buildingMultiplier(b) },
+      'abbey',
+    );
   }
 }
 
@@ -145,7 +178,12 @@ export function onDisplaced(c: Ctx, location: LocationId): void {
 export function onVisit(c: Ctx, player: PlayerId, location: LocationId): void {
   for (const b of adjacentBuildings(c.draft, 'shop', location)) {
     if (b.owner !== player) {
-      changeResources(c, b.owner, { gold: BUILDING_EFFECTS.shopGoldPerVisit }, 'shop');
+      changeResources(
+        c,
+        b.owner,
+        { gold: BUILDING_EFFECTS.shopGoldPerVisit * buildingMultiplier(b) },
+        'shop',
+      );
     }
   }
 }

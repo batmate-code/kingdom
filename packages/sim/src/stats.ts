@@ -80,6 +80,11 @@ export interface GameStats {
   >;
   /** Жетоны боя: сколько раз сыгран, сколько боёв выиграл сыгравший. */
   combatTokens: Record<string, { played: number; won: number }>;
+  /**
+   * Победы в боях за раунд: `player[k]` — сколько раз игрок выиграл ровно k боёв за раунд
+   * (по всем игрокам и раундам), `best[k]` — сколько раундов лучший игрок выиграл ровно k.
+   */
+  roundWins: { player: number[]; best: number[] };
   /** Участки: сколько построено, каких зданий, у победителей. */
   plots: Record<
     string,
@@ -114,6 +119,8 @@ export class StatsCollector {
   private readonly influence: { region: string; amount: number; reason: string }[] = [];
   /** Жетоны боя, вскрытые в текущем бою: кто что сыграл (до объявления победителя). */
   private openPlays: { player: PlayerId; token: string }[] = [];
+  private readonly battleWinners: { round: number; winner: PlayerId | null }[] = [];
+  private readonly roundsEnded: number[] = [];
   private readonly tokenPlays: {
     player: PlayerId;
     token: string;
@@ -181,11 +188,13 @@ export class StatsCollector {
           this.openPlays = e.plays.map((p) => ({ player: p.player, token: p.token }));
           break;
         case 'combatResolved':
+          this.battleWinners.push({ round: state.round, winner: e.winner });
           for (const p of this.openPlays)
             this.tokenPlays.push({ ...p, won: p.player === e.winner });
           this.openPlays = [];
           break;
         case 'roundEnded':
+          this.roundsEnded.push(e.round);
           for (const r of RES) {
             this.stock[r][e.round - 1] = state.players.reduce((s, p) => s + p.resources[r], 0);
           }
@@ -199,7 +208,7 @@ export class StatsCollector {
 
   finish(state: GameState): GameStats {
     const scores = getScores(state);
-    const winners = scores.filter((s) => s.rank === 1).map((s) => s.player);
+    const winners = state.ruler?.won ? [] : scores.filter((s) => s.rank === 1).map((s) => s.player);
     const isWinner = (p: PlayerId) => winners.includes(p);
 
     const locations: GameStats['locations'] = {};
@@ -315,6 +324,16 @@ export class StatsCollector {
       if (t.won) c.won += 1;
     }
 
+    const roundWins: GameStats['roundWins'] = { player: [], best: [] };
+    for (const round of this.roundsEnded) {
+      const wins = state.players.map(
+        (_, p) => this.battleWinners.filter((b) => b.round === round && b.winner === p).length,
+      );
+      for (const k of wins) roundWins.player[k] = (roundWins.player[k] ?? 0) + 1;
+      const best = Math.max(...wins);
+      roundWins.best[best] = (roundWins.best[best] ?? 0) + 1;
+    }
+
     return {
       players: state.players.length,
       winners,
@@ -333,6 +352,7 @@ export class StatsCollector {
       upkeepDiscards: this.discards.filter((d) => d.reason === 'upkeep').length,
       influence,
       combatTokens,
+      roundWins,
       plots,
     };
   }
@@ -352,6 +372,7 @@ export interface AggregateStats {
   upkeepDiscards: number;
   influence: GameStats['influence'];
   combatTokens: GameStats['combatTokens'];
+  roundWins: GameStats['roundWins'];
   plots: GameStats['plots'];
 }
 
@@ -371,6 +392,7 @@ export function emptyAggregate(): AggregateStats {
     upkeepDiscards: 0,
     influence: {},
     combatTokens: {},
+    roundWins: { player: [], best: [] },
     plots: {},
   };
 }
@@ -407,4 +429,5 @@ export function mergeStats(agg: AggregateStats, g: GameStats): void {
   addNumbers(agg.influence, g.influence);
   addNumbers(agg.plots, g.plots);
   addNumbers(agg.combatTokens, g.combatTokens);
+  addNumbers(agg.roundWins, g.roundWins);
 }

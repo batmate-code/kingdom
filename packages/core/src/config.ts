@@ -79,11 +79,6 @@ export interface RuleToggles {
    * 'players' — эксперимент автора 23.11: игроков + 1 персонажей и столько же случайных профессий.
    */
   draftSize: 'fixed' | 'players';
-  /**
-   * Набор жетонов боя: 'base' — 10 жетонов (Приманок 5), возврат после 3-го раунда (правила);
-   * 'six' — эксперимент автора 23.11: по одному каждого вида, возврат каждые 2 раунда.
-   */
-  combatTokenSet: 'base' | 'six';
   /** Временно убрать из колоды персонажей CHARACTERS_DISABLED (автор 23.11: Манипулятор, Меценат). */
   disabledCharacters: boolean;
   /**
@@ -91,6 +86,32 @@ export interface RuleToggles {
    * false — только при размещении в первый слот (или переходе туда вытеснением, OQ-16).
    */
   executionerAnySlot: boolean;
+  /** Ответ автора 9.12, п. 112 (OQ-67): Правитель — сила по регионам, участвует в боях, очки, порог. */
+  ruler: boolean;
+  /** Королевский указ на раунд (п. 103). Только при Правителе. OQ-67. */
+  royalDecree: boolean;
+  /** Присутствие Правителя: штраф указа в регионе и +ПО за 1-е место там (пп. 105–106). OQ-67. */
+  rulerPresence: boolean;
+  /** Эксперимент «Арсенал», И2: 'winner' — в сброс уходит только жетон победителя (Манёвр — всегда). */
+  tokenLoss: 'all' | 'winner';
+  /** И1: 'cycle' — рука возвращается раз в 2 раунда; 'buy' — перезарядка за золото в конце раунда. */
+  tokenRefresh: 'cycle' | 'buy';
+  /**
+   * Цена перезарядки: 'perToken' — цена каждого жетона по размеру сброса до покупки (REARM.byDiscard);
+   * 'stepwise' — цена пересчитывается после каждого выкупленного жетона; 'bundle' — весь сброс сразу
+   * за цену по его размеру; 'flat' — постоянная цена по виду (REARM.flat).
+   */
+  rearmPrice: 'perToken' | 'stepwise' | 'bundle' | 'flat';
+  /** Т1: при постройке можно вложить жетон боя из руки в здание — эффект здания ×2. */
+  fortify: boolean;
+  /** Стартовая рука: all — весь набор; three — без Натиска; two — Выпад и Щит; none — только Пустышка. */
+  startTokens: 'all' | 'three' | 'two' | 'none';
+  /** Бесплатная выдача: 'half' — весь сброс в руку после 3-го раунда (в режиме buy). */
+  tokenGrant: 'none' | 'half';
+  /** Т1: 'remove' — вложенный жетон выходит из игры; 'discard' — уходит в сброс (его можно выкупить). */
+  fortifyMode: 'remove' | 'discard';
+  /** Т1: 'any' — любой жетон в любое здание; 'match' — только «свой» (FORTIFY.match). */
+  fortifyTokens: 'any' | 'match';
 }
 
 export interface GameConfig {
@@ -125,7 +146,13 @@ export const RULE_CHOICES: Partial<Record<keyof RuleToggles, readonly string[]>>
   cityEntryResource: ['gold', 'blood', 'mixed'],
   draftSize: ['fixed', 'players'],
   draftStart: ['first', 'last'],
-  combatTokenSet: ['base', 'six'],
+  tokenLoss: ['all', 'winner'],
+  tokenRefresh: ['cycle', 'buy'],
+  rearmPrice: ['perToken', 'stepwise', 'bundle', 'flat'],
+  startTokens: ['all', 'three', 'two', 'none'],
+  tokenGrant: ['none', 'half'],
+  fortifyMode: ['remove', 'discard'],
+  fortifyTokens: ['any', 'match'],
 };
 
 export const DEFAULT_RULES: RuleToggles = {
@@ -153,10 +180,28 @@ export const DEFAULT_RULES: RuleToggles = {
   professionPairs: true,
   draftStart: 'last',
   draftSize: 'fixed',
-  // Автор 23.11: 6 жетонов (по одному каждого вида), возврат каждые 2 раунда — по умолчанию.
-  combatTokenSet: 'six',
   disabledCharacters: true,
   executionerAnySlot: true,
+  ruler: true, // OQ-67
+  royalDecree: true, // OQ-67
+  rulerPresence: true, // OQ-67
+  tokenLoss: 'all',
+  tokenRefresh: 'cycle',
+  rearmPrice: 'perToken',
+  fortify: false,
+  startTokens: 'all',
+  tokenGrant: 'none',
+  fortifyMode: 'remove',
+  fortifyTokens: 'any',
+};
+
+/** Пакет «Арсенал» (12.12): сбрасывает победитель, выкуп жетонов за золото, укрепление зданий. */
+export const ARSENAL_RULES: Partial<RuleToggles> = {
+  tokenLoss: 'winner',
+  tokenRefresh: 'buy',
+  fortify: true,
+  fortifyMode: 'discard',
+  fortifyTokens: 'match',
 };
 
 /**
@@ -234,12 +279,17 @@ export const RULE_OPTIONS: Readonly<Record<keyof RuleToggles, readonly RuleOptio
       label: `Драфт: игроков + ${DRAFT_BY_PLAYERS.extra} персонажей и случайных профессий`,
     },
   ],
-  combatTokenSet: [
-    {
-      value: 'base',
-      label: 'Жетоны боя: прежний набор (10, Приманок 5), возврат после 3-го раунда',
-    },
-  ],
   disabledCharacters: [{ value: false, label: 'Все персонажи (с Манипулятором и Меценатом)' }],
   executionerAnySlot: [],
+  ruler: [{ value: false, label: 'Без Правителя' }],
+  royalDecree: [{ value: false, label: 'Без королевских указов' }],
+  rulerPresence: [{ value: false, label: 'Без присутствия Правителя' }],
+  tokenLoss: [],
+  tokenRefresh: [],
+  rearmPrice: [],
+  fortify: [],
+  startTokens: [],
+  tokenGrant: [],
+  fortifyMode: [],
+  fortifyTokens: [],
 };

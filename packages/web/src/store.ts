@@ -75,6 +75,10 @@ export interface CombatReport {
   /** Силы без отступивших (как считает ядро). */
   strengths: CombatStrength[];
   winner: PlayerId | null;
+  /** Правитель-участник боя (OQ-67); null — Правителя нет. */
+  ruler: { strength: number; workers: number; wins: boolean } | null;
+  /** +ПО за 1-е место там, где стоит Правитель (п. 106). */
+  presenceVp?: number;
 }
 
 /** Собрать итоги боёв из событий хода (жетоны вскрываются раньше, чем бой разрешается). */
@@ -88,7 +92,12 @@ function collectCombat(
   let v = revealed;
   for (const e of events) {
     if (e.type === 'combatTokensRevealed') v = { ...v, [e.region]: e.plays };
-    if (e.type === 'combatResolved' && e.strengths.length > 0) {
+    // Событие идёт сразу после combatResolved своего региона — дописываем в последний отчёт.
+    const last = r[r.length - 1];
+    if (e.type === 'presenceVp' && last?.region === e.region && last.round === round) {
+      r = [...r.slice(0, -1), { ...last, presenceVp: e.vp }];
+    }
+    if (e.type === 'combatResolved' && (e.strengths.length > 0 || e.ruler)) {
       r = [
         ...r,
         {
@@ -98,6 +107,7 @@ function collectCombat(
           plays: v[e.region] ?? [],
           strengths: e.strengths,
           winner: e.winner,
+          ruler: e.ruler,
         },
       ];
     }
@@ -509,7 +519,7 @@ const SAVE_KEY = 'vampire-game-save';
  * Версия формата сохранения: поднимать, когда меняется форма состояния партии или store, — старые
  * сохранения тогда отбрасываются (партия начинается с экрана настройки, а не падает).
  */
-const SAVE_VERSION = 6; // 6: без второго ресурса и квестов; 5: без обратных треков и центральных зданий (v3); 4: пары профессий на локациях (professionTokens)
+const SAVE_VERSION = 8; // 8: колода из 10 указов, цель указа (OQ-68); 7: Правитель и указы (v3); 6: 6: без второго ресурса и квестов; 5: без обратных треков и центральных зданий (v3); 4: пары профессий на локациях (professionTokens)
 
 /** Страница открыта по ссылке-приглашению (онлайн-гость). */
 function isGuestPage(): boolean {

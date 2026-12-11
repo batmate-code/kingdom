@@ -31,6 +31,7 @@ export function determinize(obs: Observation, seed: number): GameState {
   const combat = obs.combat && {
     region: obs.combat.region,
     revealed: obs.combat.revealed,
+    before: obs.combat.before,
     plays: obs.combat.plays.map(({ player, token }) => {
       if (token !== null) return { player, token };
       const hand = obs.players[player]?.combatTokens.hand;
@@ -69,6 +70,7 @@ export function determinize(obs: Observation, seed: number): GameState {
     professionPool: obs.professionPool,
     tasks: obs.tasks,
     pending: obs.pending,
+    ruler: obs.ruler,
     rng: holder.rng,
   };
 }

@@ -3,6 +3,7 @@ import { busyWorkerIds, getWorker, workersAt } from './board';
 import type { Ctx } from './context';
 import { changeResources } from './economy';
 import { displaceWorker } from './placement';
+import { curfew } from './ruler';
 import type { GameState, PlayerId, Worker } from './types';
 
 /**
@@ -23,7 +24,8 @@ export function executionerTargets(state: GameState, player: PlayerId, workerId:
   const busy = busyWorkerIds(state);
   return state.workers
     .filter((w) => {
-      if (w.owner === player || w.position.kind !== 'slot') return false;
+      // «Комендантский час» — вытеснять нельзя, и Палачом тоже.
+      if (curfew(state) || w.owner === player || w.position.kind !== 'slot') return false;
       if (w.position.location === here || LOCATIONS[w.position.location].region !== region) {
         return false;
       }

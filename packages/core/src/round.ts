@@ -4,6 +4,7 @@ import {
   LOCATION_PROFESSION_PAIRS,
   LOCATION_PROFESSION_TOKENS,
   REGION_ORDER,
+  RULER,
   type LocationId,
   type ProfessionId,
 } from '@vampire/data';
@@ -12,7 +13,9 @@ import type { Ctx } from './context';
 import { clearOffer, dealDraft } from './draft';
 import { canTakePlacementTurn } from './placement';
 import { awardCharacterPrestige } from './prestige';
+import { grantAfter } from './arsenal';
 import { shuffleInPlace } from './rng';
+import { addRulerVp, dealRuler } from './ruler';
 import type { GameState, PlayerId } from './types';
 
 /**
@@ -27,9 +30,7 @@ export function startRound(c: Ctx): void {
   // Жетоны профессий: один раз на партию (правило автора 23.11) или заново каждый раунд;
   // автор 24.11 — заново и после возврата жетонов боя в руку (в конце прошлого раунда).
   const reroll =
-    d.config.rules.professionTokensReroll &&
-    d.round > 1 &&
-    combatTokensRefreshAfter(d.config.rules, d.round - 1);
+    d.config.rules.professionTokensReroll && d.round > 1 && combatTokensRefreshAfter(d.round - 1);
   if (!d.config.rules.professionTokensOnce || d.round === 1 || reroll) {
     // Автор 30.11: пары профессий (каждая с каждой); professionPairs=false — по одной.
     const sets: ProfessionId[][] = d.config.rules.professionPairs
@@ -45,6 +46,7 @@ export function startRound(c: Ctx): void {
     c.events.push({ type: 'professionTokensDealt', tokens: dealt });
   }
 
+  dealRuler(c);
   for (const p of d.players) p.passed = false;
   d.placementCurrent = d.firstPlayer;
   d.tasks.unshift(...dealDraft(c), { t: 'placementTurn', first: true });
@@ -114,11 +116,20 @@ export function finishRound(c: Ctx): void {
   d.powerTokens = [];
   d.alchemy = null;
   d.commissariat = null;
-  if (combatTokensRefreshAfter(d.config.rules, d.round)) refreshCombatTokens(c);
+  // Эксперимент «Арсенал»: в режиме buy бесплатного возврата нет, кроме выдачи tokenGrant.
+  const free =
+    d.config.rules.tokenRefresh === 'cycle'
+      ? combatTokensRefreshAfter(d.round)
+      : d.config.rules.tokenGrant === 'half' && grantAfter(d.round);
+  if (free) refreshCombatTokens(c);
   clearOffer(c);
   if (!d.lair.slot2Taken) d.lair.stash += LAIR_STASH_PER_ROUND;
   d.lair.slot2Taken = false;
   c.events.push({ type: 'roundEnded', round: d.round });
+  // Прирост Правителя в конце раунда (п. 91); дошёл до порога — партия окончена.
+  // «Смута»: в этот раунд очка Правителю нет (OQ-68).
+  if (d.ruler?.decree !== 'unrest') addRulerVp(c, RULER.vpPerRound, 'round');
+  if (d.ruler?.won) return;
 
   if (d.round >= d.config.rounds) {
     awardCharacterPrestige(c);

@@ -156,9 +156,11 @@ describe('Данные: числа таблиц против rules.md и изо�
     expect(BUILDINGS.abbey).toMatchObject({ cost: { gold: 4 }, prestige: [4, 4, 4] });
     expect(BUILDINGS.shop).toMatchObject({ cost: { gold: 3, ore: 1 }, prestige: [5, 2, 5] });
     const strength = (id: keyof typeof COMBAT_TOKENS) => COMBAT_TOKENS[id].strength;
-    // Защита: +1 только при отмене Резни (автор 23.11) — DEFENSE_COUNTER_BONUS.
-    expect([strength('attack'), strength('massacre'), strength('defense')]).toEqual([1, 2, 0]);
-    expect(COMBAT_TOKENS.decoy.count).toBe(5);
+    // Автор 11.12, п. 116: Натиск +3, Выпад +2, Щит +1 (если сломал), Манёвр без силы.
+    expect(
+      ['thrust', 'plus2', 'shield', 'retreat', 'reinforce'].map((t) => strength(t as never)),
+    ).toEqual([3, 2, 1, 0, 0]);
+    expect(Object.values(COMBAT_TOKENS).map((t) => t.count)).toEqual([1, 1, 1, 1, 1, 1]);
     expect(UPKEEP_TIERS.map((t) => [t.upkeep, t.endPrestige])).toEqual([
       [0, 1],
       [1, 2],
@@ -242,7 +244,7 @@ describe('Вход в Город: плата при вытеснении и по
 });
 
 describe('Бой: ничьи и состав участников', () => {
-  it('При равной силе побеждает тот, у кого больше рабочих: двое обычных против Шпиона (2)', () => {
+  it('Автор 11.12, п. 115: число рабочих ничью не решает — двое обычных против Шпиона (2)', () => {
     let s = newGame();
     s = moveWorker(s, 'p0w0', slot1('mine'));
     s = moveWorker(s, 'p0w1', slot1('witchCircle'));
@@ -255,7 +257,7 @@ describe('Бой: ничьи и состав участников', () => {
       { player: 0, strength: 2, workers: 2 },
       { player: 1, strength: 2, workers: 1 },
     ]);
-    expect(f?.winner).toBe(0);
+    expect(f?.winner).toBeNull();
   });
 
   it('Ответ автора по OQ-3: в счёт «больше рабочих» идут только рабочие первых слотов; второй слот ничьей не решает', () => {

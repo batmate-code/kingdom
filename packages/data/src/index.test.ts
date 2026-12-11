@@ -63,9 +63,12 @@ describe('данные правил согласованы', () => {
     for (const c of all) expect(UPKEEP_TIERS.some((t) => t.upkeep === c.upkeep)).toBe(true);
   });
 
-  it('набор жетонов боя — 10 штук', () => {
-    const total = Object.values(COMBAT_TOKENS).reduce((s, t) => s + t.count, 0);
-    expect(total).toBe(10);
+  it('набор жетонов боя — Пустышка и 4 жетона, Манёвр на два варианта (автор 11.12, п. 116)', () => {
+    const tokens = Object.values(COMBAT_TOKENS);
+    const shared = tokens.filter((t) => t.sharesWith).length;
+    expect(tokens.length - shared / 2).toBe(5);
+    expect(COMBAT_TOKENS.retreat.sharesWith).toBe('reinforce');
+    expect(COMBAT_TOKENS.reinforce.sharesWith).toBe('retreat');
   });
 
   it('цены зданий по ответам автора', () => {

@@ -369,3 +369,47 @@
   color: #140f12;
   font-weight: 700;
 }
+
+/* Правитель у трека региона; ★ и золотая рамка — он стоит здесь в этом раунде. */
+.rulerPill {
+  background: #2a2230;
+  color: #f1e6d0;
+  border-color: #8d7f95;
+}
+
+.presenceNote {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: system-ui, sans-serif;
+  font-weight: 800;
+  font-size: 24px;
+  line-height: 1;
+  color: #f1e6d0;
+  white-space: nowrap;
+  cursor: help;
+}
+
+.presenceRook {
+  font-size: 64px;
+  color: #e8c25a;
+  text-shadow: 0 0 10px rgba(232, 194, 90, 0.9);
+}
+
+.rulerFlag {
+  font-family: system-ui, sans-serif;
+  font-weight: 800;
+  font-size: 26px;
+  color: #f1e6d0;
+  background: #2a2230;
+  border: 3px solid #e8c25a;
+  border-radius: 14px;
+  padding: 4px 12px;
+  box-shadow: 0 0 14px rgba(232, 194, 90, 0.8);
+  white-space: nowrap;
+}
+
+.rulerHere {
+  border-color: #e8c25a;
+  box-shadow: 0 0 10px rgba(232, 194, 90, 0.8);
+}

@@ -1,25 +1,25 @@
 import { type Action, type GameState, type Observation } from '@vampire/core';
 import { COMBAT_TOKENS, COMBAT_TOKEN_ORDER, REGIONS, type CombatTokenId } from '@vampire/data';
 import { useEffect, useState } from 'react';
-import attackImg from './assets/tokens/attack.png';
-import decoyImg from './assets/tokens/decoy.png';
-import defenseImg from './assets/tokens/defense.png';
-import dominationImg from './assets/tokens/domination.png';
-import massacreImg from './assets/tokens/massacre.png';
-import retreatImg from './assets/tokens/retreat.png';
+import decoyImg from './assets/tokens/decoy.svg';
+import plus2Img from './assets/tokens/plus2.svg';
+import reinforceImg from './assets/tokens/reinforce.svg';
+import retreatImg from './assets/tokens/retreat.svg';
+import shieldImg from './assets/tokens/shield.svg';
+import thrustImg from './assets/tokens/thrust.svg';
 import { PLAYER_COLORS } from './players';
 import type { BoardStrengths } from './board/BoardSvg';
 import styles from './CombatModal.module.css';
 import { playerName } from './labels';
 
-/** Иконки жетонов боя — вырезаны из docs/images/combat-tokens.jpg. */
+/** Одноцветные иконки жетонов боя (автор 11.12, п. 113). */
 export const TOKEN_IMG: Record<CombatTokenId, string> = {
-  retreat: retreatImg,
-  attack: attackImg,
-  massacre: massacreImg,
-  domination: dominationImg,
   decoy: decoyImg,
-  defense: defenseImg,
+  thrust: thrustImg,
+  plus2: plus2Img,
+  shield: shieldImg,
+  retreat: retreatImg,
+  reinforce: reinforceImg,
 };
 
 /**
@@ -115,7 +115,7 @@ export function CombatModal({
 
         <p className={styles.note}>
           Жетон кладётся в закрытую, все вскрываются одновременно. Сыгранный уходит в сброс до конца
-          3-го раунда.
+          чётного раунда, Пустышка сразу возвращается в руку.
         </p>
 
         <div className={styles.grid}>
@@ -132,7 +132,7 @@ export function CombatModal({
                 onClick={() => action && onPick(action)}
               >
                 <span className={styles.count}>
-                  {inHand === 0 ? 'в сбросе' : action ? `×${inHand}` : 'нет соперников'}
+                  {inHand === 0 ? 'в сбросе' : action ? `×${inHand}` : 'не в Городе'}
                 </span>
                 <img className={styles.icon} src={TOKEN_IMG[t]} alt="" />
                 <span className={styles.name}>{def.name}</span>

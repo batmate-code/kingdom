@@ -4,61 +4,72 @@ import {
   COMBAT_REWARD,
   COMBAT_TOKENS,
   COMBAT_TOKEN_ORDER,
-  COMBAT_TOKENS_REFRESH_AFTER_ROUND,
+  COMBAT_TOKENS_REFRESH_EVERY,
   LOCATION_ORDER,
   LOCATIONS,
-  COMBAT_TOKENS_SIX_COUNT,
-  COMBAT_TOKENS_SIX_DECOYS,
-  COMBAT_TOKENS_SIX_REFRESH_EVERY,
   COMMISSARIAT_STRENGTH_PER_WORKER,
-  DEFENSE_COUNTER_BONUS,
   PLOTS,
   PROFESSIONS,
   REGION_ORDER,
+  RULER,
   type CombatTokenId,
   type LocationId,
   type RegionId,
   type SlotIndex,
 } from '@vampire/data';
 import { countsInCombat, regionOfWorker } from './board';
-import type { RuleToggles } from './config';
 import type { Ctx } from './context';
 import { turnOrder } from './draft';
 import { changeInfluence } from './economy';
-import type { CombatPlay, CombatStrength, GameState, PlayerId, Worker } from './types';
+import { addRulerVp, presenceWin, rulerCombatWinner, topFighter, withBefore } from './ruler';
+import { buildingMultiplier, returnLoserTokens } from './arsenal';
+import type { CombatPlay, CombatState, CombatStrength, GameState, PlayerId, Worker } from './types';
 
 function workerStrength(w: Worker): number {
   return w.profession ? PROFESSIONS[w.profession].combatStrength : BASE_WORKER_STRENGTH;
 }
 
-/** Действие жетонов боя после вскрытия: прибавка к силе, Отступление, Доминирование. */
+/** Действие жетонов боя после вскрытия (автор 11.12, п. 116). */
 export interface TokenEffect {
+  /** Сила жетона: Натиск — если нет чужого Щита, Выпад — если нет чужого Выпада, Щит — если сломал. */
   bonus: number;
-  /**
-   * Отступление сыграно и не отменено Доминированием соперника: игрок проигрывает бой.
-   * Переносить рабочих есть куда, только если боёв впереди ещё не было (не в Городе).
-   */
+  /** Сыграл Отступление: выходит из боя (пойман Щитом или нет). */
+  out: boolean;
+  /** Отступление не поймано: рабочие переходят в регион, где боя ещё не было. */
   retreats: boolean;
-  domination: boolean;
+}
+
+const catchable = (t: CombatTokenId): boolean => t === 'retreat' || t === 'reinforce';
+
+/**
+ * Кто ловит Манёвр игрока: первый по порядку `plays` соперник со Щитом (plays идут по очереди
+ * хода — так их кладёт движок).
+ */
+function catcherOf(plays: readonly CombatPlay[], player: PlayerId): PlayerId | undefined {
+  return plays.find((p) => p.player !== player && p.token === 'shield')?.player;
 }
 
 /**
- * Защита отменяет Резню соперника, Доминирование — Отступление соперника.
- * OQ-22 (автор): при нескольких соперниках отменяется Резня (Отступление) каждого из них.
+ * Натиск гаснет от Щита соперника, Выпад — от Выпада соперника. Щит ловит Манёвр соперников и
+ * получает силу, только если погасил Натиск или поймал Манёвр (п. 116).
  */
 export function tokenEffects(plays: readonly CombatPlay[]): Map<PlayerId, TokenEffect> {
-  const byOpponent = (player: PlayerId, token: CombatTokenId) =>
-    plays.some((p) => p.player !== player && p.token === token);
+  const byOpponent = (player: PlayerId, pred: (t: CombatTokenId) => boolean) =>
+    plays.some((p) => p.player !== player && pred(p.token));
   const out = new Map<PlayerId, TokenEffect>();
   for (const { player, token } of plays) {
-    const massacreCancelled = token === 'massacre' && byOpponent(player, 'defense');
-    // Автор 23.11: Защита даёт силу, только если отменила Резню соперника.
-    const counter =
-      token === 'defense' && byOpponent(player, 'massacre') ? DEFENSE_COUNTER_BONUS : 0;
+    const cancelled =
+      (token === 'thrust' && byOpponent(player, (t) => t === 'shield')) ||
+      (token === 'plus2' && byOpponent(player, (t) => t === 'plus2'));
+    const broke =
+      token === 'shield' &&
+      (byOpponent(player, (t) => t === 'thrust') ||
+        plays.some((p) => catchable(p.token) && catcherOf(plays, p.player) === player));
+    const caught = catchable(token) && catcherOf(plays, player) !== undefined;
     out.set(player, {
-      bonus: massacreCancelled ? 0 : COMBAT_TOKENS[token].strength + counter,
-      retreats: token === 'retreat' && !byOpponent(player, 'domination'),
-      domination: token === 'domination',
+      bonus: cancelled || (token === 'shield' && !broke) ? 0 : COMBAT_TOKENS[token].strength,
+      out: token === 'retreat',
+      retreats: token === 'retreat' && !caught,
     });
   }
   return out;
@@ -90,7 +101,8 @@ export function cryptStrength(state: GameState, player: PlayerId, region: Region
       continue;
     }
     const plot = PLOTS.find((p) => p.id === b.plot);
-    for (const loc of plot?.adjacent ?? []) count += workersAt.get(loc) ?? 0;
+    for (const loc of plot?.adjacent ?? [])
+      count += (workersAt.get(loc) ?? 0) * buildingMultiplier(b);
   }
   return count * BUILDING_EFFECTS.cryptStrength;
 }
@@ -141,20 +153,19 @@ export function combatStrengths(
     ) {
       strength += hospitalStrength(state);
     }
-    strength += effects.get(player)?.bonus ?? 0;
+    const effect = effects.get(player);
+    strength += effect?.bonus ?? 0;
     out.push({ player, strength, workers: counted.length });
   }
   return out;
 }
 
-/** Побеждает максимальная сила; при равенстве — больше рабочих; иначе победителя нет. */
-export function combatWinner(strengths: readonly CombatStrength[]): PlayerId | null {
-  if (strengths.length === 0) return null;
-  const best = [...strengths].sort((a, b) => b.strength - a.strength || b.workers - a.workers);
-  const top = best[0] as CombatStrength;
-  const second = best[1];
-  if (second && second.strength === top.strength && second.workers === top.workers) return null;
-  return top.player;
+/** Побеждает максимальная сила; при равенстве — слабейший до жетонов; иначе победителя нет. */
+export function combatWinner(
+  strengths: readonly CombatStrength[],
+  before: CombatState['before'] = [],
+): PlayerId | null {
+  return topFighter(withBefore(strengths, before))?.player ?? null;
 }
 
 /** Регионы, где боя в этом раунде ещё не было (после `region`). */
@@ -205,7 +216,12 @@ export function spyDestinations(
   return out;
 }
 
-function moveToStar(c: Ctx, w: Worker, to: RegionId, method: 'spy' | 'retreat'): void {
+function moveToStar(
+  c: Ctx,
+  w: Worker,
+  to: RegionId,
+  method: 'spy' | 'retreat' | 'reinforce',
+): void {
   w.position = { kind: 'starSpot', region: to };
   c.events.push({ type: 'workerMoved', player: w.owner, workerId: w.id, to, method });
 }
@@ -236,7 +252,7 @@ export function applySpyMove(
  */
 export function startCombat(c: Ctx, region: RegionId): void {
   const d = c.draft;
-  d.combat = { region, plays: [], revealed: false };
+  d.combat = { region, plays: [], revealed: false, before: [] };
   const participants = combatParticipants(d, region);
   const play = participants.length >= 2 || d.config.rules.combatTokensWithoutOpponents;
   const asks = play
@@ -274,16 +290,13 @@ export function deployGarrison(c: Ctx, player: PlayerId, region: RegionId): void
   c.events.push({ type: 'garrisonDeployed', player, region, count });
 }
 
-/**
- * Жетоны, которые игрок может положить в идущем бою. Доминацию нельзя играть, если в регионе
- * сейчас нет соперников (автор, 23.11).
- */
+/** Жетоны, которые игрок может положить в идущем бою. Отступление — не в Городе (п. 113). */
 export function combatTokenOptions(state: GameState, player: PlayerId): CombatTokenId[] {
   const hand = state.players[player]?.combatTokens.hand;
   if (!hand) return [];
   const region = state.combat?.region;
-  const alone = region !== undefined && combatParticipants(state, region).length <= 1;
-  return COMBAT_TOKEN_ORDER.filter((t) => hand[t] > 0 && !(alone && t === 'domination'));
+  const last = region !== undefined && laterRegions(region).length === 0;
+  return COMBAT_TOKEN_ORDER.filter((t) => hand[t] > 0 && !(last && t === 'retreat'));
 }
 
 export function applyCombatToken(c: Ctx, player: PlayerId, token: CombatTokenId): void {
@@ -294,26 +307,58 @@ export function applyCombatToken(c: Ctx, player: PlayerId, token: CombatTokenId)
 }
 
 /**
- * Шаг 2: жетоны вскрываются одновременно и уходят из руки в сброс. Отступающие (если боёв
- * впереди нет — в Городе — просто проигрывают) выбирают регион, где боя ещё не было.
+ * Шаг 2 (п. 114): жетоны вскрываются одновременно и уходят в сброс (Пустышка — сразу в руку).
+ * Щиты ловят Манёвр: пойманные рабочие уходят с поля до конца раунда, ловцу ничего не достаётся.
+ * Непойманное Подкрепление приводит всех рабочих игрока из других регионов.
  */
 export function revealCombat(c: Ctx, region: RegionId): void {
   const d = c.draft;
   const combat = d.combat;
   if (!combat) throw new Error('Бой не идёт');
+  // Сила до вскрытия — для ничьей (п. 115): до манёвров и жетонов.
+  combat.before = combatStrengths(d, region).map(({ player, strength }) => ({ player, strength }));
   combat.revealed = true;
   if (combat.plays.length === 0) return;
   for (const { player, token } of combat.plays) {
     const p = d.players[player];
     if (!p) throw new Error(`Нет игрока ${player}`);
-    p.combatTokens.hand[token] -= 1;
-    p.combatTokens.discard[token] += 1;
+    if (token === 'decoy') continue;
+    // Манёвр — один жетон на два варианта: в сброс уходят оба (п. 116).
+    const shared = COMBAT_TOKENS[token].sharesWith;
+    for (const t of shared ? [token, shared] : [token]) {
+      p.combatTokens.hand[t] -= 1;
+      p.combatTokens.discard[t] += 1;
+    }
   }
   c.events.push({
     type: 'combatTokensRevealed',
     region,
     plays: combat.plays.map((p) => ({ ...p })),
   });
+  for (const { player, token } of combat.plays) {
+    if (!catchable(token)) continue;
+    const moving = d.workers.filter((w) => {
+      const at = regionOfWorker(w);
+      if (w.owner !== player || at === null) return false;
+      return token === 'retreat' ? at === region : at !== region;
+    });
+    const catcher = catcherOf(combat.plays, player);
+    if (catcher === undefined) {
+      if (token === 'reinforce') for (const w of moving) moveToStar(c, w, region, 'reinforce');
+      continue;
+    }
+    for (const w of moving) {
+      w.position = { kind: 'reserve' };
+      c.events.push({ type: 'workerReturned', player, workerId: w.id, to: 'reserve' });
+    }
+    c.events.push({
+      type: 'ambushCaught',
+      player: catcher,
+      target: player,
+      region,
+      token,
+    });
+  }
 }
 
 /**
@@ -346,21 +391,41 @@ export function applyRetreat(c: Ctx, player: PlayerId, region: RegionId, to: Reg
   }
 }
 
-/** Шаг 3: победитель (отступившие проиграли) и награда; Доминирование даёт +1 влияние. */
+/** Шаг 3: победитель (отступившие вышли из боя) и награда. */
 export function combatOutcome(c: Ctx, region: RegionId): void {
   const d = c.draft;
   const effects = tokenEffects(d.combat?.plays ?? []);
-  const retreated = [...effects].flatMap(([player, e]) => (e.retreats ? [player] : []));
+  const retreated = [...effects].flatMap(([player, e]) => (e.out ? [player] : []));
   const strengths = combatStrengths(d, region, retreated);
-  const winner = combatWinner(strengths);
-  c.events.push({ type: 'combatResolved', region, strengths, winner });
+  // OQ-67: Правитель — ещё один боец, если в регионе есть хоть один игрок (в том числе отступивший).
+  const rulerSide =
+    d.ruler && combatParticipants(d, region).length > 0
+      ? { strength: d.ruler.strength[region], workers: RULER.workers }
+      : null;
+  const before = d.combat?.before ?? [];
+  const top = rulerSide
+    ? rulerCombatWinner(strengths, rulerSide, before)
+    : combatWinner(strengths, before);
+  const rulerWins = top === 'ruler';
+  const winner = top === 'ruler' ? null : top;
+  c.events.push({
+    type: 'combatResolved',
+    region,
+    strengths,
+    winner,
+    ruler: rulerSide && { ...rulerSide, wins: rulerWins },
+    ...(before.length > 0 ? { before: before.map((b) => ({ ...b })) } : {}),
+  });
+  // Эксперимент «Арсенал» (И2): проигравшие забирают жетоны силы обратно.
+  returnLoserTokens(c, d.combat?.plays ?? [], winner);
+  // 1-е место у Правителя: игроки без награды, ему очки (п. 91); порог кончает партию.
+  if (rulerWins) addRulerVp(c, RULER.vpPerWin, 'battle');
+  if (d.ruler?.won) return;
   // Жетоны боя ещё нужны последствиям (combatAftermath) — бой закрывается там.
   d.combatWinners[region] = winner;
   if (winner === null) return;
+  presenceWin(c, region, winner);
   changeInfluence(c, winner, region, COMBAT_REWARD.influence, 'combat');
-  if (effects.get(winner)?.domination) {
-    changeInfluence(c, winner, region, COMBAT_REWARD.dominationInfluence, 'domination');
-  }
   d.pending = { kind: 'combatReward', player: winner, region };
 }
 
@@ -376,20 +441,12 @@ export function applyCombatReward(
   } else c.draft.tasks.unshift({ t: 'askBuild', player, source: { kind: 'reward', region } });
 }
 
-/** Сколько жетонов вида `t` в наборе игрока (переключатель `combatTokenSet`). */
-export function combatTokenCount(rules: RuleToggles, t: CombatTokenId): number {
-  if (rules.combatTokenSet !== 'six') return COMBAT_TOKENS[t].count;
-  return t === 'decoy' ? COMBAT_TOKENS_SIX_DECOYS : COMBAT_TOKENS_SIX_COUNT;
-}
-
 /** Возвращается ли сброс жетонов боя в руку в конце раунда `round`. */
-export function combatTokensRefreshAfter(rules: RuleToggles, round: number): boolean {
-  return rules.combatTokenSet === 'six'
-    ? round % COMBAT_TOKENS_SIX_REFRESH_EVERY === 0
-    : round === COMBAT_TOKENS_REFRESH_AFTER_ROUND;
+export function combatTokensRefreshAfter(round: number): boolean {
+  return round % COMBAT_TOKENS_REFRESH_EVERY === 0;
 }
 
-/** Конец 3-го раунда (или каждого 2-го при `combatTokenSet=six`): весь набор возвращается в руку. */
+/** Конец каждого COMBAT_TOKENS_REFRESH_EVERY-го раунда: весь набор возвращается в руку. */
 export function refreshCombatTokens(c: Ctx): void {
   for (const p of c.draft.players) {
     for (const t of COMBAT_TOKEN_ORDER) {

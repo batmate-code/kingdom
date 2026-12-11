@@ -10,7 +10,8 @@ import { firstLegalBot } from './index';
 
 describe('firstLegalBot', () => {
   it('доигрывает партию до конца через API ядра', () => {
-    let state = createGame({ playerCount: 3 }, 1);
+    // Без Правителя: пассивный бот иначе отдаёт ему 16 очков раньше 6-го раунда.
+    let state = createGame({ playerCount: 3, rules: { ruler: false } }, 1);
     let steps = 0;
     while (!isTerminal(state)) {
       const player = state.pending?.player ?? 0;

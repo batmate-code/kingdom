@@ -1,5 +1,6 @@
 import type {
   BuildingId,
+  DecreeId,
   CharacterId,
   CombatTokenId,
   LocationId,
@@ -43,12 +44,19 @@ export interface PlayerState {
    * Жетоны боя в руке и в сбросе. Открыто: рука выводится из сброса. Положенный в закрытую жетон
    * остаётся в руке до вскрытия, иначе рука выдала бы его.
    */
-  combatTokens: { hand: Record<CombatTokenId, number>; discard: Record<CombatTokenId, number> };
+  combatTokens: {
+    hand: Record<CombatTokenId, number>;
+    discard: Record<CombatTokenId, number>;
+    /** Т1: жетоны, вложенные в здания (из игры вышли). */
+    invested?: Partial<Record<CombatTokenId, number>>;
+  };
   /**
    * Полученные бонусы позиций треков (переключатель trackBoosts): ключи «регион-позиция»,
    * например `forest-2`.
    */
   trackBoostsTaken: string[];
+  /** ПО за 1-е место в регионе присутствия Правителя (п. 106). */
+  presenceVp: number;
 }
 
 /** Постройка на участке региона. */
@@ -57,6 +65,8 @@ export interface Building {
   owner: PlayerId;
   region: RegionId;
   plot: string;
+  /** Т1: вложенный жетон боя — эффект здания ×FORTIFY.multiplier. */
+  fortified?: CombatTokenId;
 }
 
 /** Ресурсы на карте персонажа рабочего: Рудный барон — руда региона. */
@@ -75,6 +85,8 @@ export interface BuildChoice {
   plot: string;
   /** Алхимик: 1 руда цены заменена на 1 золото. */
   alchemy?: true;
+  /** Т1: вложить в здание этот жетон боя из руки (Манёвр — как retreat). */
+  fortify?: CombatTokenId;
   /** Доплата участка, выбранная игроком (участки из PLOT_SURCHARGE_CHOICES). */
   surcharge?: Partial<Resources>;
 }
@@ -100,6 +112,8 @@ export interface CombatState {
   region: RegionId;
   plays: CombatPlay[];
   revealed: boolean;
+  /** Сила участников до вскрытия жетонов (для ничьей, п. 115). */
+  before: { player: PlayerId; strength: number }[];
 }
 
 export interface LocationState {
@@ -153,7 +167,9 @@ export type Decision =
   /** Отступление: выбрать регион, где боя ещё не было. */
   | { kind: 'retreat'; player: PlayerId; region: RegionId }
   /** Наёмник: перед боем региона выложить жетоны силы с карты (или придержать). */
-  | { kind: 'garrison'; player: PlayerId; region: RegionId };
+  | { kind: 'garrison'; player: PlayerId; region: RegionId }
+  /** Арсенал (И1): конец раунда — выкупить жетоны боя из сброса. */
+  | { kind: 'rearm'; player: PlayerId };
 
 /** Эффект размещения: персонаж, действие локации, профессия. */
 export type EffectStep = 'character' | 'location' | 'profession';
@@ -200,6 +216,7 @@ export type Task =
   /** Конец раунда, часть 1: содержание (пока рабочие ещё на поле и в госпитале). */
   | { t: 'startUpkeep' }
   | { t: 'askUpkeep'; player: PlayerId; workerId: string }
+  | { t: 'askRearm'; player: PlayerId }
   /** Конец раунда, часть 2: возврат рабочих, замки, Логово, первый игрок. */
   | { t: 'finishRound' };
 
@@ -278,7 +295,9 @@ export type Action =
   | { type: 'combatToken'; token: CombatTokenId }
   | { type: 'retreat'; to: RegionId }
   /** Наёмник: выложить жетоны с карты в бой региона. */
-  | { type: 'garrison'; deploy: boolean };
+  | { type: 'garrison'; deploy: boolean }
+  /** Арсенал: выкупить эти жетоны из сброса (Манёвр — как retreat); пусто — ничего. */
+  | { type: 'rearm'; tokens: CombatTokenId[] };
 
 /** Причина изменения ресурсов (для журнала и статистики). */
 export type ResourceReason =
@@ -302,13 +321,15 @@ export type ResourceReason =
   | 'character'
   | 'snitch'
   | 'oreBaron'
-  | 'trackBoost';
+  | 'trackBoost'
+  | 'presenceToll'
+  | 'decree'
+  | 'rearm';
 
 /** Откуда изменение влияния (для журнала и статистики). */
 export type InfluenceReason =
   | 'combat'
   | 'combatBonus'
-  | 'domination'
   | 'cityHall'
   | 'diplomat'
   | 'manipulator'
@@ -378,8 +399,16 @@ export type GameEvent =
       player: PlayerId;
       workerId: string;
       to: RegionId;
-      /** spy — перемещение Шпиона перед боями; retreat — Отступление. */
-      method: 'spy' | 'retreat';
+      /** spy — перемещение Шпиона перед боями; retreat — Отступление; reinforce — Подкрепление. */
+      method: 'spy' | 'retreat' | 'reinforce';
+    }
+  | {
+      /** Щит `player` поймал Манёвр `target` (п. 116). */
+      type: 'ambushCaught';
+      player: PlayerId;
+      target: PlayerId;
+      region: RegionId;
+      token: CombatTokenId;
     }
   | ({ type: 'buildingBuilt'; player: PlayerId } & BuildChoice)
   | {
@@ -404,7 +433,22 @@ export type GameEvent =
       region: RegionId;
       strengths: CombatStrength[];
       winner: PlayerId | null;
+      /** Правитель-участник (OQ-67): сила, рабочие и занял ли он 1-е место; null — Правителя нет. */
+      ruler: { strength: number; workers: number; wins: boolean } | null;
+      /** Сила участников до вскрытия жетонов (для статистики «слабый побеждает»). */
+      before?: { player: PlayerId; strength: number }[];
     }
+  | { type: 'rulerVp'; vp: number; total: number; reason: 'round' | 'battle' }
+  | {
+      type: 'decreeRevealed';
+      decree: DecreeId | null;
+      presence: RegionId | null;
+      strength: Record<RegionId, number>;
+      /** Игрок-цель указа (лидер или отстающий, OQ-68); null — цели нет. */
+      target: PlayerId | null;
+    }
+  | { type: 'presenceVp'; player: PlayerId; region: RegionId; vp: number }
+  | { type: 'rulerWon'; vp: number }
   | {
       type: 'draftOffered';
       characters: CharacterId[];
@@ -480,8 +524,24 @@ export interface GameState {
   professionPool: ProfessionId[];
   tasks: Task[];
   pending: Decision | null;
+  /** Правитель (переключатель ruler); null — без него. Всё открыто. */
+  ruler: RulerState | null;
   /** Состояние генератора случайных чисел. Скрыто от игроков. */
   rng: number;
+}
+
+/** Правитель (ответ автора 9.12, п. 112; OQ-67). Сила по регионам открыта с начала раунда. */
+export interface RulerState {
+  vp: number;
+  /** Правитель дошёл до порога: партия окончена, все игроки проиграли. */
+  won: boolean;
+  strength: Record<RegionId, number>;
+  /** Открытый королевский указ раунда (п. 103). */
+  decree?: DecreeId;
+  /** Регион, где на раунд стоит фигурка Правителя (п. 105). */
+  presence?: RegionId;
+  /** Цель указа: лидер или отстающий на начало раунда, один игрок (OQ-68). */
+  target?: PlayerId;
 }
 
 /** Что видит игрок: всё открытое, без скрытой информации. */
@@ -505,6 +565,7 @@ export interface Observation {
     region: RegionId;
     revealed: boolean;
     plays: { player: PlayerId; token: CombatTokenId | null }[];
+    before: CombatState['before'];
   } | null;
   combatWinners: GameState['combatWinners'];
   cardStash: CardStash[];
@@ -519,6 +580,7 @@ export interface Observation {
   /** Очередь предстоящих шагов (без скрытых данных). */
   tasks: Task[];
   pending: Decision | null;
+  ruler: RulerState | null;
 }
 
 export interface ApplyResult {
