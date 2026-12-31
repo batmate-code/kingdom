@@ -61,6 +61,7 @@ export function busyWorkerIds(state: GameState): Set<string> {
       if (t.remaining.length > 0) ids.add(t.workerId);
     } else if (
       t.t === 'characterEffect' ||
+      t.t === 'seniorityPower' ||
       t.t === 'professionEffect' ||
       t.t === 'askExecutioner'
     ) {

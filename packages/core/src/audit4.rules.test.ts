@@ -110,21 +110,12 @@ describe('Аудит этапа 4: здания и престиж', () => {
 });
 
 describe('Аудит этапа 4: подсчёт и тай-брейк', () => {
-  it('Максимум ПО игрока — 18 (7 влияние + 3 первенство + 8 престиж)', () => {
+  it('ПО (п. 126) = отметки престижа + ПО за бои и Подполье', () => {
     const s = edit(newGame(), (d) => {
-      d.players[0]!.prestige = 40;
-      d.players[0]!.influence = { forest: 6, valley: 6, city: 8 };
-      d.firstToMax = { forest: 0, valley: 0, city: 0 };
+      d.players[0]!.prestige = 40; // 8 отметок
+      d.players[0]!.bonusVp = 3;
     });
-    expect(getScores(s)[0]?.vp).toBe(18);
-  });
-
-  it('Жетон первенства не теряется при потере влияния, отметки считаются по позиции', () => {
-    const s = edit(newGame(), (d) => {
-      d.players[0]!.influence = { forest: 2, valley: 0, city: 0 };
-      d.firstToMax = { forest: 0 };
-    });
-    expect(getScores(s)[0]).toMatchObject({ influenceVp: 0, firstVp: 1, vp: 1 });
+    expect(getScores(s)[0]).toMatchObject({ prestigeVp: 8, bonusVp: 3, vp: 11 });
   });
 
   it('Тай-брейк: при равных ПО и престиже — ничья', () => {

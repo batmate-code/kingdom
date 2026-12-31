@@ -1,10 +1,21 @@
 .app {
-  --bg: #15121a;
-  --panel: #211c28;
-  --line: #3a3244;
-  --text: #ece6f2;
-  --muted: #9a90a6;
-  --accent: #b0405a;
+  /* Общий вид в тон полю (автор 01.01): тушь, тёплая тень, линии цвета камня. Рамки окон
+     (--frame-*) — из panelFrame.ts. */
+  --bg: #1a1317;
+  --ink: #15100f;
+  --panel: #251d22;
+  --line: rgba(211, 166, 121, 0.28);
+  --text: #f1e7d6;
+  --muted: #b5a797;
+  --accent: #c9a24a;
+  --title: 'Forum', 'Cormorant SC', Georgia, serif;
+  --window: radial-gradient(ellipse at 50% 0%, #46333b, #2a1f24 50%, #1b1418);
+  --plate: linear-gradient(#3d3136, #2a2126);
+  --plate-hover: linear-gradient(#4f3f43, #35292e);
+  --hand: 12px 9px 13px 10px;
+  --ring: inset 0 0 0 1.5px rgba(211, 166, 121, 0.4);
+  --gold-ring: inset 0 0 0 2px #e9c87c;
+  --veil: rgba(12, 7, 9, 0.74);
   font-family: system-ui, sans-serif;
   font-size: 13px;
   color: var(--text);
@@ -18,10 +29,35 @@
   font: inherit;
   color: var(--text);
   background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 4px 8px;
+  border: 2.5px solid var(--ink);
+  border-radius: 10px 7px 11px 8px;
+  padding: 4px 10px;
   cursor: pointer;
+}
+
+/* Без веса: у карт, вкладок и гнёзд своя тень. */
+:where(.app button, .app select, .app input) {
+  box-shadow: var(--ring);
+}
+
+/* Главная кнопка окна: «Дальше», «К драфту», «Начать партию». */
+.app :global(.primary) {
+  padding: 9px 28px;
+  border: 3px solid var(--ink);
+  border-radius: 14px 10px 15px 11px;
+  background: linear-gradient(#cf4a63, #8a2740);
+  box-shadow:
+    var(--gold-ring),
+    0 4px 0 rgba(0, 0, 0, 0.45);
+  font-family: var(--title);
+  font-size: 21px;
+  line-height: 1.2;
+  color: #fff3d6;
+}
+
+.app :global(.primary):hover:not(:disabled) {
+  border-color: var(--ink);
+  background: linear-gradient(#e05c74, #a0314b);
 }
 
 .app button:hover {
@@ -33,18 +69,26 @@
   cursor: default;
 }
 
-/* Экран настройки — в стиле окон раунда и боя: тёмная карточка с золотой рамкой. */
+/* Стартовый экран: поле в глубине, поверх — окно в общей рамке. */
+.app:has(> .setup) {
+  background:
+    linear-gradient(rgba(18, 11, 14, 0.62), rgba(18, 11, 14, 0.82)),
+    url('./assets/board/board.webp') center / cover fixed;
+  overflow: auto;
+}
+
 .setup {
   width: min(92%, 560px);
   box-sizing: border-box;
   margin: max(24px, 7vh) auto;
-  padding: clamp(20px, 2vw, 32px);
+  padding: clamp(8px, 1vw, 16px);
   display: flex;
   flex-direction: column;
   gap: 12px;
-  background: linear-gradient(180deg, #2a2232, #1b1620);
-  border: 2px solid #c9a24a;
-  border-radius: 16px;
+  background: var(--window);
+  border: 20px solid transparent;
+  border-image: var(--frame-window) 24 round;
+  border-radius: 10px;
   box-shadow: 0 18px 60px rgba(0, 0, 0, 0.85);
   animation: appear 0.25s ease-out;
 }
@@ -63,9 +107,9 @@
 .setup h1 {
   margin: 0 0 4px;
   text-align: center;
-  font-family: 'Forum', 'Cormorant SC', Georgia, serif;
+  font-family: var(--title);
   font-weight: 400;
-  font-size: clamp(32px, 3.2vw, 52px);
+  font-size: clamp(26px, 7.4vw, 48px);
   color: #e9c87c;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -125,15 +169,30 @@
   grid-template-columns: 28px 1fr minmax(0, 220px);
   align-items: center;
   gap: 10px;
-  padding: 8px 12px;
-  border-radius: 10px;
-  border-left: 6px solid;
-  background: #2e2638;
+  padding: 6px 10px 6px 18px;
+  border: 2.5px solid var(--ink);
+  border-radius: var(--hand);
+  background: var(--plate);
+  /* Полоса цвета игрока внутри контура. */
+  box-shadow:
+    inset 7px 0 0 var(--c),
+    inset 9.5px 0 0 var(--ink),
+    var(--ring);
+}
+
+/* Телефон: имени и выбору бота — поровну. */
+@media (max-width: 599px) {
+  .seatRow {
+    grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1.2fr);
+    gap: 6px;
+  }
 }
 
 .seatNum {
   width: 28px;
   height: 28px;
+  box-sizing: border-box;
+  border: 2.5px solid var(--ink);
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
@@ -149,20 +208,20 @@
   font-size: 15px;
   background: transparent;
   border-color: transparent;
+  box-shadow: none;
   cursor: text;
 }
 
 .app .seatName:hover,
 .app .seatName:focus {
-  border-color: #4a3f58;
-  background: #1b1620;
+  border-color: var(--ink);
+  background: #1b1418;
 }
 
 .app .seatRow select {
   width: 100%;
   padding: 6px 10px;
-  background: #1b1620;
-  border-color: #4a3f58;
+  background: #1b1418;
 }
 
 .rules {
@@ -170,9 +229,10 @@
   flex-direction: column;
   gap: 8px;
   padding: 12px 14px;
-  border-radius: 10px;
-  border: 1px solid var(--line);
-  background: rgba(0, 0, 0, 0.18);
+  border: 2.5px solid var(--ink);
+  border-radius: var(--hand);
+  background: rgba(21, 16, 15, 0.45);
+  box-shadow: var(--ring);
 }
 
 .rule {
@@ -182,6 +242,19 @@
   line-height: 1.35;
   color: #cfc4b3;
   cursor: pointer;
+}
+
+.setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 6px;
+  color: #cfc4b3;
+}
+
+.app .setting input {
+  width: 60px;
 }
 
 .rule input {
@@ -209,20 +282,6 @@
 
 .app .seed input {
   width: 90px;
-}
-
-.app .start {
-  padding: 10px 28px;
-  font-size: 16px;
-  font-weight: 700;
-  border: 2px solid #c9a24a;
-  border-radius: 10px;
-  background: #b0405a;
-}
-
-.app .start:hover {
-  border-color: #e9c87c;
-  background: #c04a66;
 }
 
 /* Просмотр партии агента: шапка, слева поле, справа журнал решений. */
@@ -267,9 +326,9 @@
   align-items: center;
   gap: 6px;
   padding: 6px 12px;
-  border: 1px solid #c9a24a;
-  border-radius: 999px;
-  background: rgba(33, 28, 40, 0.92);
+  border-radius: var(--hand);
+  background: var(--plate);
+  box-shadow: var(--gold-ring);
   font-weight: 700;
 }
 
@@ -298,8 +357,12 @@
   .game > .header {
     grid-column: 1;
     position: relative;
-    gap: 10px;
-    padding: 6px 10px;
+    gap: 8px;
+    padding: 6px 8px 7px;
+  }
+
+  .game > .header > b {
+    font-size: 17px;
   }
 
   .game > .side,
@@ -313,7 +376,7 @@
     width: min(92vw, 440px);
     box-sizing: border-box;
     background: var(--bg);
-    border-left: 2px solid #c9a24a;
+    border-left: 3px solid var(--ink);
     box-shadow: -12px 0 40px rgba(0, 0, 0, 0.7);
     transition: transform 0.25s ease-out;
   }
@@ -341,7 +404,7 @@
     display: inline-block;
     font-size: 18px;
     line-height: 1;
-    padding: 4px 12px;
+    padding: 3px 9px;
   }
 
   .tools {
@@ -355,7 +418,7 @@
   .myRes {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 7px;
     font-weight: 700;
   }
 
@@ -375,10 +438,12 @@
     align-items: stretch;
     gap: 8px;
     padding: 10px;
-    border: 1px solid #c9a24a;
-    border-radius: 10px;
-    background: var(--panel);
-    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.7);
+    border: 3px solid var(--ink);
+    border-radius: var(--hand);
+    background: var(--plate);
+    box-shadow:
+      var(--gold-ring),
+      0 12px 30px rgba(0, 0, 0, 0.7);
   }
 }
 
@@ -398,41 +463,10 @@
   background: #07050a;
 }
 
-.draftOverlay {
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 8px;
-  padding: 8px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: rgba(21, 18, 26, 0.94);
-  box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.6);
-}
-
 .barArea {
   grid-column: 1;
   grid-row: 3;
   min-width: 0;
-}
-
-.hand {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 8px;
-}
-
-.hand h4 {
-  margin: 0 0 6px;
-}
-
-.handRow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  min-height: 40px;
 }
 
 .header {
@@ -440,8 +474,18 @@
   flex-wrap: wrap;
   gap: 16px;
   align-items: center;
-  padding: 6px 16px;
-  border-bottom: 1px solid var(--line);
+  padding: 6px 16px 8px;
+  background: linear-gradient(#3f3035, #251c20);
+  border-bottom: 3px solid var(--ink);
+  box-shadow: inset 0 -2px 0 rgba(211, 166, 121, 0.5);
+}
+
+.header > b {
+  font-family: var(--title);
+  font-weight: 400;
+  font-size: 22px;
+  line-height: 1;
+  color: #f0d48a;
 }
 
 .spacer {
@@ -455,20 +499,6 @@
   flex: 1;
 }
 
-.board {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-  padding: 12px;
-  overflow: auto;
-}
-
-.region h3 {
-  margin: 0 0 8px;
-}
-
-.location,
-.player,
 .turn {
   background: var(--panel);
   border: 1px solid var(--line);
@@ -477,55 +507,8 @@
   margin-bottom: 8px;
 }
 
-.locHead {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  flex-wrap: wrap;
-  margin-bottom: 4px;
-}
-
-.token {
-  font-size: 11px;
-  padding: 1px 6px;
-  border-radius: 10px;
-  background: var(--line);
-  color: #111;
-}
-
-.warn {
-  color: #ff8a8a;
-}
-
 .muted {
   color: var(--muted);
-}
-
-.slot {
-  display: grid;
-  grid-template-columns: 28px 1fr;
-  gap: 2px 6px;
-  padding: 3px 0;
-  border-top: 1px dashed var(--line);
-}
-
-.slot > div {
-  grid-column: 2;
-}
-
-.slotNum {
-  grid-row: span 2;
-  font-weight: bold;
-}
-
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  border: 1px solid;
-  border-radius: 10px;
-  padding: 1px 6px;
-  margin: 2px 4px 2px 0;
 }
 
 .dot {
@@ -535,26 +518,12 @@
   border-radius: 50%;
 }
 
-.extras {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 12px;
-}
-
-.plot {
-  display: inline-block;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 1px 5px;
-  margin: 2px 4px 2px 0;
-}
-
 .side {
   grid-column: 2;
   grid-row: 2 / 4;
   min-height: 0;
-  border-left: 1px solid var(--line);
+  border-left: 3px solid var(--ink);
+  background: linear-gradient(90deg, #2a1f24, var(--bg) 30px);
   padding: 12px;
   overflow: auto;
   display: flex;
@@ -566,44 +535,12 @@
   margin: 0 0 8px;
 }
 
-.actions {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  max-height: 40vh;
-  overflow: auto;
-}
-
-.group {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.groupTitle {
-  width: 100%;
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.actions button {
-  text-align: left;
-}
-
-.player {
-  border-left-width: 4px;
-}
-
-.workerLine {
-  display: inline-block;
-  margin-right: 8px;
-}
-
 .log {
   background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 8px;
+  border: 2.5px solid var(--ink);
+  border-radius: var(--hand);
+  box-shadow: var(--ring);
+  padding: 8px 10px;
   font-size: 12px;
   max-height: 30vh;
   overflow: auto;

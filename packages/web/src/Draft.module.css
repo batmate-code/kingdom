@@ -1,6 +1,6 @@
 .draft {
-  background: #211c28;
-  border: 1px solid #3a3244;
+  background: var(--panel);
+  border: 1px solid var(--line);
   border-radius: 8px;
   padding: 10px 12px 14px;
 }
@@ -36,7 +36,9 @@
   border: none !important;
   border-radius: 8px;
   overflow: hidden;
-  background: #2a2330;
+  background: #2a2126;
+  /* Тушь по краю карты. */
+  outline: 3px solid var(--ink);
 }
 
 .card > img {
@@ -62,7 +64,7 @@
 }
 
 .pickable {
-  outline: 3px solid #4fd37a;
+  outline: 3.5px solid #4fd37a;
   outline-offset: 3px;
   cursor: pointer !important;
 }

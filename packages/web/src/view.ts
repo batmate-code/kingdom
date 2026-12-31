@@ -4,6 +4,7 @@ import {
   getLegalActions,
   getObservation,
   type Action,
+  type FactionState,
   type GameState,
   type Observation,
   type Worker,
@@ -45,6 +46,20 @@ export interface ScreenView {
   barLegal: Action[];
   strengths: BoardStrengths | undefined;
   drafting: boolean;
+}
+
+/**
+ * Экран фракции (автор 31.12) — в начале партии, пока зритель ничего не взял на драфте: после
+ * перезагрузки посреди 1-го раунда он уже не нужен.
+ */
+export function factionIntro(state: GameState, viewer: number): FactionState | undefined {
+  const p = state.players[viewer];
+  const fresh =
+    state.round === 1 &&
+    state.pending?.kind === 'draftPick' &&
+    p?.draftPick.character === null &&
+    p.draftPick.profession === null;
+  return fresh ? p.faction : undefined;
 }
 
 /**
@@ -96,6 +111,7 @@ export function screenView(
       ...usable,
       ...legal.filter((a) => a.type === 'spyMove' && a.location),
       ...legal.filter((a) => a.type === 'executioner' && a.target),
+      ...legal.filter((a) => a.type === 'transfer' && a.to),
     ],
     (a) =>
       a.type === 'place'
@@ -105,9 +121,13 @@ export function screenView(
           ? `${a.location}:${a.slot ?? 1}`
           : a.type === 'executioner' && a.target
             ? victimSlot(a.target)
-            : null,
+            : a.type === 'transfer' && a.to
+              ? `${a.to.location}:${a.to.slot}`
+              : null,
   );
-  const plots = groupBy(legal, (a) => (a.type === 'build' && a.choice ? a.choice.plot : null));
+  const plots = groupBy(legal, (a) =>
+    (a.type === 'build' || a.type === 'part') && a.choice ? a.choice.plot : null,
+  );
 
   const strengths: BoardStrengths | undefined =
     state.phase === 'placement' || state.phase === 'combat'
@@ -128,6 +148,8 @@ export function screenView(
         a.type !== 'combatToken' &&
         !(a.type === 'spyMove' && a.location) &&
         !(a.type === 'executioner' && a.target) &&
+        !(a.type === 'transfer' && a.to) &&
+        a.type !== 'part' &&
         !(a.type === 'build' && a.choice),
     );
 

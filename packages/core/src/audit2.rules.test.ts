@@ -233,11 +233,11 @@ describe('Палач (Профессии)', () => {
     s = place(s, 'mine', 2, { workerId: 'p0w0', displace: true, log });
     expect(worker(s, 'p2w0')?.position).toEqual({ kind: 'hospital' });
     expect(s.pending?.kind).toBe('executioner');
-    const gold1 = res(s, 1).gold;
+    const comp1 = res(s, 1).compromat;
     s = act(s, { type: 'executioner', target: 'p1w0' }, log);
     expect(worker(s, 'p1w0')?.position).toEqual({ kind: 'hospital' });
     expect(log.filter((e) => e.type === 'workerDisplaced')).toHaveLength(2);
-    expect(res(s, 1).gold).toBe(gold1 + DISPLACEMENT.executionerCompensation); // OQ-65
+    expect(res(s, 1).compromat).toBe(comp1 + DISPLACEMENT.executionerCompensation); // п. 122
   });
 
   it('OQ-16: прежнее правило доступно переключателем', () => {

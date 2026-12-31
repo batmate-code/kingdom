@@ -93,7 +93,7 @@ describe('Свободный порядок эффектов (effectOrder = free
     let s = place(give(start(), 'p0w0', 'madman'), 'mine', 2, { workerId: 'p0w0' });
     s = order(s, 'location');
     expect(s.pending).toEqual({ kind: 'placement', player: 1 });
-    expect(res(s, 0)).toMatchObject({ gold: 4, blood: 0 });
+    expect(res(s, 0)).toMatchObject({ gold: 2 + 2, blood: 0, ore: 0 });
   });
 
   it('Безумец до действия локации заменяет его, как при фиксированном порядке', () => {

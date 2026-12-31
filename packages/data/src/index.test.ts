@@ -2,14 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   BUILDINGS,
   CHARACTERS,
+  CHARACTER_ORDER,
   COMBAT_TOKENS,
   LOCATIONS,
   LOCATION_ORDER,
   LOCATION_PROFESSION_TOKENS,
   PLOTS,
-  PRESTIGE_TRACK,
   REGION_ORDER,
-  TRACKS,
   UPKEEP_TIERS,
 } from './index';
 
@@ -47,16 +46,8 @@ describe('данные правил согласованы', () => {
     }
   });
 
-  it('треки влияния: Лес и Долина до 6, Город до 8; ПО на отметках', () => {
-    expect(TRACKS.forest.max).toBe(6);
-    expect(TRACKS.valley.max).toBe(6);
-    expect(TRACKS.city.max).toBe(8);
-    expect(TRACKS.city.vpMarks).toEqual([3, 5, 8]);
-    expect(PRESTIGE_TRACK.vpMarks).toHaveLength(11); // автор 24.11: трек до 58
-  });
-
   it('в колоде 34 персонажа (автор 24.11: новые карты и пересмотр содержания): 0/1/2/3 — 6/12/10/6', () => {
-    const all = Object.values(CHARACTERS);
+    const all = CHARACTER_ORDER.map((id) => CHARACTERS[id]);
     expect(all).toHaveLength(34);
     const counts = [0, 1, 2, 3].map((u) => all.filter((c) => c.upkeep === u).length);
     expect(counts).toEqual([6, 12, 10, 6]);
@@ -64,7 +55,8 @@ describe('данные правил согласованы', () => {
   });
 
   it('набор жетонов боя — Пустышка и 4 жетона, Манёвр на два варианта (автор 11.12, п. 116)', () => {
-    const tokens = Object.values(COMBAT_TOKENS);
+    // «Знамя» (п. 137) — режим Манёвра, в наборе его нет.
+    const tokens = Object.values(COMBAT_TOKENS).filter((t) => t.count > 0);
     const shared = tokens.filter((t) => t.sharesWith).length;
     expect(tokens.length - shared / 2).toBe(5);
     expect(COMBAT_TOKENS.retreat.sharesWith).toBe('reinforce');
@@ -73,6 +65,6 @@ describe('данные правил согласованы', () => {
 
   it('цены зданий по ответам автора', () => {
     expect(BUILDINGS.shop.cost).toEqual({ gold: 3, ore: 1 });
-    expect(BUILDINGS.crypt.prestige).toEqual([1, 3, 8]);
+    expect(BUILDINGS.crypt.prestige).toEqual([1, 3, 5]);
   });
 });

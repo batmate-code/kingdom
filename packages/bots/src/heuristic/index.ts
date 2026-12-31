@@ -18,6 +18,9 @@ const HIDDEN_SENSITIVE: ReadonlySet<Decision['kind']> = new Set([
   'combatToken',
   'retreat',
   'spyMove',
+  'ownPeople',
+  'swapToken',
+  'bribe',
 ]);
 
 /** Решения соперников внутри боя, которые доигрываются случайно при примерке хода. */
@@ -25,7 +28,9 @@ const OPPONENT_COMBAT: ReadonlySet<Decision['kind']> = new Set([
   'combatToken',
   'retreat',
   'spyMove',
-  'combatReward',
+  'ownPeople',
+  'swapToken',
+  'bribe',
 ]);
 
 /** Свои решения, которые не продолжают цепочку текущего хода (это уже новый ход). */

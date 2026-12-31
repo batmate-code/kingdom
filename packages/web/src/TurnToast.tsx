@@ -60,7 +60,7 @@ export function TurnToast({
     <div
       key={toast.id}
       className={`${styles.toast} ${toast.human ? styles.mine : styles.other}`}
-      style={{ borderColor: color, ['--player' as string]: color }}
+      style={{ ['--player' as string]: color }}
       role="status"
       aria-live="polite"
     >

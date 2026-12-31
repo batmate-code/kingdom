@@ -10,16 +10,20 @@ import {
   LOCATION_ORDER,
   REGION_ORDER,
   REGIONS,
-  TRACKS,
+  SENIORITY_ORDER,
+  type CharacterId,
 } from '@vampire/data';
+import { renderBattleReport } from './battleStats';
+import { renderFactionReport } from './factionStats';
 import type { AggregateStats } from './stats';
 
-type Res = 'gold' | 'blood' | 'ore';
-const RES: readonly Res[] = ['gold', 'blood', 'ore'];
+type Res = 'gold' | 'blood' | 'ore' | 'compromat';
+const RES: readonly Res[] = ['gold', 'blood', 'ore', 'compromat'];
 const RES_NAME: Record<Res, string> = {
   gold: 'Золото',
   blood: 'Кровь',
   ore: 'Руда',
+  compromat: 'Компромат',
 };
 
 /** Причины изменения ресурсов по-русски (для отчёта). */
@@ -31,7 +35,6 @@ export const REASON_NAME: Record<string, string> = {
   market: 'Рынок',
   chancery: 'Канцелярия',
   copy: 'Подполье (плата)',
-  revive: 'Комиссариат (возврат)',
   cityHall: 'Ратуша',
   cityEntry: 'вход в Город',
   displaced: 'компенсация за вытеснение',
@@ -45,6 +48,14 @@ export const REASON_NAME: Record<string, string> = {
   snitch: 'Доносчик',
   oreBaron: 'Рудный барон',
   trackBoost: 'бонус трека',
+  presenceToll: 'пошлина Правителя',
+  buyVp: 'обмен на ПО',
+  combatReward: 'награда за бой',
+  deal: '«Сделка» Торговцев',
+  bribe: 'откуп от Щита',
+  swapToken: '«Подмена»',
+  sale: '«Продажа»',
+  treasury: '«Казна»',
 };
 
 const f1 = (x: number) => (Number.isFinite(x) ? x.toFixed(1) : '—');
@@ -126,47 +137,68 @@ export function renderReport(s: AggregateStats, title: string): string {
       '); средние ПО владельца; как часто сбрасывают на содержании после назначения.',
     '',
   );
-  const charRows = CHARACTER_ORDER.map((id) => {
-    const c = s.characters[id] ?? {
-      offered: 0,
-      drafted: 0,
-      draftedByWinner: 0,
-      assigned: 0,
-      triggered: 0,
-      discardedUpkeep: 0,
-      discardedDraft: 0,
-      replaced: 0,
-      heldAtEnd: 0,
-      heldAtEndByWinner: 0,
-      heldAtEndVp: 0,
-      draftedRoundSum: 0,
-      draftedOrderSum: 0,
-      draftedByRound: [],
-    };
-    return {
-      id,
-      winHeld: c.heldAtEndByWinner / Math.max(1, c.heldAtEnd),
-      row: [
-        `${CHARACTERS[id].name} (${CHARACTERS[id].upkeep})`,
-        pct(c.drafted / Math.max(1, c.offered)),
-        pct(c.draftedByWinner / Math.max(1, c.drafted)),
-        f2(c.heldAtEnd / g),
-        c.heldAtEnd ? pct(c.heldAtEndByWinner / c.heldAtEnd) : '—',
-        c.heldAtEnd ? f1(c.heldAtEndVp / c.heldAtEnd) : '—',
-        pct(c.discardedUpkeep / Math.max(1, c.assigned)),
-        f2(c.triggered / g),
-        c.drafted ? f1(c.draftedRoundSum / c.drafted) : '—',
-        c.drafted ? f1(c.draftedOrderSum / c.drafted) : '—',
-        Array.from({ length: GAME.rounds }, (_, i) => c.draftedByRound[i] ?? 0).join(' / '),
-      ],
-    };
-  }).sort((a, b) => b.winHeld - a.winHeld);
+  // Колода со стажем (п. 139) — свои карты.
+  const deck: readonly CharacterId[] = SENIORITY_ORDER.some((id) => s.characters[id])
+    ? SENIORITY_ORDER
+    : CHARACTER_ORDER;
+  const charRows = deck
+    .map((id) => {
+      const c = s.characters[id] ?? {
+        offered: 0,
+        drafted: 0,
+        draftedByWinner: 0,
+        assigned: 0,
+        triggered: 0,
+        discardedUpkeep: 0,
+        discardedDraft: 0,
+        replaced: 0,
+        heldAtEnd: 0,
+        heldAtEndByWinner: 0,
+        heldAtEndVp: 0,
+        played: 0,
+        playedByWinner: 0,
+        playedByFaction: {},
+        draftedRoundSum: 0,
+        draftedOrderSum: 0,
+        draftedByRound: [],
+      };
+      // Побед ждали бы при тех же фракциях, если бы карта ничего не решала.
+      const byFaction = Object.entries(c.playedByFaction).reduce((sum, [f, n]) => {
+        const l = s.factions.lines[f];
+        return sum + (l ? (n * l.wins) / l.games : 0);
+      }, 0);
+      const expected = byFaction > 0 ? byFaction / c.played : baseWin;
+      return {
+        id,
+        winHeld: c.heldAtEndByWinner / Math.max(1, c.heldAtEnd),
+        row: [
+          `${CHARACTERS[id].name} (${CHARACTERS[id].upkeep})`,
+          pct(c.drafted / Math.max(1, c.offered)),
+          pct(c.draftedByWinner / Math.max(1, c.drafted)),
+          f2(c.played / g),
+          c.played ? pct(c.playedByWinner / c.played) : '—',
+          c.played ? pct(expected) : '—',
+          f2(c.heldAtEnd / g),
+          c.heldAtEnd ? pct(c.heldAtEndByWinner / c.heldAtEnd) : '—',
+          c.heldAtEnd ? f1(c.heldAtEndVp / c.heldAtEnd) : '—',
+          pct(c.discardedUpkeep / Math.max(1, c.assigned)),
+          f2(c.triggered / g),
+          c.drafted ? f1(c.draftedRoundSum / c.drafted) : '—',
+          c.drafted ? f1(c.draftedOrderSum / c.drafted) : '—',
+          Array.from({ length: GAME.rounds }, (_, i) => c.draftedByRound[i] ?? 0).join(' / '),
+        ],
+      };
+    })
+    .sort((a, b) => b.winHeld - a.winHeld);
   out.push(
     table(
       [
         'Персонаж (содержание)',
         'Берут при выкладке',
         'Взят победителем',
+        'Сыграли / партию',
+        'Побед у сыгравшего',
+        'Ожидалось по фракциям',
         'Держат к концу / партию',
         'Побед у держателя',
         'ПО держателя',
@@ -239,51 +271,31 @@ export function renderReport(s: AggregateStats, title: string): string {
     ).join(', ')}.`,
     '',
   );
-  // Влияние
-  const INF_REASON: Record<string, string> = {
-    combat: 'победа в бою',
-    combatBonus: 'награда за бой',
-    cityHall: 'Ратуша',
-    diplomat: 'Дипломат',
-    manipulator: 'Манипулятор',
-    renegade: 'Ренегат',
-    blackmailer: 'Шантажист',
-    patron: 'Меценат',
+  // Процветание (п. 126)
+  const PROSPERITY_REASON: Record<string, string> = {
+    build: 'стройка',
+    displacement: 'вытеснение',
   };
-  out.push('## Влияние', '');
+  out.push('## Процветание', '');
   out.push(
-    'На игрока за партию: приход влияния по источникам, итог в конце; доля игроков, дошедших до каждой отметки ПО; как часто разыгрывается жетон первенства и строится Цитадель.',
+    `За партию: итог трека, прирост по причинам, в скольких партиях регион дошёл до уровня и в каком раунде в среднем. ПО за 1-е место в бою на игрока: ${f2((s.bonusVp.battle ?? 0) / perPlayer)}, из Подполья: ${f2((s.bonusVp.underground ?? 0) / perPlayer)}, из Комиссариата: ${f2((s.bonusVp.commissariat ?? 0) / perPlayer)}.`,
     '',
   );
   out.push(
     table(
-      [
-        'Регион',
-        'Итог у игрока',
-        'Итог у победителя',
-        'Отметки (доля игроков)',
-        'Первенство',
-        'Источники',
-      ],
+      ['Регион', 'Итог', 'Прирост', 'Уровень 2 (раунд)', 'Уровень 3 (раунд)'],
       REGION_ORDER.map((region) => {
-        const x = s.influence[region];
+        const x = s.prosperity[region];
         const name = REGIONS.find((r) => r.id === region)?.name ?? region;
-        if (!x) return [name, '—', '—', '—', '—', '—'];
-        const marks = TRACKS[region].vpMarks
-          .map((m) => `${m}: ${pct((x.reached[String(m)] ?? 0) / perPlayer)}`)
+        if (!x) return [name, '—', '—', '—', '—'];
+        const gained = Object.entries(x.gained)
+          .map(([k, v]) => `${PROSPERITY_REASON[k] ?? k} ${f2(v / g)}`)
           .join(', ');
-        const sources = Object.entries(x.gained)
-          .sort((a, b) => b[1] - a[1])
-          .map(([k, v]) => `${INF_REASON[k] ?? k} ${f2(v / perPlayer)}`)
-          .join(', ');
-        return [
-          name,
-          f1(x.final / perPlayer),
-          f1(x.finalWinners / Math.max(1, s.winnerSlots)),
-          marks,
-          pct(x.firstToMax / g),
-          sources || '—',
-        ];
+        const level = (l: string) => {
+          const n = x.levelReached[l] ?? 0;
+          return n ? `${pct(n / g)} (${f1((x.levelRound[l] ?? 0) / n)})` : '0%';
+        };
+        return [name, f1(x.final / g), gained || '—', level('2'), level('3')];
       }),
     ),
     '',
@@ -325,6 +337,9 @@ export function renderReport(s: AggregateStats, title: string): string {
       '',
     );
   }
+
+  if (s.battle) out.push(...renderBattleReport(s.battle, s.games));
+  if (s.factions) out.push(...renderFactionReport(s.factions, s.games));
 
   out.push('## Участки', '');
   out.push(

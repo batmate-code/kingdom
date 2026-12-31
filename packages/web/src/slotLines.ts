@@ -2,14 +2,7 @@ import { massRate, type Observation } from '@vampire/core';
 import { COMMISSARIAT_STRENGTH_PER_WORKER, type SlotAction } from '@vampire/data';
 
 /** Краткие подписи ресурсов для действий слотов. */
-const R = { gold: 'зол', blood: 'кр', ore: 'руд' } as const;
-
-/** Короткие слова ресурсов в подписях слотов (заменяются значками). */
-const RES_WORD: Record<string, string> = {
-  gold: 'зол',
-  blood: 'кр',
-  ore: 'руд',
-};
+const R = { gold: 'зол', blood: 'кр', ore: 'руд', compromat: 'комп' } as const;
 
 /** Ресурсы строкой: «1 руд + 1 зол». */
 function resLine(r: Partial<Record<keyof typeof R, number>>): string {
@@ -45,13 +38,17 @@ export function slotLines(a: SlotAction, obs: Pick<Observation, 'config'>): stri
         : [`${a.buyCost} зол/кр → ${a.ore} руд`, `${a.ore} руд → ${a.sellGain} зол/кр`];
     case 'chancery':
       return [
-        `до ${a.maxActions} действий:`,
-        `${a.goldCost} зол → ${a.blood} кр`,
-        `${a.goldCost} зол → ${resLine(a.oreGain)}`,
-        `${a.goldCost} зол → стройка`,
+        `до ${a.maxActions} обменов:`,
+        ...a.exchanges.map((e) => `${resLine(e.cost)} → ${e.build ? 'стройка' : resLine(e.gain)}`),
       ];
     case 'chanceryBuild':
-      return [a.goldCost > 0 ? `${a.goldCost} зол → стройка` : 'право стройки'];
+      return [`${resLine(a.cost)} → стройка`];
+    case 'buyVp':
+      return [`${resLine(a.cost)} → ${a.vp} ПО`];
+    case 'transfer':
+      return ['после пасов —', 'в другую локацию'];
+    case 'recallTokens':
+      return [`вернуть до ${a.max} жетонов`, 'боя из сброса'];
     case 'copy':
       return [
         a.goldCost > 0 ? `${a.goldCost} зол → любое действие` : 'любое действие',
@@ -62,14 +59,7 @@ export function slotLines(a: SlotAction, obs: Pick<Observation, 'config'>): stri
         'жетон Комиссариата:',
         `${COMMISSARIAT_STRENGTH_PER_WORKER} силы за рабочего в госпитале`,
       ];
-    case 'revive':
-      return [
-        `${(Object.entries(a.cost) as [string, number][]).map(([k, v]) => `${v} ${RES_WORD[k] ?? k} → `).join('')}вернуть`,
-        'из госпиталя',
-      ];
     case 'tavernSwap':
       return ['заменить пару', 'на пару из пула'];
-    case 'cityHall':
-      return a.offers.map((o) => `${resLine(o.cost)} → ${o.influence} вл`);
   }
 }

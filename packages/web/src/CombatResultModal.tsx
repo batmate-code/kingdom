@@ -1,5 +1,5 @@
-import { returnsToHand, type RuleToggles } from '@vampire/core';
-import { COMBAT_REWARD, COMBAT_TOKENS, REGIONS, RULER } from '@vampire/data';
+import { battleRewardTexts, returnsToHand, type RuleToggles } from '@vampire/core';
+import { COMBAT_TOKENS, REGIONS, RULER } from '@vampire/data';
 import { useEffect } from 'react';
 import { PLAYER_COLORS } from './players';
 import base from './CombatModal.module.css';
@@ -45,11 +45,13 @@ export function CombatResultModal({
   const rows = players
     .map((player) => ({
       player,
+      play: report.plays.find((p) => p.player === player),
       token: report.plays.find((p) => p.player === player)?.token ?? null,
       strength: report.strengths.find((s) => s.player === player)?.strength ?? null,
     }))
     .sort((a, b) => (b.strength ?? -1) - (a.strength ?? -1));
   const winner = report.winner;
+  const rewards = battleRewardTexts(report.region, report.level, rules);
   const who = (p: number) => (p === viewer ? 'Вы' : playerName(p));
 
   return (
@@ -87,7 +89,7 @@ export function CombatResultModal({
             <li
               key={r.player}
               className={`${styles.row} ${r.player === winner ? styles.win : ''}`}
-              style={{ borderColor: PLAYER_COLORS[r.player] }}
+              style={{ ['--c' as string]: PLAYER_COLORS[r.player] }}
             >
               <span className={base.dot} style={{ background: PLAYER_COLORS[r.player] }}>
                 {r.player + 1}
@@ -98,6 +100,8 @@ export function CombatResultModal({
                   <>
                     <img src={TOKEN_IMG[r.token]} alt="" />
                     {COMBAT_TOKENS[r.token].name}
+                    {r.play?.banner !== undefined && ` (+${r.play.banner})`}
+                    {r.play?.bribed && <small> откупился от Щита</small>}
                     {returnsToHand(rules, r.player, r.token, winner) && (
                       <small title="Проигравший забирает жетон обратно в руку"> ↩ в руку</small>
                     )}
@@ -114,9 +118,11 @@ export function CombatResultModal({
           ))}
           {report.ruler && (
             <li className={`${styles.row} ${report.ruler.wins ? styles.win : ''}`}>
-              <span className={base.dot}>♜</span>
+              <span className={`${base.dot} ${base.rulerDot}`}>♜</span>
               <span className={styles.name}>Правитель</span>
-              <span className={styles.token}>{report.ruler.workers} раб.</span>
+              <span className={styles.token}>
+                <RulerParts ruler={report.ruler} />
+              </span>
               <span className={styles.power}>{report.ruler.strength}</span>
               <span className={styles.crown}>{report.ruler.wins ? '♛' : ''}</span>
             </li>
@@ -125,18 +131,42 @@ export function CombatResultModal({
 
         <p className={styles.verdict}>
           {report.ruler?.wins
-            ? `Первое место у Правителя: +${RULER.vpPerWin} к его очкам, награды за бой нет`
+            ? `Первое место у Правителя: +${RULER.vpPerWin} к его очкам`
             : winner === null
-              ? 'Ничья — победителя нет, награды нет'
-              : `Победа: ${who(winner)} — +${COMBAT_REWARD.influence} влияния, дальше награда на выбор`}
+              ? 'Ничья за первое место — награды за него нет'
+              : `1-е место: ${who(winner)} — ${rewards.first}`}
+          {report.second.length > 0 &&
+            `. ${report.second.length > 1 ? 'Награда за 2-е место' : '2-е место'}: ${report.second.map(who).join(', ')} — ${rewards.second}`}
           {report.presenceVp && winner !== null
             ? `. Здесь стоит Правитель: ${who(winner)} +${report.presenceVp} ПО`
             : ''}
+          {report.errand &&
+            `. Высочайшее поручение: ${who(report.errand.player)} +${report.errand.prestige} престижа`}
         </p>
-        <button type="button" className={styles.go} onClick={onClose} autoFocus>
+        <button type="button" className="primary" onClick={onClose} autoFocus>
           Дальше ▸
         </button>
       </div>
     </div>
+  );
+}
+
+/**
+ * Из чего сложилась сила Правителя (п. 117): открытый жетон, прибавки (фигурка, указ) и закрытый
+ * жетон, вскрытый в бою. Старые записи без разбора — только итог.
+ */
+function RulerParts({ ruler }: { ruler: NonNullable<CombatReport['ruler']> }) {
+  if (ruler.open === undefined) return <>{ruler.workers} раб.</>;
+  const token = ruler.token ?? ruler.open;
+  const figure = ruler.figure ?? 0;
+  const decree = ruler.open - token - figure;
+  const signed = (n: number) => ` ${n > 0 ? '+' : '−'} ${Math.abs(n)}`;
+  return (
+    <span title="Сила Правителя: открытый жетон + фигурка Правителя в регионе + указ + закрытый жетон, вскрытый в бою">
+      жетон {token}
+      {figure !== 0 && `${signed(figure)} фигурка`}
+      {decree !== 0 && `${signed(decree)} указ`}
+      {ruler.hidden ? ` + ${ruler.hidden} закрытый` : ''}
+    </span>
   );
 }

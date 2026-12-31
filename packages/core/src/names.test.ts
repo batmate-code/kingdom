@@ -14,12 +14,12 @@ describe('Имена игроков (автор 30.11)', () => {
 });
 
 describe('Подпись Мессы', () => {
-  it('показывает реальный обмен (2 золота → 6 крови), а не «1×»', () => {
+  it('показывает реальный обмен (2 золота → 5 крови), а не «1×»', () => {
     const s = createGame({ playerCount: 3 }, 1);
     const label = actionLabel(s, {
       type: 'locationAction',
       choice: { kind: 'mass', from: 'gold', times: 1 },
     });
-    expect(label).toBe('Месса: 2 зол → 6 кр');
+    expect(label).toBe('Месса: 2 зол → 5 кр');
   });
 });

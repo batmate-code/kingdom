@@ -6,15 +6,14 @@ import {
   LOCATIONS,
   PLOTS,
   PRESTIGE_TRACK,
-  TRACKS,
-  LOCATION_PARAMS,
+  PROSPERITY,
   UPKEEP_TIERS,
   type LocationId,
 } from '@vampire/data';
 import { describe, expect, it } from 'vitest';
-import { cityEntryCost } from './economy';
 import { createGame } from './engine';
-import type { GameEvent, GameState, Position } from './types';
+import { getScores } from './scores';
+import type { GameEvent, Position } from './types';
 import {
   choose,
   edit,
@@ -23,7 +22,6 @@ import {
   newGame,
   passAll,
   place,
-  placeActions,
   res,
   setResources,
   setWorker,
@@ -32,9 +30,6 @@ import {
 
 const slot1 = (location: LocationId): Position => ({ kind: 'slot', location, slot: 1 });
 const slot2 = (location: LocationId): Position => ({ kind: 'slot', location, slot: 2 });
-
-type Player = GameState['players'][number];
-const player = (s: GameState, i: number) => s.players[i] as Player;
 
 function forestCombat(log: GameEvent[]) {
   return log.flatMap((e) => (e.type === 'combatResolved' && e.region === 'forest' ? [e] : []))[0];
@@ -56,70 +51,38 @@ describe('Данные: числа таблиц против rules.md и изо�
       { kind: 'lairStash', bloodPerOre: 3, maxExchanges: 1 },
     ]);
     expect(slots('mass')).toEqual([
-      { kind: 'mass', unit: 2, rate: 6, maxTimes: 1 },
+      { kind: 'mass', unit: 2, rate: 5, maxTimes: 1 },
       { kind: 'powerToken', count: 2, cost: { ore: 1 } },
     ]);
     expect(slots('market')).toEqual([
       { kind: 'market', ore: 2, buyCost: 2, sellGain: null },
-      { kind: 'gain', gain: { gold: LOCATION_PARAMS.marketGold } }, // OQ-65
+      { kind: 'gain', gain: { compromat: 2 } }, // п. 126
     ]);
     expect(slots('tavern')[1]).toEqual({ kind: 'gain', gain: { gold: 1, blood: 1 } });
+    // П. 126: Канцелярия, Подполье-2 и Ратуша.
     expect(slots('chancery')).toEqual([
       {
         kind: 'chancery',
         maxActions: 2,
-        goldCost: LOCATION_PARAMS.chanceryActionGold,
-        blood: LOCATION_PARAMS.chanceryBlood,
-        oreGain: LOCATION_PARAMS.chanceryOreGain,
+        exchanges: [
+          { cost: { compromat: 1 }, gain: { gold: 3 } },
+          { cost: { compromat: 1 }, gain: { blood: 3 } },
+          { cost: { compromat: 2 }, gain: {}, build: true }, // пп. 131, 134
+        ],
       },
-      { kind: 'chanceryBuild', goldCost: 0 },
+      { kind: 'chanceryBuild', cost: { compromat: 2 } },
     ]);
     expect(slots('underground')).toEqual([
       { kind: 'copy', goldCost: 0, scope: ['forest', 'valley'] },
-      {
-        kind: 'cityHall',
-        offers: [
-          { cost: { gold: 2 }, influence: 1 }, // OQ-65
-          { cost: { gold: 6 }, influence: 2 },
-        ],
-      },
+      { kind: 'buyVp', cost: { compromat: 5 }, vp: 1 },
     ]);
-    expect(slots('commissariat')[1]).toEqual({ kind: 'revive', cost: {} });
-    expect(slots('cityHall')).toEqual([
-      {
-        kind: 'cityHall',
-        offers: [
-          { cost: { ore: 1 }, influence: 1 },
-          { cost: { ore: 3 }, influence: 2 },
-        ],
-      },
-      {
-        kind: 'cityHall',
-        offers: [
-          { cost: { ore: 2 }, influence: 1 },
-          { cost: { ore: 4 }, influence: 2 },
-        ],
-      },
-    ]);
+    expect(slots('commissariat')[1]).toEqual({ kind: 'buyVp', cost: { ore: 4 }, vp: 1 });
+    expect(slots('cityHall')).toEqual([{ kind: 'recallTokens', max: 2 }, { kind: 'transfer' }]);
   });
 
-  it('Треки влияния, вход в Город, трек престижа', () => {
-    expect(TRACKS.forest).toMatchObject({
-      max: 6,
-      vpMarks: [3, 6],
-      cityEntryRaiseAt: 5,
-    });
-    expect(TRACKS.valley).toMatchObject({
-      max: 6,
-      vpMarks: [3, 6],
-      cityEntryRaiseAt: 5,
-    });
-    expect(TRACKS.city).toMatchObject({
-      max: 8,
-      vpMarks: [3, 5, 8],
-      cityEntryRaiseAt: null,
-    });
-    expect(CITY_ENTRY).toEqual({ base: 1, raiseStep: 1, max: 3 });
+  it('Процветание (п. 126), вход в Город, трек престижа', () => {
+    expect(PROSPERITY).toEqual({ perBuilding: 1, perDisplacement: 1, levels: [0, 5, 10] });
+    expect(CITY_ENTRY).toEqual({ base: 1 });
     expect(PRESTIGE_TRACK.max).toBe(58);
     expect(PRESTIGE_TRACK.vpMarks).toEqual([3, 6, 10, 15, 20, 26, 33, 40, 48, 53, 58]);
   });
@@ -152,7 +115,7 @@ describe('Данные: числа таблиц против rules.md и изо�
   });
 
   it('Здания, жетоны боя, содержание', () => {
-    expect(BUILDINGS.crypt).toMatchObject({ cost: { gold: 2 }, prestige: [1, 3, 8] });
+    expect(BUILDINGS.crypt).toMatchObject({ cost: { gold: 2 }, prestige: [1, 3, 5] });
     expect(BUILDINGS.abbey).toMatchObject({ cost: { gold: 4 }, prestige: [4, 4, 4] });
     expect(BUILDINGS.shop).toMatchObject({ cost: { gold: 3, ore: 1 }, prestige: [5, 2, 5] });
     const strength = (id: keyof typeof COMBAT_TOKENS) => COMBAT_TOKENS[id].strength;
@@ -160,7 +123,8 @@ describe('Данные: числа таблиц против rules.md и изо�
     expect(
       ['thrust', 'plus2', 'shield', 'retreat', 'reinforce'].map((t) => strength(t as never)),
     ).toEqual([3, 2, 1, 0, 0]);
-    expect(Object.values(COMBAT_TOKENS).map((t) => t.count)).toEqual([1, 1, 1, 1, 1, 1]);
+    // Последний — «Знамя» (п. 137): режим Манёвра, жетона в наборе нет.
+    expect(Object.values(COMBAT_TOKENS).map((t) => t.count)).toEqual([1, 1, 1, 1, 1, 1, 0]);
     expect(UPKEEP_TIERS.map((t) => [t.upkeep, t.endPrestige])).toEqual([
       [0, 1],
       [1, 2],
@@ -171,14 +135,15 @@ describe('Данные: числа таблиц против rules.md и изо�
 });
 
 describe('Параметры партии: 2–4 игрока', () => {
-  it('Для 2, 3 и 4 игроков: по 3 рабочих, 2 золота и 1 кровь (автор 24.11), нулевое влияние', () => {
+  it('Для 2, 3 и 4 игроков: по 3 рабочих, 2 золота и 1 кровь (автор 24.11), нулевые ПО и Процветание', () => {
     for (const n of [2, 3, 4]) {
       const s = createGame({ playerCount: n }, 1);
       expect(s.workers).toHaveLength(3 * n);
       for (const p of s.players) {
-        expect(p.resources).toEqual({ gold: 2, blood: 1, ore: 0 });
-        expect(p.influence).toEqual({ forest: 0, valley: 0, city: 0 });
+        expect(p.resources).toEqual({ gold: 2, blood: 1, ore: 0, compromat: 0 });
+        expect(p.bonusVp).toBe(0);
       }
+      expect(s.prosperity).toEqual({ forest: 0, valley: 0, city: 0 });
     }
   });
 
@@ -212,34 +177,6 @@ describe('Вход в Город: плата при вытеснении и по
     const { s, log } = displaceInCity('aristocrat');
     expect(log.some((e) => e.type === 'cityEntryPaid')).toBe(false);
     expect(res(s, 1).gold).toBe(2);
-  });
-
-  it('Вход в Город: после подорожания списывается текущая цена (2, затем 3)', () => {
-    let s = edit(turnTo(newGame(), 0), (d) => {
-      d.cityEntryRaisedRegions = ['forest'];
-    });
-    s = setResources(s, 0, { gold: 5 });
-    expect(cityEntryCost(s)).toBe(2);
-    expect(res(place(s, 'chancery', 1), 0).gold).toBe(3);
-
-    s = edit(s, (d) => {
-      d.cityEntryRaisedRegions = ['forest', 'valley'];
-    });
-    expect(res(place(s, 'chancery', 1), 0).gold).toBe(2);
-    // Двух золотых на вход за 3 не хватает.
-    s = setResources(s, 0, { gold: 2 });
-    expect(placeActions(s).some((a) => LOCATIONS[a.location].region === 'city')).toBe(false);
-  });
-
-  it('Вход в Город: 5 влияния, набранные наградой за бой, тоже поднимают цену', () => {
-    let s = edit(newGame(), (d) => {
-      d.players[0]!.influence.forest = 3;
-    });
-    s = moveWorker(s, 'p0w0', slot1('mine'));
-    s = passAll(s);
-    expect(player(s, 0).influence.forest).toBe(5);
-    expect(s.cityEntryRaisedRegions).toEqual(['forest']);
-    expect(cityEntryCost(s)).toBe(2);
   });
 });
 
@@ -293,16 +230,6 @@ describe('Бой: ничьи и состав участников', () => {
     expect(f?.strengths).toEqual([{ player: 1, strength: 2, workers: 1 }]);
     expect(f?.winner).toBe(1);
   });
-
-  it('Награда за бой: влияние не выше максимума, первенство фиксируется при достижении 6', () => {
-    let s = edit(newGame(), (d) => {
-      d.players[0]!.influence.forest = 5;
-    });
-    s = moveWorker(s, 'p0w0', slot1('mine'));
-    s = passAll(s);
-    expect(player(s, 0).influence.forest).toBe(6);
-    expect(s.firstToMax.forest).toBe(0);
-  });
 });
 
 describe('Конец раунда и раунды', () => {
@@ -344,28 +271,21 @@ describe('Локации: граничные случаи', () => {
     expect(res(s, 0)).toMatchObject({ gold: 1, blood: 0, ore: 0 });
   });
 
-  it('Подполье, второй слот (OQ-65): 2 золота → 1 влияние или 6 золота → 2', () => {
-    let s = setResources(turnTo(newGame(), 0), 0, { gold: 3 }); // + вход в Город 1
-    const before = s.players[0]!.influence.valley;
+  it('Подполье, второй слот (п. 126): 5 компроматов → 1 ПО, на 4 — нельзя', () => {
+    let s = setResources(turnTo(newGame(), 0), 0, { gold: 1, compromat: 5 }); // + вход в Город 1
     s = place(s, 'underground', 2, { workerId: 'p0w0' });
-    s = choose(s, { kind: 'cityHall', offer: 0, region: 'valley' });
-    expect(res(s, 0).gold).toBe(0);
-    expect(s.players[0]!.influence.valley).toBe(before + 1);
+    s = choose(s, { kind: 'buyVp' });
+    expect(res(s, 0).compromat).toBe(0);
+    expect(s.players[0]!.bonusVp).toBe(1);
+    expect(getScores(s)[0]?.vp).toBe(1);
 
-    let t = setResources(turnTo(newGame(), 0), 0, { gold: 7 });
-    t = place(t, 'underground', 2, { workerId: 'p0w0' });
-    t = choose(t, { kind: 'cityHall', offer: 1, region: 'valley', split: 'city' });
-    expect(res(t, 0).gold).toBe(0);
-    expect(t.players[0]!.influence).toMatchObject({ valley: 1, city: 1 });
-  });
-
-  it('OQ-5: Ратуша разрешает платить руду за влияние в регионе, где трек уже на максимуме', () => {
-    let s = edit(turnTo(newGame(), 0), (d) => {
-      d.players[0]!.influence.forest = 6;
-    });
-    s = setResources(s, 0, { ore: 1 });
-    s = place(s, 'cityHall', 1);
-    expect(locationOptions(s)).toContainEqual({ kind: 'cityHall', offer: 0, region: 'forest' });
+    const t = place(
+      setResources(turnTo(newGame(), 0), 0, { gold: 1, compromat: 4 }),
+      'underground',
+      2,
+    );
+    expect(t.players[0]!.bonusVp).toBe(0);
+    expect(res(t, 0).compromat).toBe(4);
   });
 
   it('OQ-6: Подполье позволяет скопировать действие, которое после оплаты копирования невыполнимо', () => {

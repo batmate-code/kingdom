@@ -3,6 +3,7 @@ import blood from './assets/icons/blood.svg';
 import build from './assets/icons/build.svg';
 import cityEntryRaise from './assets/icons/city-entry-raise.svg';
 import cityEntry from './assets/icons/city-entry.svg';
+import compromat from './assets/icons/compromat.svg';
 import gold from './assets/icons/gold.svg';
 import influenceMinus from './assets/icons/influence-minus.svg';
 import influence from './assets/icons/influence.svg';
@@ -18,6 +19,7 @@ const ICONS = {
   gold: { src: gold, title: 'Золото' },
   blood: { src: blood, title: 'Кровь' },
   ore: { src: ore, title: 'Руда' },
+  compromat: { src: compromat, title: 'Компромат' },
   prestige: { src: prestige, title: 'Престиж' },
   vp: { src: vp, title: 'ПО' },
   influence: { src: influence, title: 'Влияние' },
@@ -49,6 +51,7 @@ const WORDS: [RegExp, IconName][] = [
   [/^(зол|золото|золота)$/i, 'gold'],
   [/^(кр|кровь|крови)$/i, 'blood'],
   [/^(руд|руда|руды|руду)$/i, 'ore'],
+  [/^(комп|компромат|компромата)$/i, 'compromat'],
   [/^(вл|влияние|влияния)$/i, 'influence'],
   [/^(престиж|престижа)$/i, 'prestige'],
   [/^(ПО)$/, 'vp'],

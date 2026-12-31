@@ -52,6 +52,7 @@ describe('Таверна, первый слот', () => {
       gold: was.gold + (severance.gold ?? 0),
       blood: was.blood + (severance.blood ?? 0),
       ore: was.ore + (severance.ore ?? 0),
+      compromat: was.compromat,
     });
   });
 
@@ -63,8 +64,6 @@ describe('Таверна, первый слот', () => {
     expect(w).toMatchObject({ character: 'diplomat', profession: 'spy' });
     // Пара ушла из пула, взамен ничего не вернулось.
     expect(s.offer).toEqual({ characters: ['oreMiner'], professions: ['guard'] });
-    // Новый персонаж в этом размещении не сработал (Дипломат дал бы влияние).
-    expect(s.players[0]?.influence.valley).toBe(0);
   });
 
   it('Пустой пул — заменить не на что', () => {
@@ -101,13 +100,13 @@ describe('Палач', () => {
       { type: 'executioner', target: null },
     ]);
     const log: GameEvent[] = [];
-    const gold0 = res(s, 0).gold;
-    const gold1 = res(s, 1).gold;
+    const comp0 = res(s, 0).compromat;
+    const comp1 = res(s, 1).compromat;
     s = act(s, { type: 'executioner', target: 'p1w0' }, log);
     expect(s.workers.find((w) => w.id === 'p1w0')?.position).toEqual({ kind: 'hospital' });
-    // OQ-65: владелец вытесненного и сам Палач получают золото; замка нет.
-    expect(res(s, 1).gold - gold1).toBe(DISPLACEMENT.executionerCompensation);
-    expect(res(s, 0).gold - gold0).toBe(DISPLACEMENT.executionerReward);
+    // П. 122: владелец вытесненного и сам Палач получают компромат; замка нет.
+    expect(res(s, 1).compromat - comp1).toBe(DISPLACEMENT.executionerCompensation);
+    expect(res(s, 0).compromat - comp0).toBe(DISPLACEMENT.executionerReward);
     expect(s.locations.witchCircle.slot2Locked).toBe(false);
     expect(log).toContainEqual(
       expect.objectContaining({ type: 'workerDisplaced', method: 'executioner' }),

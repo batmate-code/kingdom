@@ -56,7 +56,7 @@ export function ResourceToasts() {
         <div
           key={t.id}
           className={styles.toast}
-          style={{ borderLeftColor: PLAYER_COLORS[t.player] }}
+          style={{ ['--c' as string]: PLAYER_COLORS[t.player] }}
         >
           <span className={styles.dot} style={{ background: PLAYER_COLORS[t.player] }}>
             {t.player + 1}

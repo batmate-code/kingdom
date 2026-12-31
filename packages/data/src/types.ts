@@ -15,21 +15,30 @@ export type LocationId =
 export type ProfessionId = 'guard' | 'executioner' | 'architect' | 'aristocrat' | 'spy';
 
 /** Руда на компонентах называется «серебро». */
-export type ResourceId = 'gold' | 'blood' | 'ore';
+export type ResourceId = 'gold' | 'blood' | 'ore' | 'compromat';
 
 export type Resources = Record<ResourceId, number>;
 
 export type BuildingId = 'crypt' | 'abbey' | 'shop';
 
-export type CombatTokenId = 'decoy' | 'thrust' | 'plus2' | 'shield' | 'retreat' | 'reinforce';
+export type CombatTokenId =
+  | 'decoy'
+  | 'thrust'
+  | 'plus2'
+  | 'shield'
+  | 'retreat'
+  | 'reinforce'
+  /** «Знамя» (п. 137) — третий режим Манёвра Власти; отдельного жетона в руке нет. */
+  | 'banner';
 
 export type SlotIndex = 1 | 2;
 
-/** Сколько влияния даёт обмен в Ратуше и сколько руды он стоит. */
-/** Обмен на влияние (Ратуша, Подполье-2): cost → influence влияния. */
-export interface CityHallOffer {
+/** Обмен Канцелярии: cost → gain. */
+export interface ChanceryExchange {
   cost: Partial<Resources>;
-  influence: number;
+  gain: Partial<Resources>;
+  /** Вместо ресурсов — право стройки (п. 131), не больше одного за действие (OQ-83). */
+  build?: true;
 }
 
 /**
@@ -50,29 +59,27 @@ export type SlotAction =
   /** Рынок: один обмен — buyCost золота/крови → ore руды или ore руды → sellGain золота/крови. */
   /** Рынок: buyCost золота/крови в любом соотношении → ore руды; sellGain — продажа руды (null — нет). */
   | { kind: 'market'; ore: number; buyCost: number; sellGain: number | null }
-  /**
-   * Канцелярия, первый слот (OQ-65): до maxActions действий, каждое за goldCost золота: → blood крови,
-   * → oreGain (повторяются) или → право стройки (раз).
-   */
-  | {
-      kind: 'chancery';
-      maxActions: number;
-      goldCost: number;
-      blood: number;
-      oreGain: Partial<Resources>;
-    }
-  /** Канцелярия, второй слот: goldCost золота → право стройки. */
-  | { kind: 'chanceryBuild'; goldCost: number }
+  /** Канцелярия, первый слот (п. 126): до maxActions обменов из exchanges (повторяются). */
+  | { kind: 'chancery'; maxActions: number; exchanges: readonly ChanceryExchange[] }
+  /** Канцелярия, второй слот: cost → право стройки. */
+  | { kind: 'chanceryBuild'; cost: Partial<Resources> }
   /** Подполье: goldCost золота → действие другой локации (кроме Подполья) из регионов scope. */
   | { kind: 'copy'; goldCost: number; scope: readonly RegionId[] }
   /** Комиссариат, первый слот: взять жетон Комиссариата и выбрать регион. */
   | { kind: 'commissariatToken' }
   /** Комиссариат, второй слот: cost → вернуть своего рабочего из госпиталя в запас. */
-  | { kind: 'revive'; cost: Partial<Resources> }
+  /** Вернуть всех своих рабочих из госпиталя, bloodPerWorker крови за каждого (п. 121). */
   /** Таверна, первый слот: заменить пару «персонаж + профессия» на оставшуюся после драфта. */
   | { kind: 'tavernSwap' }
-  /** Обмен на влияние (Ратуша, Подполье-2): один из обменов; 2 влияния можно разделить на два региона. */
-  | { kind: 'cityHall'; offers: readonly CityHallOffer[] };
+  /** Подполье-2 (п. 126): cost → vp ПО. */
+  | { kind: 'buyVp'; cost: Partial<Resources>; vp: number }
+  /**
+   * Ратуша-2 (п. 136): после того как все спасовали, рабочий отсюда может перейти в другую локацию
+   * и сделать действие слота. При размещении действия нет.
+   */
+  | { kind: 'transfer' }
+  /** Ратуша-1 (п. 136): вернуть в руку до max своих сброшенных жетонов боя. */
+  | { kind: 'recallTokens'; max: number };
 
 export interface RegionDef {
   id: RegionId;
@@ -99,15 +106,6 @@ export interface ProfessionDef {
   freeCityEntry: boolean;
   /** Эффект профессии для подсказок интерфейса (по таблице профессий в rules.md). */
   text: string;
-}
-
-export interface TrackDef {
-  region: RegionId;
-  max: number;
-  /** Отметки, за которые в конце игры дают по 1 ПО. */
-  vpMarks: readonly number[];
-  /** На каком влиянии вход в Город дорожает (один раз за регион); null — не дорожает. */
-  cityEntryRaiseAt: number | null;
 }
 
 export interface BuildingDef {
@@ -140,7 +138,8 @@ export interface CombatTokenDef {
   text: string;
 }
 
-export type CharacterId =
+/** Прежняя колода; те же id — у артов. */
+export type ClassicCharacterId =
   | 'scavenger'
   | 'snitch'
   | 'bloodsucker'
@@ -176,6 +175,48 @@ export type CharacterId =
   | 'shapeshifter'
   | 'contractor';
 
+/** Колода со стажем (п. 139). */
+export type SeniorityCharacterId =
+  | 'lamplighter'
+  | 'hypocrite2'
+  | 'bloodsucker2'
+  | 'guardsman'
+  | 'treasurer2'
+  | 'confessor'
+  | 'veteran'
+  | 'gatekeeper'
+  | 'moneylender'
+  | 'pickpocket2'
+  | 'oreMiner2'
+  | 'troublemaker2'
+  | 'barber'
+  | 'mason2'
+  | 'mentor'
+  | 'contractor2'
+  | 'oreBaron2'
+  | 'shapeshifter2'
+  | 'bonesetter'
+  | 'extortionist'
+  | 'chronicler2'
+  | 'armsmith'
+  | 'stargazer'
+  | 'saboteur2'
+  | 'armorer2'
+  | 'slanderer'
+  | 'messenger'
+  | 'gravedigger2'
+  | 'officer2'
+  | 'renegade2';
+
+export type CharacterId = ClassicCharacterId | SeniorityCharacterId;
+
+/** Эффект стажа: keep — стаж лежит на карте, burn — сбрасывается ради разового эффекта. */
+export interface SeniorityLine {
+  kind: 'keep' | 'burn';
+  count: number;
+  text: string;
+}
+
 export interface CharacterDef {
   id: CharacterId;
   name: string;
@@ -183,6 +224,10 @@ export interface CharacterDef {
   upkeep: number;
   /** Текст эффекта с карты (для интерфейса). */
   text: string;
+  /** Чей арт на карте, если не свой. */
+  art?: ClassicCharacterId;
+  /** Эффекты стажа (колода со стажем). */
+  seniority?: readonly SeniorityLine[];
 }
 
 export interface UpkeepTier {

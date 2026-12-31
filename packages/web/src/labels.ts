@@ -16,3 +16,9 @@ export function seatLabel(seat: string | undefined): string {
   if (seat === undefined || seat === 'human' || seat === 'remote') return '';
   return seat === 'guest' ? ' · гость' : ' · бот';
 }
+
+/** Закрытый жетон Правителя рядом с его силой: «+?», а подсмотревшему Фонарщиком — число (п. 139). */
+export function hiddenMark(hidden: number | null | undefined): string {
+  if (hidden === undefined) return '';
+  return hidden === null ? '+?' : `+${hidden}`;
+}

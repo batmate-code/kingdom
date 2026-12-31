@@ -1,9 +1,9 @@
 /** Аудит этапа 3: дополнительные сценарии по пунктам правил («Бой», «Профессии», «Здания»). */
-import type { CombatTokenId, LocationId, RegionId } from '@vampire/data';
+import { type CombatTokenId, type LocationId, type RegionId } from '@vampire/data';
 import { describe, expect, it } from 'vitest';
 import { getLegalActions } from './engine';
 import type { Action, GameEvent, GameState, Position } from './types';
-import { act, edit, moveWorker, newGame, setWorker } from './testing';
+import { act, edit, moveWorker, newGame, setWorker, firstPlaceVp } from './testing';
 
 const at = (location: LocationId, slot: 1 | 2 = 1): Position => ({ kind: 'slot', location, slot });
 
@@ -41,7 +41,7 @@ describe('Аудит этапа 3 (Бой)', () => {
     const log: GameEvent[] = [];
     fight(duel(), {}, log);
     expect(combatIn(log, 'forest')?.winner).toBeNull();
-    expect(log.some((e) => e.type === 'influenceChanged')).toBe(false);
+    expect(log.some((e) => e.type === 'vpGained')).toBe(false);
   });
 
   it('Бой, п. 115: при равной силе без жетонов число рабочих не важно — победителя нет', () => {
@@ -103,9 +103,6 @@ describe('Аудит этапа 3 (Бой)', () => {
     while (s.pending?.kind === 'placement') s = act(s, { type: 'pass' });
     s = act(s, { type: 'combatToken', token: 'retreat' }); // p0
     s = act(s, { type: 'combatToken', token: 'decoy' }); // p1
-    // p1 победил в Лесу: награда — влияние (у него хватает золота и на Склеп). Автор 30.11:
-    // награда победителя — раньше отступления.
-    s = act(s, { type: 'combatReward', choice: 'influence' });
     s = act(s, { type: 'retreat', to: 'valley' });
     expect(s.pending).toEqual({ kind: 'combatToken', player: 0, region: 'valley' });
     expect(getLegalActions(s).some((a) => a.type === 'combatToken' && a.token === 'retreat')).toBe(
@@ -113,15 +110,18 @@ describe('Аудит этапа 3 (Бой)', () => {
     );
   });
 
-  it('Бой, награда: победитель получает +1 влияние и ещё +1 на выбор', () => {
+  it('Бой, награда (п. 133): 1-е место на уровне 1 — 2 крови, 2-е место в Лесу — 1 кровь', () => {
     let s = edit(duel(), (d) => {
       d.firstPlayer = 0;
     });
     while (s.pending?.kind === 'placement') s = act(s, { type: 'pass' });
     s = act(s, { type: 'combatToken', token: 'plus2' }); // p0
     s = act(s, { type: 'combatToken', token: 'decoy' }); // p1
-    s = act(s, { type: 'combatReward', choice: 'influence' });
-    expect(s.players[0]?.influence.forest).toBe(2);
-    expect(s.players[1]?.influence.forest).toBe(0);
+    expect(s.players[0]?.bonusVp).toBe(firstPlaceVp(1));
+    // Права стройки за бой нет (п. 129) — награды выдаются сами.
+    expect(s.pending?.kind).not.toBe('build');
+    expect(s.players[0]?.resources.blood).toBe(duel().players[0]!.resources.blood + 2);
+    expect(s.players[1]?.resources.blood).toBe(duel().players[1]!.resources.blood + 1);
+    expect(s.players[1]?.bonusVp).toBe(0);
   });
 });

@@ -3,7 +3,6 @@ import { busyWorkerIds, getWorker, workersAt } from './board';
 import type { Ctx } from './context';
 import { changeResources } from './economy';
 import { displaceWorker } from './placement';
-import { curfew } from './ruler';
 import type { GameState, PlayerId, Worker } from './types';
 
 /**
@@ -11,7 +10,7 @@ import type { GameState, PlayerId, Worker } from './types';
  * того же региона; совпадение профессии не нужно, Стража вытеснить нельзя.
  * Цели — рабочие первых слотов (OQ-15: вторые слоты — переключатель).
  */
-function isGuard(w: Worker): boolean {
+export function isGuard(w: Worker): boolean {
   return w.profession !== null && PROFESSIONS[w.profession].immuneToDisplacement;
 }
 
@@ -24,8 +23,7 @@ export function executionerTargets(state: GameState, player: PlayerId, workerId:
   const busy = busyWorkerIds(state);
   return state.workers
     .filter((w) => {
-      // «Комендантский час» — вытеснять нельзя, и Палачом тоже.
-      if (curfew(state) || w.owner === player || w.position.kind !== 'slot') return false;
+      if (w.owner === player || w.position.kind !== 'slot') return false;
       if (w.position.location === here || LOCATIONS[w.position.location].region !== region) {
         return false;
       }
@@ -60,8 +58,8 @@ export function applyExecutioner(
     displaceWorker(c, by, w, location, 'executioner');
     displaced = true;
   }
-  // Автор 23.11: Палач сам получает награду за вытеснение (OQ-65: золото).
-  if (displaced) {
-    changeResources(c, player, { gold: DISPLACEMENT.executionerReward }, 'executioner');
+  // Автор 23.11: Палач сам получает компромат за вытеснение (п. 122).
+  if (displaced && DISPLACEMENT.executionerReward > 0) {
+    changeResources(c, player, { compromat: DISPLACEMENT.executionerReward }, 'executioner');
   }
 }

@@ -1,3 +1,4 @@
+import { freeHand } from './arsenal';
 import { characterDeck } from './config';
 import {
   BUILDING_ORDER,
@@ -6,12 +7,15 @@ import {
   PRESTIGE_TRACK,
   PROFESSION_ORDER,
   SLOT_CAPACITY,
+  DEAL_SLOT_CAPACITY,
+  GRID_SIZE,
+  PART_ORDER,
+  FACTIONS,
   COMBAT_TOKEN_ORDER,
   DRAFT_BY_PLAYERS,
   GAME,
   LOCATION_ORDER,
   REGION_ORDER,
-  TRACKS,
   type CharacterId,
   type ResourceId,
   COMBAT_TOKENS,
@@ -19,7 +23,7 @@ import {
 import { workersAt } from './board';
 import type { GameState } from './types';
 
-const RESOURCES: readonly ResourceId[] = ['gold', 'blood', 'ore'];
+const RESOURCES: readonly ResourceId[] = ['gold', 'blood', 'ore', 'compromat'];
 
 /** Возвращает список нарушений инвариантов (пустой — всё в порядке). */
 export function findInvariantViolations(state: GameState): string[] {
@@ -28,12 +32,6 @@ export function findInvariantViolations(state: GameState): string[] {
     for (const r of RESOURCES) {
       const v = p.resources[r];
       if (!Number.isInteger(v) || v < 0) errors.push(`игрок ${i}: ресурс ${r} = ${v}`);
-    }
-    for (const region of REGION_ORDER) {
-      const v = p.influence[region];
-      if (!Number.isInteger(v) || v < 0 || v > TRACKS[region].max) {
-        errors.push(`игрок ${i}: влияние ${region} = ${v}`);
-      }
     }
     // Жетоны боя: каждый из набора либо в руке, либо в сбросе.
     for (const t of COMBAT_TOKEN_ORDER) {
@@ -60,7 +58,9 @@ export function findInvariantViolations(state: GameState): string[] {
       errors.push(`${loc}: лишний рабочий в слоте 1`);
     }
     const slot2 = workersAt(state, loc, 2).length;
-    if (slot2 > SLOT_CAPACITY.second) errors.push(`${loc}: больше одного рабочего в слоте 2`);
+    // «Сделка» Торговцев ставит второго рабочего в занятый слот (п. 137).
+    const max2 = state.config.rules.factions ? DEAL_SLOT_CAPACITY : SLOT_CAPACITY.second;
+    if (slot2 > max2) errors.push(`${loc}: больше одного рабочего в слоте 2`);
     // В закрытый второй слот встаёт только Ночной охотник. На шаге содержания его персонажа могут
     // сбросить, а рабочий ещё стоит в слоте, поэтому на всей фазе содержания проверка не делается
     // (новых размещений там нет — ошибка движка в этой фазе сюда не попадёт).
@@ -69,14 +69,15 @@ export function findInvariantViolations(state: GameState): string[] {
       errors.push(`${loc}: рабочий в закрытом слоте 2`);
     }
   }
-  // Здания: не больше 3 одного типа у игрока, один дом на участок.
+  // Здания: не больше 3 одного типа у игрока (с `factions` — без лимита, п. 152), один дом на участок.
   state.players.forEach((p, i) => {
     if (!Number.isInteger(p.prestige) || p.prestige < 0 || p.prestige > PRESTIGE_TRACK.max) {
       errors.push(`игрок ${i}: престиж ${p.prestige}`);
     }
     for (const type of BUILDING_ORDER) {
       const n = state.buildings.filter((b) => b.owner === i && b.type === type).length;
-      if (n > MAX_BUILDINGS_PER_TYPE) errors.push(`игрок ${i}: зданий ${type} ${n}`);
+      if (!state.config.rules.factions && n > MAX_BUILDINGS_PER_TYPE)
+        errors.push(`игрок ${i}: зданий ${type} ${n}`);
     }
   });
   const plots = state.buildings.map((b) => b.plot);
@@ -84,6 +85,39 @@ export function findInvariantViolations(state: GameState): string[] {
   for (const b of state.buildings) {
     const plot = PLOTS.find((p) => p.id === b.plot);
     if (plot?.region !== b.region) errors.push(`участок ${b.plot} не в ${b.region}`);
+  }
+  // Детали (п. 137): каждая пустая клетка — деталь в недостройке, в здании или сгоревшая.
+  state.players.forEach((p, i) => {
+    const f = p.faction;
+    if (!f || state.pending?.kind === 'takePart') return;
+    const out =
+      state.sites.filter((s) => s.owner === i).length +
+      state.buildings.filter((b) => b.owner === i).length * 2 +
+      f.burned;
+    const empty = f.grid.filter((x) => x === null).length;
+    if (f.grid.length !== GRID_SIZE ** 2 || empty !== out) {
+      errors.push(`игрок ${i}: пустых клеток ${empty}, деталей вышло ${out}`);
+    }
+    for (const part of PART_ORDER) {
+      if (f.grid.filter((x) => x === part).length > FACTIONS[f.id].parts[part]) {
+        errors.push(`игрок ${i}: лишние детали ${part}`);
+      }
+    }
+    const cells = f.upgrades.flatMap((u) => u.cells);
+    if (new Set(cells).size !== cells.length || cells.some((x) => f.grid[x] !== null)) {
+      errors.push(`игрок ${i}: клетки созвездий пересекаются или не пусты`);
+    }
+  });
+  if (state.sites.some((s) => plots.includes(s.plot))) errors.push('недостройка под зданием');
+  // «Залог» (п. 148): заложенный участок — только хозяина, один жетон — под одной деталью.
+  for (const s of state.sites) {
+    if (s.pledge === undefined) continue;
+    if (state.sites.some((o) => o !== s && o.plot === s.plot)) {
+      errors.push(`${s.plot}: чужая деталь на заложенном участке`);
+    }
+    if (Object.values(freeHand(state, s.owner)).some((n) => n < 0)) {
+      errors.push(`игрок ${s.owner}: заложен жетон, которого нет в руке`);
+    }
   }
   if (state.combat !== null && state.phase !== 'combat') errors.push('бой идёт вне фазы боёв');
   if (state.lair.stash < 0) errors.push('копилка Логова отрицательна');

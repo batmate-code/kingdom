@@ -64,16 +64,22 @@ export const SLOT_CAPACITY = { first: 1, second: 1, firstWithInfiltrator: 2 } as
 
 /** Числа локаций (OQ-65). */
 export const LOCATION_PARAMS = {
-  /** Рынок, 2-й слот: золото. */
-  marketGold: 2,
-  /** Канцелярия, 1-й слот: число действий, цена каждого в золоте, кровь за обмен, награда рудой. */
+  /** Рынок, 2-й слот: компромат (п. 126). */
+  marketCompromat: 2,
+  /** Канцелярия, 1-й слот (п. 126): до 2 обменов, повторять можно. */
   chanceryActions: 2,
-  chanceryActionGold: 2,
-  chanceryBlood: 4,
-  chanceryOreGain: { ore: 1, gold: 1 },
-  /** Подполье, 2-й слот: пары [золото, влияние]. */
-  undergroundOffers: [
-    [2, 1],
-    [6, 2],
+  chanceryExchanges: [
+    { cost: { compromat: 1 }, gain: { gold: 3 } },
+    { cost: { compromat: 1 }, gain: { blood: 3 } },
+    // п. 129: обмена 2 компромата → 3 руды больше нет (руда копилась без дела).
+    { cost: { compromat: 2 }, gain: {}, build: true }, // п. 131; п. 134: 2 компромата
   ],
+  /** Канцелярия, 2-й слот: цена права стройки (п. 126). */
+  chanceryBuildCost: { compromat: 2 }, // п. 134: было 1
+  /** Подполье, 2-й слот: компромат → ПО, единственная «лавка очков» (п. 126). */
+  undergroundVp: { cost: { compromat: 5 }, vp: 1 },
+  /** Комиссариат, 2-й слот: руда → ПО (п. 132; было — возврат из госпиталя). */
+  commissariatVp: { cost: { ore: 4 }, vp: 1 },
+  /** Ратуша, 1-й слот: сколько сброшенных жетонов боя можно вернуть в руку (пп. 126, 136). */
+  recallTokens: 2,
 } as const;

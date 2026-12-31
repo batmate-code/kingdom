@@ -1,4 +1,5 @@
 import {
+  freeHand,
   determinize,
   getLegalActions,
   getObservation,
@@ -12,10 +13,10 @@ import { ActionBar } from './ActionBar';
 import { BoardSvg, type BoardLastMove } from './board/BoardSvg';
 import { CombatModal } from './CombatModal';
 import { DraftModal } from './DraftModal';
-import { RoundModal } from './RoundModal';
+import { FactionModal, RoundModal } from './RoundModal';
 import { PlayersPanel } from './SidePanel';
 import { TurnToast } from './TurnToast';
-import { screenView, targetHint, type RemoteSeat } from './view';
+import { factionIntro, screenView, targetHint, type RemoteSeat } from './view';
 
 /**
  * Проверки экрана партии без браузера (для тестов): экран рисуется теми же компонентами, что
@@ -39,6 +40,7 @@ export function renderScreen(
   const view = screenView(state, SEATS, selected, focus, remote);
   const { viewer, obs, legal, slots, plots, barLegal, strengths, drafting } = view;
   const noop = () => undefined;
+  const intro = factionIntro(state, viewer);
   const targets =
     Object.keys(slots).length + Object.keys(plots).length > 0
       ? { slots, plots, hint: (a: Action[]) => targetHint(state, viewer, a), onPick: noop }
@@ -64,6 +66,9 @@ export function renderScreen(
           viewer={viewer}
           pendingPlayer={state.pending?.player ?? null}
         />
+      )}
+      {intro && (
+        <FactionModal faction={intro} settings={state.config.factionSettings} onClose={noop} />
       )}
       <RoundModal
         state={state}
@@ -105,7 +110,8 @@ export function renderScreen(
       if (a.type === 'combatToken') {
         if (
           state.pending?.kind !== 'combatToken' ||
-          !(obs.players[viewer]?.combatTokens.hand[a.token] ?? 0)
+          // «Знамя» (п. 137) — режим Манёвра.
+          !freeHand(obs, viewer)[a.token === 'banner' ? 'retreat' : a.token]
         )
           throw new Error(`жетон боя не показан: ${actionKey(a)}`);
         continue;

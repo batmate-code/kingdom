@@ -11,6 +11,7 @@ import {
 import { distinctWorkers } from './board';
 import type { Ctx } from './context';
 import { changeResources } from './economy';
+import { dropSeniority } from './factions';
 import { randomInt } from './rng';
 import type { DraftPick, GameState, PlayerId, Task, UpgradeChoice } from './types';
 
@@ -154,6 +155,7 @@ export function applyUpgrade(c: Ctx, player: PlayerId, choice: UpgradeChoice): v
   if (worker.character !== null && worker.profession !== null) {
     discardPair(c, player, worker.character, worker.profession, 'replaced');
   }
+  dropSeniority(c, worker);
   worker.character = character;
   // Жетоны Наёмника уходят вместе с прежним персонажем.
   delete worker.garrison;

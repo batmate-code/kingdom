@@ -1,4 +1,4 @@
-import { PRESTIGE_TRACK } from '@vampire/data';
+import { BUILDINGS, PRESTIGE_TRACK, PROSPERITY } from '@vampire/data';
 /** Этап 4: здания, участки, престиж, подсчёт (rules.md, «Здания и участки», «Конец игры»). */
 import type { BuildingId, RegionId } from '@vampire/data';
 import { describe, expect, it } from 'vitest';
@@ -50,10 +50,10 @@ const at = (location: Extract<Position, { kind: 'slot' }>['location'], slot: 1 |
   ({ kind: 'slot', location, slot }) as const;
 
 describe('Право стройки Канцелярии', () => {
-  it('Первый слот (автор 23.11): 2 золота → право стройки в любом регионе на любом свободном участке', () => {
-    let s = place(start({ gold: 5 }), 'chancery', 1);
+  it('Второй слот (п. 126, п. 134): 2 компромата → право стройки в любом регионе на любом свободном участке', () => {
+    let s = place(start({ gold: 3, compromat: 2 }), 'chancery', 2);
     s = choose(s, { kind: 'buildRight' });
-    expect(res(s, 0).gold).toBe(2); // 5 − вход 1 − право 2
+    expect(res(s, 0)).toMatchObject({ gold: 2, compromat: 0 }); // 3 − вход 1
     expect(s.pending).toEqual({ kind: 'build', player: 0, source: { kind: 'chancery' } });
     const choices = buildChoices(s);
     // После входа (1) золота 2: только Склеп — на одиночных участках Леса и Долины (3 + 3)
@@ -67,22 +67,11 @@ describe('Право стройки Канцелярии', () => {
     ]);
     expect(res(s, 0).gold).toBe(0);
     expect(s.players[0]?.prestige).toBe(1);
-  });
-
-  it('Второй слот (автор 29.11): право стройки бесплатно', () => {
-    let s = place(start({ gold: 6 }), 'chancery', 2);
-    expect(getLegalActions(s)).toContainEqual({
-      type: 'locationAction',
-      choice: { kind: 'buildRight' },
-    });
-    const gold = res(s, 0).gold;
-    s = choose(s, { kind: 'buildRight' });
-    expect(res(s, 0).gold).toBe(gold);
-    expect(s.pending?.kind).toBe('build');
+    expect(s.prosperity.valley).toBe(PROSPERITY.perBuilding); // п. 126
   });
 
   it('От права можно отказаться', () => {
-    let s = place(start({ gold: 8 }), 'chancery', 1);
+    let s = place(start({ gold: 8, compromat: 2 }), 'chancery', 2);
     s = choose(s, { kind: 'buildRight' });
     s = act(s, { type: 'build', choice: null });
     expect(s.buildings).toEqual([]);
@@ -90,26 +79,34 @@ describe('Право стройки Канцелярии', () => {
   });
 
   it('OQ-29 (автор): право стройки не предлагается, если строить не на что; с переключателем — сгорает', () => {
-    const s = place(start({ gold: 3 }), 'chancery', 1);
+    const s = place(start({ gold: 1, compromat: 2 }), 'chancery', 2);
     expect(getLegalActions(s)).not.toContainEqual({
       type: 'locationAction',
       choice: { kind: 'buildRight' },
     });
     let t = setResources(turnTo(newGame({ rules: { buildRightWithoutOptions: true } }), 0), 0, {
-      gold: 3,
+      gold: 1,
+      compromat: 2,
     });
-    t = choose(place(t, 'chancery', 1), { kind: 'buildRight' });
+    const log: GameEvent[] = [];
+    t = act(
+      place(t, 'chancery', 2),
+      { type: 'locationAction', choice: { kind: 'buildRight' } },
+      log,
+    );
     expect(t.pending?.kind).toBe('placement');
-    expect(res(t, 0).gold).toBe(0);
+    // п. 134: сгоревшее право видно в журнале
+    expect(log).toContainEqual({ type: 'buildSkipped', player: 0, source: 'chancery' });
+    expect(res(t, 0).compromat).toBe(0);
   });
 });
 
 describe('Участки и ограничения', () => {
   it('Двойной участок: доплата +2 золота в Лесу и Долине, в Городе бесплатно (автор 23.11)', () => {
-    let s = place(start({ gold: 22, ore: 5 }), 'chancery', 1);
+    let s = place(start({ gold: 22, ore: 5, compromat: 2 }), 'chancery', 2);
     s = choose(s, { kind: 'buildRight' });
     s = build(s, { building: 'crypt', region: 'forest', plot: 'forest-mine-lair' });
-    expect(res(s, 0)).toMatchObject({ gold: 20 - 1 - 2 - 2, ore: 5 });
+    expect(res(s, 0)).toMatchObject({ gold: 22 - 1 - 2 - 2, ore: 5 });
     s = withChanceryRight(turnTo(s, 0));
     const before = res(s, 0);
     s = build(s, { building: 'crypt', region: 'city', plot: 'city-underground-chancery' });
@@ -117,12 +114,12 @@ describe('Участки и ограничения', () => {
   });
 
   it('Занятый участок не предлагается', () => {
-    let s = withBuilding(start({ gold: 12 }), 'abbey', 1, 'forest', 'forest-mine');
-    s = choose(place(s, 'chancery', 1), { kind: 'buildRight' });
+    let s = withBuilding(start({ gold: 12, compromat: 2 }), 'abbey', 1, 'forest', 'forest-mine');
+    s = choose(place(s, 'chancery', 2), { kind: 'buildRight' });
     expect(buildChoices(s).some((c) => c.plot === 'forest-mine')).toBe(false);
   });
 
-  it('Престиж по номеру здания типа: Склеп 1 → 3 → 8; четвёртый Склеп не предлагается', () => {
+  it('Престиж по номеру здания типа: Склеп 1 → 3 → 5 (п. 134); четвёртый Склеп не предлагается', () => {
     let s = start({ gold: 30 });
     const log: GameEvent[] = [];
     const plots = ['forest-mine', 'forest-lair', 'valley-mass'];
@@ -131,7 +128,7 @@ describe('Участки и ограничения', () => {
       const region = plot.split('-')[0] as RegionId;
       s = build(s, { building: 'crypt', region, plot }, log);
     }
-    expect(s.players[0]?.prestige).toBe(1 + 3 + 8);
+    expect(s.players[0]?.prestige).toBe(BUILDINGS.crypt.prestige.reduce((a, b) => a + b, 0));
     s = withChanceryRight(s);
     expect(buildChoices(s).some((c) => c.building === 'crypt')).toBe(false);
   });
@@ -149,47 +146,6 @@ describe('Участки и ограничения', () => {
     }
     expect(s.players[0]?.prestige).toBe(4 + 5 + 2);
     expect(res(s, 0)).toMatchObject({ gold: 30 - 4 - 3 - 3, ore: 5 - 2 });
-  });
-});
-
-describe('Награда за бой: право стройки', () => {
-  /** p0 побеждает в Лесу (Шпион). */
-  const winForest = (gold: number) => {
-    let s = newGame();
-    s = setWorker(s, 'p0w0', { profession: 'spy' });
-    s = moveWorker(s, 'p0w0', at('mine'));
-    s = moveWorker(s, 'p1w0', at('witchCircle'));
-    s = setResources(s, 0, { gold });
-    while (s.pending && s.pending.kind !== 'combatReward') {
-      s = act(
-        s,
-        s.pending.kind === 'placement' ? { type: 'pass' } : (getLegalActions(s)[0] as Action),
-      );
-    }
-    return s;
-  };
-
-  it('Вместо +1 влияния — постройка сразу в этом регионе по полной цене', () => {
-    let s = winForest(4);
-    expect(getLegalActions(s)).toEqual([
-      { type: 'combatReward', choice: 'influence' },
-      { type: 'combatReward', choice: 'build' },
-    ]);
-    s = act(s, { type: 'combatReward', choice: 'build' });
-    expect(s.pending).toEqual({
-      kind: 'build',
-      player: 0,
-      source: { kind: 'reward', region: 'forest' },
-    });
-    expect(buildChoices(s).every((c) => c.region === 'forest')).toBe(true);
-    s = build(s, { building: 'abbey', region: 'forest', plot: 'forest-lair' });
-    expect(s.players[0]?.influence.forest).toBe(1);
-  });
-
-  it('Если строить не на что, стройку не предлагают', () => {
-    const s = winForest(0);
-    // Награда из одного варианта принимается сама — до награды дело не доходит.
-    expect(s.pending?.kind).not.toBe('combatReward');
   });
 });
 
@@ -263,19 +219,12 @@ describe('Аббатство и Лавка', () => {
 });
 
 describe('Конец игры и подсчёт', () => {
-  it('ПО = отметки престижа + отметки влияния + жетоны первенства', () => {
+  it('ПО = отметки престижа + ПО за бои и Подполье (п. 126)', () => {
     const s = edit(newGame(), (d) => {
       d.players[0]!.prestige = 10; // отметки 3, 6, 10
-      d.players[0]!.influence = { forest: 6, valley: 3, city: 5 }; // 2 + 1 + 2
-      d.firstToMax.forest = 0;
+      d.players[0]!.bonusVp = 2;
     });
-    expect(getScores(s)[0]).toMatchObject({
-      vp: 3 + 5 + 1,
-      prestigeVp: 3,
-      influenceVp: 5,
-      firstVp: 1,
-      rank: 1,
-    });
+    expect(getScores(s)[0]).toMatchObject({ vp: 3 + 2, prestigeVp: 3, bonusVp: 2, rank: 1 });
   });
 
   it('Тай-брейк: ПО → престиж; иначе ничья', () => {
@@ -362,10 +311,10 @@ describe('Крайние случаи стройки и подсчёта', () =>
   });
 
   it('Две постройки подряд: занятый первой участок второй не предлагается', () => {
-    let s = setWorker(start({ gold: 12, ore: 1 }), 'p0w0', {
+    let s = setWorker(start({ gold: 12, ore: 1, compromat: 2 }), 'p0w0', {
       profession: 'architect',
     });
-    s = place(s, 'chancery', 1, { workerId: 'p0w0' });
+    s = place(s, 'chancery', 2, { workerId: 'p0w0' });
     s = choose(s, { kind: 'buildRight' });
     s = build(s, { building: 'crypt', region: 'city', plot: 'city-chancery-cityHall' });
     // Затем Архитектор: этот участок у Канцелярии уже занят.

@@ -10,6 +10,8 @@ import {
 } from '@vampire/data';
 import { combatTokensRefreshAfter, refreshCombatTokens } from './combat';
 import type { Ctx } from './context';
+import { clearAlchemy } from './economy';
+import { accrueSeniority } from './factions';
 import { clearOffer, dealDraft } from './draft';
 import { canTakePlacementTurn } from './placement';
 import { awardCharacterPrestige } from './prestige';
@@ -47,7 +49,10 @@ export function startRound(c: Ctx): void {
   }
 
   dealRuler(c);
-  for (const p of d.players) p.passed = false;
+  for (const p of d.players) {
+    p.passed = false;
+    if (p.faction) p.faction.tokenUsed = false;
+  }
   d.placementCurrent = d.firstPlayer;
   d.tasks.unshift(...dealDraft(c), { t: 'placementTurn', first: true });
 }
@@ -59,7 +64,7 @@ export function startRound(c: Ctx): void {
 export function placementTurn(c: Ctx, first: boolean): void {
   const d = c.draft;
   d.phase = 'placement';
-  d.alchemy = null;
+  clearAlchemy(c);
   const n = d.players.length;
   const start = first ? d.placementCurrent : d.placementCurrent + 1;
   if (!turnOrderFrom(d, start).some((p) => canTakePlacementTurn(d, p))) {
@@ -99,6 +104,7 @@ function startCombats(c: Ctx): void {
   d.phase = 'combat';
   d.combatWinners = {};
   d.tasks.unshift(
+    { t: 'transfers' }, // п. 136: переходы из Ратуши до Шпионов
     { t: 'spyMoves' },
     ...REGION_ORDER.map((region) => ({ t: 'combat' as const, region })),
     { t: 'startUpkeep' },
@@ -111,24 +117,28 @@ function startCombats(c: Ctx): void {
  */
 export function finishRound(c: Ctx): void {
   const d = c.draft;
-  for (const w of d.workers) w.position = { kind: 'reserve' };
+  accrueSeniority(c);
+  for (const w of d.workers) {
+    w.position = { kind: 'reserve' };
+    delete w.transfer;
+  }
   for (const loc of LOCATION_ORDER) d.locations[loc].slot2Locked = false;
   d.powerTokens = [];
-  d.alchemy = null;
+  clearAlchemy(c);
   d.commissariat = null;
   // Эксперимент «Арсенал»: в режиме buy бесплатного возврата нет, кроме выдачи tokenGrant.
   const free =
     d.config.rules.tokenRefresh === 'cycle'
       ? combatTokensRefreshAfter(d.round)
       : d.config.rules.tokenGrant === 'half' && grantAfter(d.round);
-  if (free) refreshCombatTokens(c);
+  // «Перемирие» (п. 120): все жетоны боя бесплатно возвращаются в руку.
+  if (free || d.ruler?.decree === 'truce') refreshCombatTokens(c);
   clearOffer(c);
   if (!d.lair.slot2Taken) d.lair.stash += LAIR_STASH_PER_ROUND;
   d.lair.slot2Taken = false;
   c.events.push({ type: 'roundEnded', round: d.round });
   // Прирост Правителя в конце раунда (п. 91); дошёл до порога — партия окончена.
-  // «Смута»: в этот раунд очка Правителю нет (OQ-68).
-  if (d.ruler?.decree !== 'unrest') addRulerVp(c, RULER.vpPerRound, 'round');
+  addRulerVp(c, RULER.vpPerRound, 'round');
   if (d.ruler?.won) return;
 
   if (d.round >= d.config.rounds) {

@@ -1,5 +1,4 @@
-import { CHARACTER_ORDER } from '@vampire/data';
-import { CHARACTERS, PROFESSION_ORDER, type CharacterId } from '@vampire/data';
+import { CHARACTER_ORDER, PROFESSION_ORDER, type CharacterId } from '@vampire/data';
 import { describe, expect, it } from 'vitest';
 import { createGame, getLegalActions, getObservation } from './engine';
 import type { Action, GameEvent, GameState } from './types';
@@ -43,7 +42,7 @@ describe('Подготовка: выкладка драфта', () => {
     const s = createGame({ playerCount: 3 }, 4);
     expect(s.offer.characters).toHaveLength(5);
     expect(s.offer.professions).toEqual([...PROFESSION_ORDER]);
-    expect(s.deck).toHaveLength(Object.keys(CHARACTERS).length - 5);
+    expect(s.deck).toHaveLength(CHARACTER_ORDER.length - 5);
     expect(s.phase).toBe('draft');
   });
 
@@ -158,7 +157,8 @@ describe('Улучшение', () => {
   it('Отступные по таблице: 0 → 1 руда, 1 → 2 золота, 2 → 1 золото, 3 → ничего', () => {
     const severance = (character: CharacterId) => {
       const others: CharacterId[] = ['storekeeper', 'officer', 'oreMiner', 'diplomat', 'patron'];
-      let s = setOffer(createGame({ rules: { draftStart: 'first' } }, 2), [
+      const rules = { draftStart: 'first', disabledCharacters: false } as const;
+      let s = setOffer(createGame({ rules }, 2), [
         character,
         ...others.filter((c) => c !== character).slice(0, 4),
       ]);

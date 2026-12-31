@@ -170,6 +170,8 @@ export interface SimulationOptions {
   bots: string[];
   baseSeed: number;
   rules?: GameConfigInput['rules'];
+  /** Числа варианта `factions`. */
+  factionSettings?: Partial<GameConfigInput['factionSettings']>;
   /** Колода персонажей (прогоны баланса); по умолчанию — все. */
   characterPool?: GameConfigInput['characterPool'];
   /** Проверка инвариантов после каждого хода (медленно). */
@@ -206,6 +208,7 @@ export function runSimulation(opts: SimulationOptions): {
     playerCount: opts.bots.length,
     checkInvariants: opts.checkEveryAction ?? false,
     ...(opts.rules ? { rules: opts.rules } : {}),
+    ...(opts.factionSettings ? { factionSettings: opts.factionSettings } : {}),
     ...(opts.characterPool ? { characterPool: opts.characterPool } : {}),
   };
   const results: GameResult[] = [];

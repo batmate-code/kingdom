@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { Icon } from './Icon';
 import { seatLabel } from './labels';
 import { PLAYER_COLORS } from './players';
+import { PlayerFace } from './RoundModal';
 import round from './RoundModal.module.css';
 import styles from './GameOverModal.module.css';
 
@@ -98,12 +99,10 @@ export function GameOverModal({
               <li
                 key={s.player}
                 className={`${round.row} ${s.rank === 1 ? styles.winner : ''}`}
-                style={{ borderLeftColor: color }}
+                style={{ ['--c' as string]: color }}
               >
                 <span className={round.place}>{s.rank === 1 ? '♛' : s.rank}</span>
-                <span className={round.dot} style={{ background: color }}>
-                  {s.player + 1}
-                </span>
+                <PlayerFace player={s.player} faction={state.players[s.player]?.faction?.id} />
                 <span className={round.name}>
                   {playerName(s.player)}
                   <span className={round.seat}>
@@ -111,12 +110,11 @@ export function GameOverModal({
                   </span>
                 </span>
                 <span className={round.breakdown} title="Из чего сложились очки">
-                  престиж {s.prestigeVp} · влияние {s.influenceVp}
-                  {s.firstVp > 0 ? ` · первенство ${s.firstVp}` : ''}
+                  престиж {s.prestigeVp} · бои и Подполье {s.bonusVp}
                   {s.presenceVp > 0 ? ` · присутствие Правителя ${s.presenceVp}` : ''}
                 </span>
                 <span className={round.same} title="Престиж на треке (первый тай-брейк)">
-                  {s.prestige} престижа
+                  {s.prestige} <Icon name="prestige" size={18} />
                 </span>
                 <span className={round.vp}>
                   {s.vp} <Icon name="vp" size={28} />
@@ -126,10 +124,10 @@ export function GameOverModal({
           })}
         </ol>
         <div className={styles.buttons}>
-          <button type="button" className={styles.secondary} onClick={onClose}>
+          <button type="button" onClick={onClose}>
             Посмотреть поле
           </button>
-          <button type="button" className={round.go} onClick={onNewGame}>
+          <button type="button" className={`primary ${round.go}`} onClick={onNewGame}>
             {newGameLabel} ▸
           </button>
         </div>

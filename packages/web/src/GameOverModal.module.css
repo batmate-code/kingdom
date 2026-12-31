@@ -1,5 +1,11 @@
+/* Шире окна раунда: в строке ещё престиж на треке. */
 .dialog {
-  border-width: 3px;
+  width: min(92%, 840px);
+}
+
+.buttons button:not(:global(.primary)) {
+  padding: 9px 18px;
+  font-size: 15px;
 }
 
 /* Победа смотрящего — золотое свечение заголовка. */
@@ -16,27 +22,13 @@
 }
 
 .winner {
-  background: #45374f;
-  box-shadow: 0 0 0 2px #e9c87c inset;
+  outline: 2px solid #e9c87c;
 }
 
 .buttons {
   display: flex;
+  align-items: center;
   gap: 12px;
   flex-wrap: wrap;
   justify-content: center;
-}
-
-.secondary {
-  padding: 10px 20px;
-  border-radius: 10px;
-  border: 1px solid #6b5d78;
-  background: #2e2638;
-  color: #e6dccb;
-  font-size: clamp(14px, 1vw, 17px);
-  cursor: pointer;
-}
-
-.secondary:hover {
-  border-color: #c9a24a;
 }

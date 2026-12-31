@@ -1,4 +1,13 @@
-import { decreeText, playerName, presenceText, presenceWinVp } from '@vampire/core';
+import {
+  plotName,
+  freeHand,
+  decreeText,
+  playerName,
+  presenceText,
+  presenceWinVp,
+  vpLine,
+  rulerFightsIn,
+} from '@vampire/core';
 import {
   discardedTokens,
   getScores,
@@ -10,10 +19,12 @@ import {
 import {
   BUILDING_EFFECTS,
   BUILDINGS,
+  BUILDING_PARTS,
+  PARTS_BUILDING_PRESTIGE,
   CHARACTERS,
   COMBAT_TOKENS,
-  COMBAT_TOKEN_ORDER,
   DECREES,
+  FACTIONS,
   PROFESSION_ORDER,
   PROFESSIONS,
   REGION_ORDER,
@@ -23,13 +34,15 @@ import {
 import { PLAYER_COLORS } from './players';
 import { profStyle } from './colors';
 import { Icon, RichText } from './Icon';
-import { locName, regionName, seatLabel } from './labels';
-import { useState } from 'react';
+import { hiddenMark, locName, regionName, seatLabel } from './labels';
+import { useState, type CSSProperties } from 'react';
 import { BuildingBadge } from './BuildingBadge';
-import { backUrl } from './cards';
+import { backUrl, decreeArtUrl, factionArtUrl } from './cards';
 import { useHoveredWorker } from './hover';
 import { CharacterCard } from './CharacterCard';
-import { TOKEN_IMG } from './CombatModal';
+import { FactionPanel, PartTile } from './FactionPanel';
+import { TOKEN_IMG, TOKENS_SHOWN, tokenName } from './CombatModal';
+import { PLAYER_FRAMES, RULER_FRAME } from './panelFrame';
 import styles from './SidePanel.module.css';
 
 /**
@@ -41,6 +54,13 @@ const BUILDING_TEXT: Record<BuildingId, string> = {
   crypt: `+${BUILDING_EFFECTS.cryptStrength} к силе в бою региона, если ваш рабочий в соседней локации`,
   abbey: `+${BUILDING_EFFECTS.abbeyBloodPerDisplacement} кр за каждое вытеснение из соседней локации`,
   shop: `+${BUILDING_EFFECTS.shopGoldPerVisit} зол, когда чужой рабочий приходит в соседнюю локацию`,
+};
+
+/** Коротко, в одну строку («рядом» — в соседней локации); целиком — в подсказке. */
+const BUILDING_SHORT: Record<BuildingId, string> = {
+  crypt: `+${BUILDING_EFFECTS.cryptStrength} сила, если рядом ваш рабочий`,
+  abbey: `+${BUILDING_EFFECTS.abbeyBloodPerDisplacement} кр за вытеснение рядом`,
+  shop: `+${BUILDING_EFFECTS.shopGoldPerVisit} зол, если рядом встал чужой`,
 };
 
 function where(w: Worker): string {
@@ -75,7 +95,7 @@ function CardZoom({ w, rect }: { w: Worker; rect: DOMRect }) {
   return (
     <div className={styles.zoom} style={{ top, left, width }}>
       {w.character ? (
-        <CharacterCard id={w.character} size="lg" />
+        <CharacterCard id={w.character} size="lg" seniority={w.seniority ?? 0} />
       ) : (
         back && <img src={back} alt="Рубашка" />
       )}
@@ -112,7 +132,7 @@ function PrestigeHex({ value, filled, color }: { value: number; filled: boolean;
 /**
  * Планшет игрока как на картоне автора: слева цепочки зданий (силуэт, цена, три шестиугольника
  * престижа со стрелками), внизу три карты рабочих с номерами. Эффект здания —
- * подсказкой при наведении на строку.
+ * подсказкой при наведении на строку. С фракциями — рецепт, эффект и очки, без цепочки.
  */
 /** Выбор рабочего кликом по его карте (свой ход размещения, автор 24.11). */
 interface WorkerPick {
@@ -140,34 +160,60 @@ function Planshet({
   const p = obs.players[player];
   return (
     <div className={styles.planshet}>
-      <div className={styles.chains}>
-        {(['crypt', 'abbey', 'shop'] as const).map((type) => {
-          const built = builtOf(type).length;
-          return (
-            <div
-              key={type}
-              className={styles.chainRow}
-              title={`${BUILDINGS[type].name}: ${BUILDING_TEXT[type].replace(/ зол/g, ' золото').replace(/ кр /g, ' крови ')}`}
-            >
-              <span className={styles.bIcon}>
-                <BuildingBadge type={type} />
-                <span className={styles.bCost}>
-                  <RichText text={costText(type)} />
-                </span>
-              </span>
-              {BUILDINGS[type].prestige.map((pr, i) => (
-                <span key={i} className={styles.chainStep}>
-                  {i > 0 && <span className={styles.arrow}>→</span>}
-                  <PrestigeHex value={pr} filled={i < built} color={color} />
-                </span>
-              ))}
-            </div>
-          );
-        })}
+      <div className={p?.faction && styles.top}>
+        {p?.faction && (
+          <div className={styles.faction}>
+            <img src={factionArtUrl(p.faction.id, 'face')} alt="" />
+            <b>{FACTIONS[p.faction.id].name}</b>
+          </div>
+        )}
+        <div className={`${styles.chains} ${p?.faction ? styles.recipes : ''}`}>
+          {(['crypt', 'abbey', 'shop'] as const).map((type) => {
+            const built = builtOf(type).length;
+            return (
+              <div
+                key={type}
+                className={styles.chainRow}
+                title={`${BUILDINGS[type].name}: ${BUILDING_TEXT[type].replace(/ зол/g, ' золото').replace(/ кр /g, ' крови ')}`}
+              >
+                {p?.faction ? (
+                  // Лимита зданий нет (п. 152), престиж одинаковый: рецепт, эффект и очки одной строкой.
+                  <>
+                    <BuildingBadge type={type} size={24} />
+                    {BUILDING_PARTS[type].map((x) => (
+                      <PartTile key={x} part={x} />
+                    ))}
+                    <span className={styles.bEffect}>
+                      <b>{BUILDINGS[type].name}</b>
+                      <RichText text={BUILDING_SHORT[type]} />
+                    </span>
+                    <b>
+                      {PARTS_BUILDING_PRESTIGE} <Icon name="prestige" size={15} />
+                    </b>
+                  </>
+                ) : (
+                  <>
+                    <span className={styles.bIcon}>
+                      <BuildingBadge type={type} />
+                      <span className={styles.bCost}>
+                        <RichText text={costText(type)} />
+                      </span>
+                    </span>
+                    {BUILDINGS[type].prestige.map((pr, i) => (
+                      <span key={i} className={styles.chainStep}>
+                        {i > 0 && <span className={styles.arrow}>→</span>}
+                        <PrestigeHex value={pr} filled={i < built} color={color} />
+                      </span>
+                    ))}
+                  </>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </div>
       <div className={styles.cards}>
         {own.map((w, i) => {
-          const ch = w.character ? CHARACTERS[w.character] : null;
           const back = backUrl();
           return (
             <div
@@ -182,15 +228,12 @@ function Planshet({
                 setZoom(null);
                 setHovered(null);
               }}
-              title={
-                ch
-                  ? `${i + 1}. ${ch.name} (содержание ${ch.upkeep}): ${ch.text}${w.profession ? `. Профессия: ${PROFESSIONS[w.profession].name}` : ''}. ${where(w)}`
-                  : `${i + 1}. Рабочий без улучшения. ${where(w)}`
-              }
+              // У карты с персонажем подсказки нет: всё показывает лупа, а подсказка её закрывала.
+              title={w.character ? undefined : `${i + 1}. Рабочий без улучшения. ${where(w)}`}
             >
               {w.character ? (
                 <div className={styles.cardImg}>
-                  <CharacterCard id={w.character} size="sm" />
+                  <CharacterCard id={w.character} size="sm" seniority={w.seniority} />
                 </div>
               ) : back ? (
                 <img className={styles.cardImg} src={back} alt="" />
@@ -256,7 +299,10 @@ function PlayerCard({
   return (
     <section
       className={`${styles.player} ${turn ? styles.turn : ''}`}
-      style={{ borderLeftColor: color, ...(turn ? { boxShadow: `0 0 0 2px ${color}` } : {}) }}
+      style={{
+        borderImageSource: PLAYER_FRAMES[player],
+        ...(turn ? { boxShadow: `0 0 16px ${color}` } : {}),
+      }}
     >
       <header className={styles.head}>
         <span className={styles.dot} style={{ background: color }}>
@@ -280,7 +326,7 @@ function PlayerCard({
       </header>
 
       <div className={styles.resources}>
-        {(['gold', 'blood', 'ore'] as const).map((r) => (
+        {(['gold', 'blood', 'ore', 'compromat'] as const).map((r) => (
           <span key={r} className={styles.res}>
             <b>{p.resources[r]}</b> <Icon name={r} size={18} />
           </span>
@@ -288,19 +334,21 @@ function PlayerCard({
       </div>
 
       <Planshet obs={obs} player={player} pick={pick} />
+      {p.faction && <FactionPanel faction={p.faction} />}
 
       <div className={styles.tokens}>
         {/* Жетоны боя: в руке — ярко, потраченные (в сбросе) — тускло и зачёркнуто. */}
-        {COMBAT_TOKEN_ORDER.flatMap((t) => {
-          const { hand, discard } = p.combatTokens;
+        {TOKENS_SHOWN.flatMap((t) => {
+          const hand = freeHand(obs, player);
+          const { discard } = p.combatTokens;
           const chip = (n: number, spent: boolean) => (
             <span
               key={`${t}-${spent}`}
               className={`${styles.tokenChip} ${spent ? styles.spent : ''}`}
-              title={`${COMBAT_TOKENS[t].name}${spent ? ' — потрачен' : ''}: ${COMBAT_TOKENS[t].text}`}
+              title={`${tokenName(t)}${spent ? ' — потрачен' : ''}: ${COMBAT_TOKENS[t].sharesWith ? 'Отступление или Подкрепление на выбор при выкладке' : COMBAT_TOKENS[t].text}`}
             >
               <img src={TOKEN_IMG[t]} alt="" />
-              {COMBAT_TOKENS[t].name}
+              {tokenName(t)}
               {n > 1 ? ` ×${n}` : ''}
             </span>
           );
@@ -309,6 +357,20 @@ function PlayerCard({
             ...(discard[t] > 0 ? [chip(discard[t], true)] : []),
           ];
         })}
+        {/* «Залог» (п. 148): свой жетон виден, у соперника — только то, что он есть. */}
+        {obs.sites.map(
+          (s) =>
+            s.owner === player &&
+            s.pledge !== undefined && (
+              <span
+                key={s.plot}
+                className={`${styles.tokenChip} ${styles.pledged}`}
+                title={`Залог под деталью (${plotName(s.plot)}): ${s.pledge ? 'жетон занят, пока вы не достроите здание' : 'один из жетонов этого игрока лежит здесь, в бою его не будет'}`}
+              >
+                🔒 {s.pledge ? tokenName(s.pledge) : 'залог'}
+              </span>
+            ),
+        )}
       </div>
       <RearmNote state={state} player={player} />
     </section>
@@ -335,29 +397,45 @@ function RearmNote({ state, player }: { state: GameState; player: number }) {
 function RulerStrip({ obs }: { obs: Observation }) {
   const ruler = obs.ruler;
   if (!ruler) return null;
+  const penalty = ruler.decree ? DECREES[ruler.decree].presence : null;
   return (
-    <div
-      className={styles.ruler}
-      title={`Правитель: +${RULER.vpPerRound} в конце раунда, +${RULER.vpPerWin} за первое место в бою региона. Наберёт ${RULER.vpTarget} — все проиграли`}
-    >
-      <b>
-        Правитель {ruler.vp}/{RULER.vpTarget}
-      </b>
-      <span title="Сила Правителя в бою каждого региона в этом раунде">
-        {REGION_ORDER.map(
-          (r) => `${regionName(r)} ♜${ruler.strength[r]}${ruler.presence === r ? '★' : ''}`,
-        ).join(' · ')}
-      </span>
-      {(ruler.decree || ruler.presence) && (
-        <span
-          title={`Первое место там, где стоит Правитель, — +${presenceWinVp(ruler.decree ? DECREES[ruler.decree].presence : null)} ПО`}
-        >
-          {ruler.decree
-            ? `Указ «${DECREES[ruler.decree].name}»: ${decreeText(ruler.decree)}`
-            : 'Указа нет'}
-          {ruler.presence &&
-            ` · Правитель: ${regionName(ruler.presence)}${ruler.decree ? ` — ${presenceText(DECREES[ruler.decree].presence)}` : ''}, 1-е место +${presenceWinVp(ruler.decree ? DECREES[ruler.decree].presence : null)} ПО`}
+    <div className={styles.ruler} style={{ borderImageSource: RULER_FRAME }}>
+      <div
+        className={styles.rulerHead}
+        title={`Правитель: +${RULER.vpPerRound} в конце раунда, +${RULER.vpPerWin} за первое место в бою региона. Наберёт ${RULER.vpTarget} — все проиграли`}
+      >
+        <b>
+          ♜ Правитель {ruler.vp}/{RULER.vpTarget}
+        </b>
+        <span title="Сила Правителя в бою каждого региона в этом раунде; «+?» — закрытый жетон, вскроется в бою">
+          {REGION_ORDER.filter((r) => rulerFightsIn(obs, r)).map((r) => (
+            <span
+              key={r}
+              className={`${styles.rulerForce} ${ruler.presence === r ? styles.rulerHere : ''}`}
+            >
+              {regionName(r)} {ruler.strength[r]}
+              {hiddenMark(ruler.hidden?.[r])}
+            </span>
+          ))}
         </span>
+      </div>
+      {ruler.decree ? (
+        <div className={styles.decree}>
+          <img className={styles.decreeArt} src={decreeArtUrl(ruler.decree)} alt="" />
+          <span>
+            <span className={styles.decreeName}>Указ «{DECREES[ruler.decree].name}»</span>
+            <span className={styles.decreeText}>{decreeText(ruler.decree)}</span>
+          </span>
+        </div>
+      ) : (
+        <div className={styles.decree}>Указа нет</div>
+      )}
+      {ruler.presence && (
+        <div className={styles.presence}>
+          Правитель стоит в регионе <b>{regionName(ruler.presence)}</b>
+          {penalty ? `: ${presenceText(penalty)}` : ''}
+          {vpLine(presenceWinVp(penalty))}
+        </div>
       )}
     </div>
   );
@@ -398,7 +476,7 @@ export function PlayersPanel({
               role="tab"
               aria-selected={i === player}
               className={`${styles.tab} ${i === player ? styles.tabActive : ''}`}
-              style={{ borderColor: color, ...(i === player ? { background: color } : {}) }}
+              style={{ '--c': color } as CSSProperties}
               onClick={() => setPicked(i === viewer ? null : i)}
               title={`${playerName(i)}${i === viewer ? ' (вы)' : seats[i] === 'guest' ? ' (гость)' : seats[i] === 'human' || seats[i] === 'remote' ? '' : ' (бот)'}${turn ? ' — сейчас ходит' : ''}`}
             >
@@ -412,7 +490,7 @@ export function PlayersPanel({
               </span>
               {/* Ресурсы игрока второй строкой во вкладке (автор 24.11). */}
               <span className={styles.tabRes}>
-                {(['gold', 'blood', 'ore'] as const).map((r) => (
+                {(['gold', 'blood', 'ore', 'compromat'] as const).map((r) => (
                   <span key={r}>
                     {res?.[r] ?? 0}
                     <Icon name={r} size={12} />

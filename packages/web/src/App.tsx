@@ -1,17 +1,22 @@
 import {
-  ARSENAL_RULES,
   getScores,
-  RULE_OPTIONS,
+  NEW_RULES,
   type Action,
   type PlayerScore,
-  type RuleOption,
   type RuleToggles,
 } from '@vampire/core';
+import {
+  FACTION_DEFAULTS,
+  FACTION_ORDER,
+  FACTION_SETTING_LABELS,
+  type FactionSettings,
+} from '@vampire/data';
 import { useEffect, useRef, useState } from 'react';
 import styles from './App.module.css';
 import { ActionBar } from './ActionBar';
 import { EntryPrice } from './EntryPrice';
 import { Watch } from './Watch';
+import { FRAME_VARS } from './panelFrame';
 import { PLAYER_COLORS } from './players';
 import { BoardSvg, type BoardTargets } from './board/BoardSvg';
 import { Icon, RichText } from './Icon';
@@ -23,9 +28,9 @@ import { useMotionBusy } from './board/tokenMotion';
 import { ChoiceModal } from './ChoiceModal';
 import { RearmModal } from './RearmModal';
 import { DraftModal } from './DraftModal';
-import { RoundModal } from './RoundModal';
+import { FactionModal, RoundModal } from './RoundModal';
 import { GameOverModal } from './GameOverModal';
-import { screenView, targetHint } from './view';
+import { factionIntro, screenView, targetHint } from './view';
 import { TurnToast } from './TurnToast';
 import { PlayersPanel } from './SidePanel';
 import { playerName } from './labels';
@@ -33,17 +38,12 @@ import { useGame, type HostRoom, type Seat } from './store';
 import { inviteUrl, joinAsGuest, useOnline } from './online/connect';
 import { inviteFrom } from './online/invite';
 
-/** Экспериментальные и прежние правила — чекбоксы из ядра (RULE_OPTIONS). */
-const EXPERIMENTS: { label: string; rules: Partial<RuleToggles> }[] = [
-  {
-    label: 'Арсенал: сбрасывает победитель боя, выкуп жетонов за золото, укрепление зданий',
-    rules: ARSENAL_RULES,
-  },
-  ...(Object.entries(RULE_OPTIONS) as [keyof RuleToggles, readonly RuleOption[]][]).flatMap(
-    ([key, options]) =>
-      options.map((o) => ({ label: o.label, rules: { [key]: o.value } as Partial<RuleToggles> })),
-  ),
-];
+const SALE_RESOURCES = [
+  { id: 'gold', name: 'золото' },
+  { id: 'blood', name: 'кровь' },
+  { id: 'ore', name: 'руда' },
+  { id: 'compromat', name: 'компромат' },
+] as const;
 
 const SEAT_NAME: Record<string, string> = {
   human: 'Человек',
@@ -61,11 +61,11 @@ function Setup() {
   // Имена игроков (автор 30.11): пустое поле — «Игрок N».
   const [names, setNames] = useState<string[]>([]);
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 100000));
-  const [experiments, setExperiments] = useState<boolean[]>(EXPERIMENTS.map(() => false));
-  const rules = Object.assign(
-    {},
-    ...EXPERIMENTS.filter((_, i) => experiments[i]).map((e) => e.rules),
-  );
+  const [newRules, setNewRules] = useState(true);
+  const [settings, setSettings] = useState<FactionSettings>(FACTION_DEFAULTS);
+  // Фракций три — по одной на игрока (п. 137): вчетвером остаётся прежняя v3.
+  const fits = seats.length <= FACTION_ORDER.length;
+  const modern = newRules && fits;
   return (
     <section className={styles.setup}>
       <div className={styles.kicker}>Новая партия</div>
@@ -92,7 +92,7 @@ function Setup() {
       </div>
       <ol className={styles.seats}>
         {seats.map((seat, i) => (
-          <li key={i} className={styles.seatRow} style={{ borderLeftColor: PLAYER_COLORS[i] }}>
+          <li key={i} className={styles.seatRow} style={{ ['--c' as string]: PLAYER_COLORS[i] }}>
             <span className={styles.seatNum} style={{ background: PLAYER_COLORS[i] }}>
               {i + 1}
             </span>
@@ -123,19 +123,65 @@ function Setup() {
         ))}
       </ol>
 
-      <div className={styles.sectionHead}>Экспериментальные правила</div>
-      <div className={styles.rules}>
-        {EXPERIMENTS.map((e, i) => (
-          <label key={e.label} className={styles.rule}>
-            <input
-              type="checkbox"
-              checked={experiments[i]}
-              onChange={() => setExperiments(experiments.map((v, j) => (j === i ? !v : v)))}
-            />
-            <span>{e.label}</span>
-          </label>
-        ))}
+      <div className={styles.sectionHead}>Правила</div>
+      <div className={styles.rules} role="radiogroup" aria-label="Правила">
+        <label className={styles.rule}>
+          <input
+            type="radio"
+            name="rules"
+            checked={modern}
+            disabled={!fits}
+            onChange={() => setNewRules(true)}
+          />
+          <span>
+            Новые: фракции, стройка из деталей, колода со стажем, «Залог»
+            {!fits && ` — до ${FACTION_ORDER.length} игроков`}
+          </span>
+        </label>
+        <label className={styles.rule}>
+          <input type="radio" name="rules" checked={!modern} onChange={() => setNewRules(false)} />
+          <span>Прежние (v3)</span>
+        </label>
       </div>
+
+      {modern && (
+        <details className={styles.rules}>
+          <summary>Числа варианта «Фракции»</summary>
+          {(Object.keys(FACTION_DEFAULTS) as (keyof FactionSettings)[]).map((key) => (
+            <label key={key} className={styles.setting}>
+              <span>{FACTION_SETTING_LABELS[key]}</span>
+              {key === 'saleResource' ? (
+                <select
+                  value={settings.saleResource}
+                  onChange={(e) => {
+                    const saleResource = SALE_RESOURCES.find((r) => r.id === e.target.value)?.id;
+                    if (saleResource) setSettings({ ...settings, saleResource });
+                  }}
+                >
+                  {SALE_RESOURCES.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  type="number"
+                  min={0}
+                  max={9}
+                  value={settings[key]}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      [key]: Math.min(9, Math.max(0, Math.floor(Number(e.target.value)))),
+                    })
+                  }
+                />
+              )}
+            </label>
+          ))}
+        </details>
+      )}
 
       <div className={styles.footer}>
         <label className={styles.seed}>
@@ -143,8 +189,10 @@ function Setup() {
           <input type="number" value={seed} onChange={(e) => setSeed(Number(e.target.value))} />
         </label>
         <button
-          className={styles.start}
-          onClick={() => start(seats, seed, rules, names.slice(0, seats.length))}
+          className="primary"
+          onClick={() =>
+            start(seats, seed, modern ? NEW_RULES : {}, names.slice(0, seats.length), settings)
+          }
         >
           Начать партию
         </button>
@@ -186,6 +234,8 @@ function Game() {
   const [focus, setFocus] = useState<Action[] | null>(null);
   // Окно начала раунда: какой раунд уже показан; очки на начало каждого раунда — для «+N за раунд».
   const [roundShown, setRoundShown] = useState(0);
+  // Экран фракции: кому уже показан (за одним экраном могут сидеть несколько людей).
+  const [introShown, setIntroShown] = useState<readonly number[]>([]);
   const roundScores = useRef<Record<number, PlayerScore[]>>({});
   const roundOpen = state !== null && state.phase !== 'gameOver' && state.round > roundShown;
   if (state && roundScores.current[state.round] === undefined) {
@@ -251,6 +301,7 @@ function Game() {
     focus,
     guest ? { viewer: guest.seat, legal: guest.legal } : null,
   );
+  const intro = introShown.includes(viewer) ? undefined : factionIntro(state, viewer);
   const hasTargets = Object.keys(slots).length + Object.keys(plots).length > 0;
   const myScore = getScores(state).find((sc) => sc.player === viewer);
   // Окно выбора: варианты одной цели на поле или решение без целей на поле, если вариантов ≥ 2.
@@ -296,7 +347,7 @@ function Game() {
         <span className={styles.spacer} />
         {/* Телефон: свои ресурсы в шапке вместо колоды (автор 30.11). */}
         <span className={styles.myRes}>
-          {(['gold', 'blood', 'ore'] as const).map((r) => (
+          {(['gold', 'blood', 'ore', 'compromat'] as const).map((r) => (
             <span key={r}>
               {obs.players[viewer]?.resources[r] ?? 0}
               <Icon name={r} size={16} />
@@ -389,7 +440,14 @@ function Game() {
             newGameLabel={guest ? 'Выйти' : 'Новая партия'}
           />
         )}
-        {roundOpen && !combatResult && (
+        {intro && (
+          <FactionModal
+            faction={intro}
+            settings={state.config.factionSettings}
+            onClose={() => setIntroShown([...introShown, viewer])}
+          />
+        )}
+        {roundOpen && !combatResult && !intro && (
           <RoundModal
             state={state}
             scores={getScores(state)}
@@ -486,15 +544,17 @@ function Game() {
                     ? 'Кликните подсвеченный участок'
                     : pending?.kind === 'executioner'
                       ? 'Палач: кликните рабочего, которого вытеснить, или откажитесь'
-                      : pending?.kind === 'spyMove'
-                        ? 'Шпион: кликните подсвеченный слот, куда перейти, или оставьте его на месте'
-                        : pending?.kind === 'draftPick'
-                          ? 'Выберите карту в окне драфта'
-                          : pending?.kind === 'combatToken'
-                            ? 'Выберите жетон боя в окне над полем'
-                            : pending?.kind === 'rearm'
-                              ? 'Отметьте жетоны для выкупа в окне арсенала'
-                              : null
+                      : pending?.kind === 'transfer'
+                        ? 'Ратуша: кликните слот, куда перейти, или оставьте рабочего на месте'
+                        : pending?.kind === 'spyMove'
+                          ? 'Шпион: кликните подсвеченный слот, куда перейти, или оставьте его на месте'
+                          : pending?.kind === 'draftPick'
+                            ? 'Выберите карту в окне драфта'
+                            : pending?.kind === 'combatToken'
+                              ? 'Выберите жетон боя в окне над полем'
+                              : pending?.kind === 'rearm'
+                                ? 'Отметьте жетоны для выкупа в окне арсенала'
+                                : null
           }
           error={error}
           onAct={act}
@@ -537,7 +597,11 @@ function Play() {
       useGame.getState().start(['human', 'heuristic', 'heuristic'], seed, rules);
     }
   }, []);
-  return <div className={styles.app}>{started ? <Game /> : invite ? <Joining /> : <Setup />}</div>;
+  return (
+    <div className={styles.app} style={FRAME_VARS}>
+      {started ? <Game /> : invite ? <Joining /> : <Setup />}
+    </div>
+  );
 }
 
 /** Хост: ссылки-приглашения для кресел гостей и кто из них в сети. */

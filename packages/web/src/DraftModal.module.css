@@ -6,7 +6,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(7, 5, 10, 0.72);
+  background: var(--veil);
   backdrop-filter: blur(2px);
 }
 
@@ -15,11 +15,12 @@
   max-height: 96%;
   overflow: auto;
   box-sizing: border-box;
-  background: linear-gradient(180deg, #2a2232, #1b1620);
-  border: 2px solid #c9a24a;
-  border-radius: 14px;
+  background: var(--window);
+  border: 18px solid transparent;
+  border-image: var(--frame-window) 24 round;
+  border-radius: 10px;
   box-shadow: 0 18px 60px rgba(0, 0, 0, 0.8);
-  padding: 14px 18px 16px;
+  padding: 2px 8px 4px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -34,15 +35,16 @@
 
 .title {
   margin: 0;
-  font-family: 'Forum', 'Cormorant SC', Georgia, serif;
-  font-size: clamp(18px, 1.4vw, 28px);
+  font-family: var(--title);
+  font-weight: 400;
+  font-size: clamp(22px, 1.6vw, 32px);
   color: #e9c87c;
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 
 .status {
-  color: var(--muted, #9a90a6);
+  color: var(--muted, #b5a797);
   font-size: clamp(13px, 0.9vw, 17px);
 }
 
@@ -68,17 +70,18 @@
 
 .mine {
   font-size: clamp(13px, 0.9vw, 17px);
-  color: #ece6f2;
+  color: #f1e7d6;
 }
 
 footer.mine {
-  border-top: 1px solid #3a3244;
+  border-top: 1px solid var(--line);
   padding-top: 8px;
 }
 
 .prof {
-  border-radius: 8px;
-  padding: 1px 8px;
+  border: 2px solid var(--ink);
+  border-radius: 9px 7px 10px 8px;
+  padding: 0 8px;
   font-weight: 700;
 }
 
@@ -93,8 +96,8 @@ footer.mine {
   font-size: 15px;
   font-weight: 700;
   border: 2px solid #c9a24a !important;
-  border-radius: 20px !important;
-  background: #2a2232 !important;
+  border-radius: 14px 10px 15px 11px !important;
+  background: var(--plate) !important;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.7);
 }
 
@@ -160,9 +163,10 @@ footer.mine {
   margin: 0;
   display: flex;
   flex-direction: column;
-  border-radius: 12px;
+  border-radius: 13px 10px 14px 11px;
   overflow: hidden;
-  border: 3px solid #c9a24a;
+  border: 3px solid var(--ink);
+  outline: 2px solid #c9a24a;
   box-shadow: 0 0 24px rgba(201, 162, 74, 0.35);
 }
 
@@ -197,9 +201,8 @@ footer.mine {
   align-items: center;
   gap: 4px;
   padding: 6px !important;
-  border: 2px solid #4a3f57 !important;
-  border-radius: 12px !important;
-  background: #2e2638 !important;
+  border-radius: 13px 10px 14px 11px !important;
+  background: var(--plate) !important;
   cursor: pointer;
   transition:
     transform 0.08s ease,
@@ -211,7 +214,8 @@ footer.mine {
 }
 
 .dialog .slot:hover:not(:disabled) {
-  border-color: #c9a24a !important;
+  background: var(--plate-hover) !important;
+  box-shadow: var(--gold-ring);
   transform: translateY(-3px);
 }
 
@@ -226,7 +230,7 @@ footer.mine {
 }
 
 .slotNote {
-  color: var(--muted, #9a90a6);
+  color: var(--muted, #b5a797);
   font-size: 13px;
 }
 
@@ -235,9 +239,10 @@ footer.mine {
   align-items: center;
   gap: 12px;
   padding: 8px 18px !important;
-  border: 2px dashed #6a5c7a !important;
+  border: 2px dashed #8a7458 !important;
   border-radius: 10px !important;
   background: transparent !important;
+  box-shadow: none;
   font-size: clamp(14px, 0.9vw, 16px);
   font-weight: 600;
 }
@@ -255,7 +260,8 @@ footer.mine {
   }
 
   .dialog {
-    padding: 12px;
+    padding: 2px;
+    border-width: 14px;
   }
 
   /* Персонажи и профессии одной сеткой: группы растворяются в общей строке. */
@@ -287,8 +293,14 @@ footer.mine {
     gap: 6px 10px;
   }
 
-  .hide {
+  .title {
+    font-size: 19px;
+  }
+
+  .head .hide {
     order: 2;
+    padding: 4px 6px;
+    font-size: 11px;
   }
 
   .status {

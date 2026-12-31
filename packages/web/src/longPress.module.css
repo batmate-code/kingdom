@@ -5,11 +5,13 @@
   max-width: min(320px, calc(100vw - 16px));
   box-sizing: border-box;
   padding: 8px 12px;
-  border: 1px solid #c9a24a;
-  border-radius: 10px;
-  background: #211c28;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.75);
-  color: #ece6f2;
+  border: 2.5px solid #15100f;
+  border-radius: 12px 9px 13px 10px;
+  background: #33292d;
+  box-shadow:
+    inset 0 0 0 1.5px #c9a24a,
+    0 10px 30px rgba(0, 0, 0, 0.75);
+  color: #f1e7d6;
   font:
     13px/1.4 system-ui,
     sans-serif;

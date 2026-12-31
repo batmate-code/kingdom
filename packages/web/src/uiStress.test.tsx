@@ -22,6 +22,7 @@ import { screenView } from './view';
  * (гнездо/участок на поле, карта драфта или кнопка строки решения).
  *
  * Обычный `npm test` его пропускает. Запуск:
+ *   UI_STRESS_FACTIONS=1 — вариант factions (п. 137); UI_STRESS_DECK=1 — с колодой со стажем (п. 139).
  *   UI_STRESS=1000 [UI_STRESS_SEED=1] [UI_STRESS_BOT=random] npx vitest run packages/web/src/uiStress.test.tsx
  * Отчёт об ошибках — в файл из UI_STRESS_OUT (по умолчанию ui-stress-report.json в текущей папке).
  */
@@ -29,6 +30,8 @@ import { screenView } from './view';
 const COUNT = Number(process.env.UI_STRESS ?? 0);
 const SEED = Number(process.env.UI_STRESS_SEED ?? 1);
 const BOT = process.env.UI_STRESS_BOT ?? 'random';
+const FACTIONS = process.env.UI_STRESS_FACTIONS === '1';
+const DECK = process.env.UI_STRESS_DECK === '1';
 const OUT = process.env.UI_STRESS_OUT ?? 'ui-stress-report.json';
 
 interface Failure {
@@ -57,7 +60,14 @@ describe.skipIf(COUNT <= 0)('Прогон интерфейса случайны�
     const started = Date.now();
     for (let g = 0; g < COUNT; g++) {
       const seed = SEED + g;
-      let state = createGame({ playerCount: 3 }, seed);
+      let state = createGame(
+        {
+          playerCount: 3,
+          // «Залог» (п. 148) — через партию.
+          rules: { factions: FACTIONS || DECK, seniorityDeck: DECK, pledge: DECK && g % 2 === 0 },
+        },
+        seed,
+      );
       const bots = [0, 1, 2].map((i) => BOT_FACTORIES[BOT]!(seed * 10 + i));
       let lastMove: BoardLastMove | null = null;
       const roundStart: Record<number, PlayerScore[]> = {};
@@ -91,7 +101,9 @@ describe.skipIf(COUNT <= 0)('Прогон интерфейса случайны�
                 plays: revealed[e.region] ?? [],
                 strengths: e.strengths,
                 winner: e.winner,
+                second: e.second ?? [],
                 ruler: e.ruler,
+                level: e.level ?? 1,
               };
               renderToStaticMarkup(
                 <CombatResultModal

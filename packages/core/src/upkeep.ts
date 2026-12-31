@@ -3,7 +3,8 @@ import { settleCardStash } from './characters';
 import { getWorker } from './board';
 import type { Ctx } from './context';
 import { discardPair, turnOrder } from './draft';
-import { changeResources } from './economy';
+import { canAfford, changeResources } from './economy';
+import { dropSeniority } from './factions';
 import type { GameState, PlayerId, Task, Worker } from './types';
 
 /**
@@ -23,8 +24,7 @@ export function upkeepCost(state: GameState, worker: Worker): number {
 export function startUpkeep(c: Ctx): void {
   const d = c.draft;
   d.phase = 'upkeep';
-  settleCardStash(c);
-  const tasks: Task[] = [];
+  const tasks = settleCardStash(c);
   for (const player of turnOrder(d)) {
     for (const w of d.workers) {
       if (w.owner === player && w.character !== null) {
@@ -46,8 +46,9 @@ export function upkeepOptions(
   workerId: string,
 ): ('pay' | 'discard')[] {
   const worker = getWorker(state, workerId);
-  const blood = state.players[player]?.resources.blood ?? 0;
-  return blood >= upkeepCost(state, worker) ? ['pay', 'discard'] : ['discard'];
+  return canAfford(state, player, { blood: upkeepCost(state, worker) })
+    ? ['pay', 'discard']
+    : ['discard'];
 }
 
 /** Оплатить содержание или сбросить пару за отступные (рабочий возвращается без улучшения). */
@@ -68,6 +69,7 @@ export function applyUpkeep(
     return;
   }
   discardPair(c, player, worker.character, worker.profession, 'upkeep');
+  dropSeniority(c, worker);
   worker.character = null;
   delete worker.garrison;
   worker.profession = null;

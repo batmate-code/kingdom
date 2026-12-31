@@ -1,0 +1,1437 @@
+{
+  "games": 100,
+  "playerSlots": 300,
+  "winnerSlots": 100,
+  "locations": {
+    "commissariat": {
+      "placements": [179, 90],
+      "winnerPlacements": 106,
+      "displaced": 20,
+      "skipped": 7,
+      "copied": 0
+    },
+    "witchCircle": {
+      "placements": [560, 145],
+      "winnerPlacements": 230,
+      "displaced": 114,
+      "skipped": 0,
+      "copied": 54
+    },
+    "mine": {
+      "placements": [407, 78],
+      "winnerPlacements": 161,
+      "displaced": 102,
+      "skipped": 0,
+      "copied": 27
+    },
+    "tavern": {
+      "placements": [556, 241],
+      "winnerPlacements": 227,
+      "displaced": 211,
+      "skipped": 8,
+      "copied": 36
+    },
+    "underground": {
+      "placements": [153, 357],
+      "winnerPlacements": 158,
+      "displaced": 64,
+      "skipped": 5,
+      "copied": 0
+    },
+    "market": {
+      "placements": [398, 90],
+      "winnerPlacements": 174,
+      "displaced": 54,
+      "skipped": 8,
+      "copied": 16
+    },
+    "mass": {
+      "placements": [450, 42],
+      "winnerPlacements": 177,
+      "displaced": 67,
+      "skipped": 46,
+      "copied": 12
+    },
+    "lair": {
+      "placements": [210, 185],
+      "winnerPlacements": 133,
+      "displaced": 60,
+      "skipped": 0,
+      "copied": 14
+    },
+    "cityHall": {
+      "placements": [670, 254],
+      "winnerPlacements": 330,
+      "displaced": 203,
+      "skipped": 13,
+      "copied": 0
+    },
+    "chancery": {
+      "placements": [211, 267],
+      "winnerPlacements": 166,
+      "displaced": 65,
+      "skipped": 19,
+      "copied": 2
+    }
+  },
+  "characters": {
+    "commissar": {
+      "offered": 84,
+      "drafted": 50,
+      "draftedByWinner": 14,
+      "assigned": 41,
+      "triggered": 42,
+      "discardedUpkeep": 24,
+      "discardedDraft": 9,
+      "replaced": 12,
+      "heldAtEnd": 21,
+      "heldAtEndByWinner": 7,
+      "heldAtEndVp": 244,
+      "draftedRoundSum": 173,
+      "draftedOrderSum": 126,
+      "draftedByRound": [11, 7, 8, 7, 6, 11]
+    },
+    "madman": {
+      "offered": 89,
+      "drafted": 1,
+      "draftedByWinner": 0,
+      "assigned": 0,
+      "triggered": 12,
+      "discardedUpkeep": 6,
+      "discardedDraft": 1,
+      "replaced": 11,
+      "heldAtEnd": 3,
+      "heldAtEndByWinner": 0,
+      "heldAtEndVp": 34,
+      "draftedRoundSum": 4,
+      "draftedOrderSum": 3,
+      "draftedByRound": [null, null, null, 1]
+    },
+    "officer": {
+      "offered": 88,
+      "drafted": 45,
+      "draftedByWinner": 11,
+      "assigned": 37,
+      "triggered": 100,
+      "discardedUpkeep": 21,
+      "discardedDraft": 8,
+      "replaced": 11,
+      "heldAtEnd": 23,
+      "heldAtEndByWinner": 4,
+      "heldAtEndVp": 253,
+      "draftedRoundSum": 159,
+      "draftedOrderSum": 111,
+      "draftedByRound": [8, 9, 6, 5, 7, 10]
+    },
+    "werewolf": {
+      "offered": 86,
+      "drafted": 41,
+      "draftedByWinner": 11,
+      "assigned": 28,
+      "triggered": 84,
+      "discardedUpkeep": 14,
+      "discardedDraft": 13,
+      "replaced": 24,
+      "heldAtEnd": 7,
+      "heldAtEndByWinner": 1,
+      "heldAtEndVp": 78,
+      "draftedRoundSum": 136,
+      "draftedOrderSum": 115,
+      "draftedByRound": [6, 9, 9, 6, 5, 6]
+    },
+    "tactician": {
+      "offered": 86,
+      "drafted": 3,
+      "draftedByWinner": 0,
+      "assigned": 2,
+      "triggered": 18,
+      "discardedUpkeep": 13,
+      "discardedDraft": 1,
+      "replaced": 5,
+      "heldAtEnd": 11,
+      "heldAtEndByWinner": 2,
+      "heldAtEndVp": 122,
+      "draftedRoundSum": 17,
+      "draftedOrderSum": 6,
+      "draftedByRound": [null, null, null, null, 1, 2]
+    },
+    "snitch": {
+      "offered": 177,
+      "drafted": 172,
+      "draftedByWinner": 55,
+      "assigned": 165,
+      "triggered": 484,
+      "discardedUpkeep": 27,
+      "discardedDraft": 7,
+      "replaced": 25,
+      "heldAtEnd": 107,
+      "heldAtEndByWinner": 33,
+      "heldAtEndVp": 1214,
+      "draftedRoundSum": 605,
+      "draftedOrderSum": 324,
+      "draftedByRound": [21, 35, 33, 26, 31, 26]
+    },
+    "contractor": {
+      "offered": 88,
+      "drafted": 86,
+      "draftedByWinner": 25,
+      "assigned": 85,
+      "triggered": 203,
+      "discardedUpkeep": 28,
+      "discardedDraft": 1,
+      "replaced": 1,
+      "heldAtEnd": 53,
+      "heldAtEndByWinner": 20,
+      "heldAtEndVp": 604,
+      "draftedRoundSum": 316,
+      "draftedOrderSum": 150,
+      "draftedByRound": [13, 13, 14, 13, 15, 18]
+    },
+    "pickpocket": {
+      "offered": 89,
+      "drafted": 89,
+      "draftedByWinner": 24,
+      "assigned": 83,
+      "triggered": 284,
+      "discardedUpkeep": 0,
+      "discardedDraft": 6,
+      "replaced": 23,
+      "heldAtEnd": 43,
+      "heldAtEndByWinner": 9,
+      "heldAtEndVp": 479,
+      "draftedRoundSum": 307,
+      "draftedOrderSum": 124,
+      "draftedByRound": [16, 16, 13, 15, 14, 15]
+    },
+    "storekeeper": {
+      "offered": 89,
+      "drafted": 68,
+      "draftedByWinner": 26,
+      "assigned": 51,
+      "triggered": 130,
+      "discardedUpkeep": 20,
+      "discardedDraft": 17,
+      "replaced": 22,
+      "heldAtEnd": 21,
+      "heldAtEndByWinner": 8,
+      "heldAtEndVp": 245,
+      "draftedRoundSum": 250,
+      "draftedOrderSum": 165,
+      "draftedByRound": [10, 10, 11, 10, 15, 12]
+    },
+    "troublemaker": {
+      "offered": 89,
+      "drafted": 18,
+      "draftedByWinner": 5,
+      "assigned": 10,
+      "triggered": 87,
+      "discardedUpkeep": 14,
+      "discardedDraft": 8,
+      "replaced": 14,
+      "heldAtEnd": 12,
+      "heldAtEndByWinner": 5,
+      "heldAtEndVp": 133,
+      "draftedRoundSum": 67,
+      "draftedOrderSum": 50,
+      "draftedByRound": [2, 1, 6, 3, 3, 3]
+    },
+    "renegade": {
+      "offered": 90,
+      "drafted": 5,
+      "draftedByWinner": 2,
+      "assigned": 3,
+      "triggered": 6,
+      "discardedUpkeep": 12,
+      "discardedDraft": 2,
+      "replaced": 11,
+      "heldAtEnd": 15,
+      "heldAtEndByWinner": 3,
+      "heldAtEndVp": 161,
+      "draftedRoundSum": 23,
+      "draftedOrderSum": 14,
+      "draftedByRound": [null, 1, 1, null, null, 3]
+    },
+    "scavenger": {
+      "offered": 172,
+      "drafted": 171,
+      "draftedByWinner": 59,
+      "assigned": 162,
+      "triggered": 497,
+      "discardedUpkeep": 0,
+      "discardedDraft": 9,
+      "replaced": 72,
+      "heldAtEnd": 62,
+      "heldAtEndByWinner": 22,
+      "heldAtEndVp": 701,
+      "draftedRoundSum": 600,
+      "draftedOrderSum": 257,
+      "draftedByRound": [30, 29, 25, 27, 31, 29]
+    },
+    "oreMiner": {
+      "offered": 88,
+      "drafted": 83,
+      "draftedByWinner": 23,
+      "assigned": 79,
+      "triggered": 189,
+      "discardedUpkeep": 36,
+      "discardedDraft": 4,
+      "replaced": 13,
+      "heldAtEnd": 34,
+      "heldAtEndByWinner": 12,
+      "heldAtEndVp": 386,
+      "draftedRoundSum": 270,
+      "draftedOrderSum": 169,
+      "draftedByRound": [18, 15, 15, 11, 11, 13]
+    },
+    "gravedigger": {
+      "offered": 94,
+      "drafted": 55,
+      "draftedByWinner": 24,
+      "assigned": 38,
+      "triggered": 48,
+      "discardedUpkeep": 21,
+      "discardedDraft": 17,
+      "replaced": 20,
+      "heldAtEnd": 14,
+      "heldAtEndByWinner": 4,
+      "heldAtEndVp": 150,
+      "draftedRoundSum": 193,
+      "draftedOrderSum": 146,
+      "draftedByRound": [8, 10, 10, 9, 9, 9]
+    },
+    "blackmailer": {
+      "offered": 88,
+      "drafted": 88,
+      "draftedByWinner": 24,
+      "assigned": 88,
+      "triggered": 72,
+      "discardedUpkeep": 32,
+      "discardedDraft": 0,
+      "replaced": 0,
+      "heldAtEnd": 55,
+      "heldAtEndByWinner": 16,
+      "heldAtEndVp": 623,
+      "draftedRoundSum": 325,
+      "draftedOrderSum": 88,
+      "draftedByRound": [13, 11, 12, 23, 12, 17]
+    },
+    "alchemist": {
+      "offered": 88,
+      "drafted": 10,
+      "draftedByWinner": 1,
+      "assigned": 5,
+      "triggered": 29,
+      "discardedUpkeep": 10,
+      "discardedDraft": 5,
+      "replaced": 14,
+      "heldAtEnd": 3,
+      "heldAtEndByWinner": 2,
+      "heldAtEndVp": 38,
+      "draftedRoundSum": 34,
+      "draftedOrderSum": 27,
+      "draftedByRound": [2, 1, 3, 1, 1, 2]
+    },
+    "nightHunter": {
+      "offered": 90,
+      "drafted": 1,
+      "draftedByWinner": 0,
+      "assigned": 0,
+      "triggered": 20,
+      "discardedUpkeep": 12,
+      "discardedDraft": 1,
+      "replaced": 18,
+      "heldAtEnd": 4,
+      "heldAtEndByWinner": 0,
+      "heldAtEndVp": 40,
+      "draftedRoundSum": 6,
+      "draftedOrderSum": 2,
+      "draftedByRound": [null, null, null, null, null, 1]
+    },
+    "bloodsucker": {
+      "offered": 83,
+      "drafted": 53,
+      "draftedByWinner": 17,
+      "assigned": 37,
+      "triggered": 96,
+      "discardedUpkeep": 0,
+      "discardedDraft": 16,
+      "replaced": 30,
+      "heldAtEnd": 3,
+      "heldAtEndByWinner": 0,
+      "heldAtEndVp": 34,
+      "draftedRoundSum": 182,
+      "draftedOrderSum": 131,
+      "draftedByRound": [7, 10, 12, 9, 7, 8]
+    },
+    "chronicler": {
+      "offered": 90,
+      "drafted": 90,
+      "draftedByWinner": 42,
+      "assigned": 90,
+      "triggered": 246,
+      "discardedUpkeep": 23,
+      "discardedDraft": 0,
+      "replaced": 0,
+      "heldAtEnd": 67,
+      "heldAtEndByWinner": 32,
+      "heldAtEndVp": 812,
+      "draftedRoundSum": 338,
+      "draftedOrderSum": 100,
+      "draftedByRound": [14, 7, 13, 21, 23, 12]
+    },
+    "armorer": {
+      "offered": 89,
+      "drafted": 46,
+      "draftedByWinner": 15,
+      "assigned": 37,
+      "triggered": 110,
+      "discardedUpkeep": 27,
+      "discardedDraft": 9,
+      "replaced": 12,
+      "heldAtEnd": 27,
+      "heldAtEndByWinner": 9,
+      "heldAtEndVp": 303,
+      "draftedRoundSum": 161,
+      "draftedOrderSum": 121,
+      "draftedByRound": [6, 7, 9, 9, 12, 3]
+    },
+    "marauder": {
+      "offered": 90,
+      "drafted": 55,
+      "draftedByWinner": 15,
+      "assigned": 39,
+      "triggered": 123,
+      "discardedUpkeep": 0,
+      "discardedDraft": 16,
+      "replaced": 38,
+      "heldAtEnd": 7,
+      "heldAtEndByWinner": 3,
+      "heldAtEndVp": 80,
+      "draftedRoundSum": 181,
+      "draftedOrderSum": 139,
+      "draftedByRound": [8, 10, 14, 10, 7, 6]
+    },
+    "oreBaron": {
+      "offered": 85,
+      "drafted": 85,
+      "draftedByWinner": 20,
+      "assigned": 85,
+      "triggered": 213,
+      "discardedUpkeep": 29,
+      "discardedDraft": 0,
+      "replaced": 0,
+      "heldAtEnd": 56,
+      "heldAtEndByWinner": 14,
+      "heldAtEndVp": 630,
+      "draftedRoundSum": 294,
+      "draftedOrderSum": 97,
+      "draftedByRound": [18, 16, 10, 8, 16, 17]
+    },
+    "informant": {
+      "offered": 87,
+      "drafted": 68,
+      "draftedByWinner": 25,
+      "assigned": 56,
+      "triggered": 148,
+      "discardedUpkeep": 12,
+      "discardedDraft": 12,
+      "replaced": 27,
+      "heldAtEnd": 27,
+      "heldAtEndByWinner": 7,
+      "heldAtEndVp": 303,
+      "draftedRoundSum": 251,
+      "draftedOrderSum": 148,
+      "draftedByRound": [7, 13, 7, 19, 11, 11]
+    },
+    "saboteur": {
+      "offered": 87,
+      "drafted": 18,
+      "draftedByWinner": 5,
+      "assigned": 15,
+      "triggered": 67,
+      "discardedUpkeep": 19,
+      "discardedDraft": 3,
+      "replaced": 8,
+      "heldAtEnd": 18,
+      "heldAtEndByWinner": 6,
+      "heldAtEndVp": 214,
+      "draftedRoundSum": 58,
+      "draftedOrderSum": 49,
+      "draftedByRound": [2, 7, 3, null, 3, 3]
+    },
+    "mason": {
+      "offered": 92,
+      "drafted": 24,
+      "draftedByWinner": 10,
+      "assigned": 20,
+      "triggered": 97,
+      "discardedUpkeep": 24,
+      "discardedDraft": 4,
+      "replaced": 10,
+      "heldAtEnd": 22,
+      "heldAtEndByWinner": 9,
+      "heldAtEndVp": 250,
+      "draftedRoundSum": 87,
+      "draftedOrderSum": 68,
+      "draftedByRound": [4, 5, 2, 5, 1, 7]
+    },
+    "intriguer": {
+      "offered": 85,
+      "drafted": 43,
+      "draftedByWinner": 14,
+      "assigned": 23,
+      "triggered": 91,
+      "discardedUpkeep": 0,
+      "discardedDraft": 20,
+      "replaced": 31,
+      "heldAtEnd": 4,
+      "heldAtEndByWinner": 1,
+      "heldAtEndVp": 44,
+      "draftedRoundSum": 157,
+      "draftedOrderSum": 115,
+      "draftedByRound": [5, 7, 7, 10, 7, 7]
+    },
+    "diplomat": {
+      "offered": 87,
+      "drafted": 70,
+      "draftedByWinner": 23,
+      "assigned": 70,
+      "triggered": 191,
+      "discardedUpkeep": 41,
+      "discardedDraft": 0,
+      "replaced": 2,
+      "heldAtEnd": 38,
+      "heldAtEndByWinner": 15,
+      "heldAtEndVp": 448,
+      "draftedRoundSum": 210,
+      "draftedOrderSum": 158,
+      "draftedByRound": [16, 15, 16, 7, 8, 8]
+    },
+    "treasurer": {
+      "offered": 85,
+      "drafted": 73,
+      "draftedByWinner": 28,
+      "assigned": 58,
+      "triggered": 144,
+      "discardedUpkeep": 8,
+      "discardedDraft": 15,
+      "replaced": 31,
+      "heldAtEnd": 22,
+      "heldAtEndByWinner": 10,
+      "heldAtEndVp": 259,
+      "draftedRoundSum": 264,
+      "draftedOrderSum": 168,
+      "draftedByRound": [10, 13, 10, 12, 18, 10]
+    },
+    "mercenary": {
+      "offered": 96,
+      "drafted": 81,
+      "draftedByWinner": 32,
+      "assigned": 59,
+      "triggered": 165,
+      "discardedUpkeep": 0,
+      "discardedDraft": 22,
+      "replaced": 49,
+      "heldAtEnd": 8,
+      "heldAtEndByWinner": 3,
+      "heldAtEndVp": 90,
+      "draftedRoundSum": 278,
+      "draftedOrderSum": 181,
+      "draftedByRound": [19, 9, 13, 12, 14, 14]
+    },
+    "hypocrite": {
+      "offered": 87,
+      "drafted": 4,
+      "draftedByWinner": 1,
+      "assigned": 1,
+      "triggered": 12,
+      "discardedUpkeep": 8,
+      "discardedDraft": 3,
+      "replaced": 9,
+      "heldAtEnd": 3,
+      "heldAtEndByWinner": 0,
+      "heldAtEndVp": 28,
+      "draftedRoundSum": 15,
+      "draftedOrderSum": 12,
+      "draftedByRound": [1, null, 1, null, 1, 1]
+    },
+    "shapeshifter": {
+      "offered": 94,
+      "drafted": 81,
+      "draftedByWinner": 38,
+      "assigned": 74,
+      "triggered": 209,
+      "discardedUpkeep": 24,
+      "discardedDraft": 7,
+      "replaced": 12,
+      "heldAtEnd": 46,
+      "heldAtEndByWinner": 25,
+      "heldAtEndVp": 567,
+      "draftedRoundSum": 259,
+      "draftedOrderSum": 169,
+      "draftedByRound": [20, 14, 11, 14, 10, 12]
+    },
+    "infiltrator": {
+      "offered": 88,
+      "drafted": 23,
+      "draftedByWinner": 11,
+      "assigned": 19,
+      "triggered": 88,
+      "discardedUpkeep": 19,
+      "discardedDraft": 4,
+      "replaced": 17,
+      "heldAtEnd": 11,
+      "heldAtEndByWinner": 4,
+      "heldAtEndVp": 122,
+      "draftedRoundSum": 80,
+      "draftedOrderSum": 67,
+      "draftedByRound": [5, null, 6, 7, 1, 4]
+    }
+  },
+  "resources": {
+    "gold": {
+      "gained": {
+        "location": 1458,
+        "mass": 560,
+        "combatReward": 500,
+        "severance": 1473,
+        "character": 2766,
+        "shop": 962,
+        "trackBoost": 486,
+        "chancery": 498
+      },
+      "spent": {
+        "cityEntry": 1075,
+        "build": 5156,
+        "market": 552,
+        "character": 538,
+        "mass": 646,
+        "presenceToll": 56,
+        "cityHall": 3
+      },
+      "leftAtEnd": 1277,
+      "leftAtEndWinners": 431
+    },
+    "blood": {
+      "gained": {
+        "location": 2361,
+        "abbey": 1064,
+        "combatReward": 450,
+        "trackBoost": 496,
+        "character": 754,
+        "mass": 1615,
+        "chancery": 624,
+        "revive": 105
+      },
+      "spent": {
+        "cityEntry": 1782,
+        "market": 210,
+        "mass": 224,
+        "upkeep": 4723,
+        "presenceToll": 187,
+        "lairExchange": 78
+      },
+      "leftAtEnd": 565,
+      "leftAtEndWinners": 163
+    },
+    "ore": {
+      "gained": {
+        "market": 762,
+        "location": 326,
+        "combatReward": 489,
+        "lairStash": 345,
+        "trackBoost": 722,
+        "character": 276,
+        "severance": 423,
+        "oreBaron": 330,
+        "lairExchange": 26,
+        "chancery": 6
+      },
+      "spent": {
+        "build": 899,
+        "cityHall": 2013,
+        "location": 32
+      },
+      "leftAtEnd": 761,
+      "leftAtEndWinners": 215
+    },
+    "compromat": {
+      "gained": {
+        "location": 122,
+        "executioner": 1450,
+        "displaced": 233
+      },
+      "spent": {
+        "cityHall": 878,
+        "chancery": 333
+      },
+      "leftAtEnd": 594,
+      "leftAtEndWinners": 149
+    }
+  },
+  "stockByRound": {
+    "gold": [489, 495, 653, 730, 920, 1277],
+    "blood": [304, 451, 580, 949, 1050, 565],
+    "ore": [336, 533, 634, 577, 616, 761],
+    "compromat": [167, 366, 498, 561, 550, 594]
+  },
+  "stockByRoundWinners": {
+    "gold": [146, 170, 186, 262, 324, 431],
+    "blood": [112, 153, 228, 371, 351, 163],
+    "ore": [93, 182, 215, 184, 202, 215],
+    "compromat": [56, 124, 166, 175, 172, 149]
+  },
+  "hospitalByRound": [93, 158, 182, 190, 162, 152],
+  "upkeepDiscards": 524,
+  "influence": {
+    "forest": {
+      "gained": {
+        "combat": 452,
+        "cityHall": 521,
+        "diplomat": 56,
+        "blackmailer": 31
+      },
+      "lost": {
+        "blackmailer": 31,
+        "renegade": 1
+      },
+      "final": 1028,
+      "finalWinners": 384,
+      "reached": {
+        "3": 206,
+        "6": 57
+      },
+      "firstToMax": 58
+    },
+    "valley": {
+      "gained": {
+        "combat": 452,
+        "cityHall": 453,
+        "diplomat": 67,
+        "blackmailer": 17
+      },
+      "lost": {
+        "blackmailer": 17,
+        "renegade": 1
+      },
+      "final": 971,
+      "finalWinners": 338,
+      "reached": {
+        "3": 186,
+        "6": 55
+      },
+      "firstToMax": 56
+    },
+    "city": {
+      "gained": {
+        "combat": 437,
+        "combatBonus": 573,
+        "cityHall": 772,
+        "blackmailer": 36,
+        "diplomat": 94
+      },
+      "lost": {
+        "blackmailer": 36,
+        "renegade": 4
+      },
+      "final": 1872,
+      "finalWinners": 664,
+      "reached": {
+        "3": 286,
+        "5": 244,
+        "8": 120
+      },
+      "firstToMax": 89
+    }
+  },
+  "combatTokens": {
+    "decoy": {
+      "played": 1584,
+      "won": 510
+    },
+    "thrust": {
+      "played": 496,
+      "won": 243
+    },
+    "plus2": {
+      "played": 571,
+      "won": 322
+    },
+    "shield": {
+      "played": 781,
+      "won": 203
+    },
+    "retreat": {
+      "played": 93,
+      "won": 0
+    },
+    "reinforce": {
+      "played": 285,
+      "won": 117
+    }
+  },
+  "roundWins": {
+    "player": [699, 824, 260, 17],
+    "best": [5, 318, 260, 17]
+  },
+  "plots": {
+    "forest-mine": {
+      "built": 100,
+      "byWinner": 33,
+      "round": 143,
+      "buildings": {
+        "abbey": 61,
+        "shop": 15,
+        "crypt": 24
+      }
+    },
+    "forest-witchCircle": {
+      "built": 100,
+      "byWinner": 43,
+      "round": 198,
+      "buildings": {
+        "abbey": 16,
+        "crypt": 61,
+        "shop": 23
+      }
+    },
+    "valley-mass": {
+      "built": 100,
+      "byWinner": 39,
+      "round": 245,
+      "buildings": {
+        "crypt": 43,
+        "shop": 26,
+        "abbey": 31
+      }
+    },
+    "forest-lair": {
+      "built": 100,
+      "byWinner": 30,
+      "round": 250,
+      "buildings": {
+        "shop": 29,
+        "crypt": 57,
+        "abbey": 14
+      }
+    },
+    "valley-market": {
+      "built": 100,
+      "byWinner": 26,
+      "round": 262,
+      "buildings": {
+        "crypt": 61,
+        "abbey": 22,
+        "shop": 17
+      }
+    },
+    "forest-lair-witchCircle": {
+      "built": 94,
+      "byWinner": 30,
+      "round": 418,
+      "buildings": {
+        "crypt": 33,
+        "shop": 21,
+        "abbey": 40
+      }
+    },
+    "forest-mine-lair": {
+      "built": 100,
+      "byWinner": 33,
+      "round": 340,
+      "buildings": {
+        "crypt": 37,
+        "abbey": 31,
+        "shop": 32
+      }
+    },
+    "city-underground-cityHall": {
+      "built": 100,
+      "byWinner": 40,
+      "round": 311,
+      "buildings": {
+        "crypt": 46,
+        "abbey": 33,
+        "shop": 21
+      }
+    },
+    "valley-tavern": {
+      "built": 100,
+      "byWinner": 27,
+      "round": 255,
+      "buildings": {
+        "crypt": 61,
+        "shop": 17,
+        "abbey": 22
+      }
+    },
+    "city-underground-chancery": {
+      "built": 100,
+      "byWinner": 47,
+      "round": 210,
+      "buildings": {
+        "shop": 20,
+        "abbey": 32,
+        "crypt": 48
+      }
+    },
+    "forest-mine-witchCircle": {
+      "built": 98,
+      "byWinner": 29,
+      "round": 392,
+      "buildings": {
+        "shop": 22,
+        "crypt": 47,
+        "abbey": 29
+      }
+    },
+    "valley-market-tavern": {
+      "built": 89,
+      "byWinner": 26,
+      "round": 406,
+      "buildings": {
+        "crypt": 35,
+        "abbey": 37,
+        "shop": 17
+      }
+    },
+    "city-underground-commissariat": {
+      "built": 98,
+      "byWinner": 32,
+      "round": 247,
+      "buildings": {
+        "abbey": 18,
+        "crypt": 67,
+        "shop": 13
+      }
+    },
+    "city-chancery-commissariat": {
+      "built": 98,
+      "byWinner": 38,
+      "round": 373,
+      "buildings": {
+        "crypt": 30,
+        "shop": 24,
+        "abbey": 44
+      }
+    },
+    "city-chancery-cityHall": {
+      "built": 96,
+      "byWinner": 44,
+      "round": 385,
+      "buildings": {
+        "crypt": 47,
+        "abbey": 28,
+        "shop": 21
+      }
+    },
+    "city-commissariat-cityHall": {
+      "built": 91,
+      "byWinner": 39,
+      "round": 405,
+      "buildings": {
+        "abbey": 40,
+        "crypt": 32,
+        "shop": 19
+      }
+    },
+    "valley-mass-tavern": {
+      "built": 82,
+      "byWinner": 26,
+      "round": 383,
+      "buildings": {
+        "abbey": 41,
+        "shop": 9,
+        "crypt": 32
+      }
+    },
+    "valley-mass-market": {
+      "built": 77,
+      "byWinner": 30,
+      "round": 393,
+      "buildings": {
+        "abbey": 42,
+        "crypt": 21,
+        "shop": 14
+      }
+    }
+  },
+  "battle": {
+    "seats": {
+      "p0": {
+        "games": 100,
+        "wins": 41,
+        "vp": 1153,
+        "vpParts": {
+          "prestige": 658,
+          "influence": 388,
+          "first": 75,
+          "presence": 32
+        },
+        "fought": 1253,
+        "won": 541,
+        "second": 471,
+        "tied": 111,
+        "lostToRuler": 101,
+        "foughtByRegion": {
+          "forest": 390,
+          "city": 486,
+          "valley": 377
+        },
+        "wonByRegion": {
+          "city": 197,
+          "forest": 181,
+          "valley": 163
+        },
+        "secondByRegion": {
+          "valley": 156,
+          "city": 171,
+          "forest": 144
+        },
+        "influence": {
+          "forest": 340,
+          "valley": 311,
+          "city": 635
+        },
+        "influenceGained": {
+          "city": 651,
+          "forest": 354,
+          "valley": 317
+        },
+        "influenceFromCombat": {
+          "city": 344,
+          "forest": 170,
+          "valley": 160
+        },
+        "tokens": {
+          "decoy": 526,
+          "plus2": 186,
+          "reinforce": 107,
+          "shield": 262,
+          "thrust": 172,
+          "retreat": 25
+        },
+        "tokensWon": {
+          "decoy": 201,
+          "plus2": 127,
+          "shield": 73,
+          "reinforce": 53,
+          "thrust": 87
+        },
+        "rearmed": {},
+        "rearmGold": 0,
+        "builds": 584,
+        "rewardBuilds": 147,
+        "secondRewards": {
+          "ore1": 156,
+          "influence1": 158,
+          "blood1+gold1": 52,
+          "gold2": 48,
+          "blood2": 44
+        }
+      },
+      "p1": {
+        "games": 100,
+        "wins": 26,
+        "vp": 1129,
+        "vpParts": {
+          "prestige": 635,
+          "influence": 398,
+          "first": 69,
+          "presence": 27
+        },
+        "fought": 1253,
+        "won": 477,
+        "second": 536,
+        "tied": 116,
+        "lostToRuler": 104,
+        "foughtByRegion": {
+          "forest": 380,
+          "valley": 378,
+          "city": 495
+        },
+        "wonByRegion": {
+          "forest": 161,
+          "valley": 167,
+          "city": 149
+        },
+        "secondByRegion": {
+          "valley": 166,
+          "city": 209,
+          "forest": 161
+        },
+        "influence": {
+          "forest": 394,
+          "valley": 338,
+          "city": 617
+        },
+        "influenceGained": {
+          "forest": 405,
+          "city": 628,
+          "valley": 344
+        },
+        "influenceFromCombat": {
+          "forest": 155,
+          "city": 343,
+          "valley": 162
+        },
+        "tokens": {
+          "thrust": 167,
+          "plus2": 205,
+          "decoy": 539,
+          "shield": 256,
+          "retreat": 29,
+          "reinforce": 86
+        },
+        "tokensWon": {
+          "thrust": 83,
+          "decoy": 172,
+          "plus2": 116,
+          "reinforce": 33,
+          "shield": 73
+        },
+        "rearmed": {},
+        "rearmGold": 0,
+        "builds": 536,
+        "rewardBuilds": 144,
+        "secondRewards": {
+          "ore1": 166,
+          "influence1": 198,
+          "blood1+gold1": 51,
+          "gold2": 59,
+          "blood2": 51
+        }
+      },
+      "p2": {
+        "games": 100,
+        "wins": 33,
+        "vp": 1142,
+        "vpParts": {
+          "prestige": 692,
+          "influence": 368,
+          "first": 59,
+          "presence": 23
+        },
+        "fought": 1211,
+        "won": 377,
+        "second": 562,
+        "tied": 109,
+        "lostToRuler": 113,
+        "foughtByRegion": {
+          "forest": 366,
+          "valley": 368,
+          "city": 477
+        },
+        "wonByRegion": {
+          "valley": 135,
+          "forest": 128,
+          "city": 114
+        },
+        "secondByRegion": {
+          "forest": 170,
+          "city": 225,
+          "valley": 167
+        },
+        "influence": {
+          "forest": 294,
+          "valley": 322,
+          "city": 620
+        },
+        "influenceGained": {
+          "valley": 328,
+          "city": 633,
+          "forest": 301
+        },
+        "influenceFromCombat": {
+          "valley": 130,
+          "city": 323,
+          "forest": 127
+        },
+        "tokens": {
+          "plus2": 180,
+          "thrust": 157,
+          "retreat": 39,
+          "shield": 263,
+          "decoy": 519,
+          "reinforce": 92
+        },
+        "tokensWon": {
+          "thrust": 73,
+          "shield": 57,
+          "decoy": 137,
+          "plus2": 79,
+          "reinforce": 31
+        },
+        "rearmed": {},
+        "rearmGold": 0,
+        "builds": 603,
+        "rewardBuilds": 108,
+        "secondRewards": {
+          "gold2": 64,
+          "influence1": 217,
+          "blood2": 51,
+          "ore1": 167,
+          "blood1+gold1": 55
+        }
+      }
+    },
+    "winners": {
+      "games": 100,
+      "wins": 100,
+      "vp": 1290,
+      "vpParts": {
+        "prestige": 716,
+        "influence": 429,
+        "first": 96,
+        "presence": 49
+      },
+      "fought": 1280,
+      "won": 529,
+      "second": 529,
+      "tied": 106,
+      "lostToRuler": 114,
+      "foughtByRegion": {
+        "forest": 394,
+        "valley": 386,
+        "city": 500
+      },
+      "wonByRegion": {
+        "valley": 167,
+        "forest": 184,
+        "city": 178
+      },
+      "secondByRegion": {
+        "forest": 165,
+        "city": 210,
+        "valley": 154
+      },
+      "influence": {
+        "forest": 384,
+        "valley": 338,
+        "city": 664
+      },
+      "influenceGained": {
+        "valley": 343,
+        "city": 682,
+        "forest": 397
+      },
+      "influenceFromCombat": {
+        "valley": 158,
+        "city": 360,
+        "forest": 176
+      },
+      "tokens": {
+        "plus2": 200,
+        "thrust": 173,
+        "retreat": 29,
+        "shield": 257,
+        "decoy": 549,
+        "reinforce": 101
+      },
+      "tokensWon": {
+        "thrust": 91,
+        "shield": 71,
+        "decoy": 204,
+        "reinforce": 40,
+        "plus2": 123
+      },
+      "rearmed": {},
+      "rearmGold": 0,
+      "builds": 612,
+      "rewardBuilds": 158,
+      "secondRewards": {
+        "gold2": 59,
+        "influence1": 197,
+        "ore1": 154,
+        "blood2": 50,
+        "blood1+gold1": 56
+      }
+    },
+    "all": {
+      "games": 300,
+      "wins": 100,
+      "vp": 3424,
+      "vpParts": {
+        "prestige": 1985,
+        "influence": 1154,
+        "first": 203,
+        "presence": 82
+      },
+      "fought": 3717,
+      "won": 1395,
+      "second": 1569,
+      "tied": 336,
+      "lostToRuler": 318,
+      "foughtByRegion": {
+        "forest": 1136,
+        "city": 1458,
+        "valley": 1123
+      },
+      "wonByRegion": {
+        "city": 460,
+        "forest": 470,
+        "valley": 465
+      },
+      "secondByRegion": {
+        "valley": 489,
+        "city": 605,
+        "forest": 475
+      },
+      "influence": {
+        "forest": 1028,
+        "valley": 971,
+        "city": 1872
+      },
+      "influenceGained": {
+        "city": 1912,
+        "forest": 1060,
+        "valley": 989
+      },
+      "influenceFromCombat": {
+        "city": 1010,
+        "forest": 452,
+        "valley": 452
+      },
+      "tokens": {
+        "decoy": 1584,
+        "plus2": 571,
+        "reinforce": 285,
+        "shield": 781,
+        "thrust": 496,
+        "retreat": 93
+      },
+      "tokensWon": {
+        "decoy": 510,
+        "plus2": 322,
+        "shield": 203,
+        "reinforce": 117,
+        "thrust": 243
+      },
+      "rearmed": {},
+      "rearmGold": 0,
+      "builds": 1723,
+      "rewardBuilds": 399,
+      "secondRewards": {
+        "ore1": 489,
+        "influence1": 573,
+        "blood1+gold1": 158,
+        "gold2": 171,
+        "blood2": 146
+      }
+    },
+    "battles": {
+      "total": 1738,
+      "byRegion": {
+        "forest": {
+          "fought": 567,
+          "playerWon": 470,
+          "rulerWon": 50,
+          "none": 47,
+          "seconds": 475,
+          "fighters": 1136
+        },
+        "valley": {
+          "fought": 572,
+          "playerWon": 465,
+          "rulerWon": 50,
+          "none": 57,
+          "seconds": 489,
+          "fighters": 1123
+        },
+        "city": {
+          "fought": 599,
+          "playerWon": 460,
+          "rulerWon": 75,
+          "none": 64,
+          "seconds": 605,
+          "fighters": 1458
+        }
+      },
+      "fighters": [null, 361, 775, 602]
+    },
+    "ruler": {
+      "games": 100,
+      "won": 0,
+      "vp": 978,
+      "vpBattle": 378,
+      "vpRound": 600,
+      "wonRoundSum": 0,
+      "battles": 554,
+      "wins": 175,
+      "beaten": 335,
+      "strength": 1645,
+      "token": 738,
+      "hidden": 778,
+      "figure": 129,
+      "byRegion": {
+        "valley": {
+          "battles": 167,
+          "wins": 50
+        },
+        "city": {
+          "battles": 208,
+          "wins": 75
+        },
+        "forest": {
+          "battles": 179,
+          "wins": 50
+        }
+      },
+      "presence": {
+        "valley": 187,
+        "city": 209,
+        "forest": 204
+      },
+      "decrees": {
+        "cityToll": {
+          "drawn": 112,
+          "battles": 109,
+          "wins": 28
+        },
+        "poorMines": {
+          "drawn": 114,
+          "battles": 108,
+          "wins": 24
+        },
+        "openGates": {
+          "drawn": 59,
+          "battles": 54,
+          "wins": 9
+        },
+        "buildTax": {
+          "drawn": 81,
+          "battles": 73,
+          "wins": 16
+        },
+        "militia": {
+          "drawn": 81,
+          "battles": 76,
+          "wins": 29
+        },
+        "garrison": {
+          "drawn": 34,
+          "battles": 31,
+          "wins": 17
+        },
+        "veterans": {
+          "drawn": 59,
+          "battles": 53,
+          "wins": 32
+        },
+        "disarm": {
+          "drawn": 27,
+          "battles": 22,
+          "wins": 12
+        },
+        "truce": {
+          "drawn": 33,
+          "battles": 28,
+          "wins": 8
+        }
+      },
+      "vpByRound": [170, 328, 500, 640, 812, 978],
+      "gamesByRound": [100, 100, 100, 100, 100, 100]
+    },
+    "freeRefresh": 319
+  }
+}

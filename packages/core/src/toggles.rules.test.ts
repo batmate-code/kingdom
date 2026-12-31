@@ -1,21 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { getObservation } from './engine';
-import type { GameState } from './types';
 import { edit, locationOptions, newGame, place, setResources, setWorker, turnTo } from './testing';
 
 describe('Переключатели спорных правил (вариант B)', () => {
-  it('OQ-5: в Ратуше нельзя платить за влияние в регионе с полным треком', () => {
-    let s = setResources(turnTo(newGame({ rules: { cityHallAllowsFullTrack: false } }), 0), 0, {
-      ore: 1,
-    });
-    s = edit(s, (d) => {
-      (d.players[0] as GameState['players'][number]).influence.forest = 6;
-    });
-    s = place(s, 'cityHall', 1);
-    const regions = locationOptions(s).flatMap((o) => (o.kind === 'cityHall' ? [o.region] : []));
-    expect(regions).toEqual(['valley', 'city']);
-  });
-
   it('OQ-6: Подполье предлагает только те копии, которые есть чем выполнить', () => {
     let s = turnTo(newGame({ rules: { copyAllowsUselessTarget: false } }), 0);
     s = setResources(s, 0, { gold: 1, blood: 0, ore: 0 });

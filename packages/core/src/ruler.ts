@@ -5,14 +5,13 @@ import {
   PRESENCE,
   REGION_ORDER,
   RULER,
+  type DecreeId,
   type LocationId,
   type RegionId,
   type PresencePenalty,
   type Resources,
 } from '@vampire/data';
 import type { Ctx } from './context';
-import { changeResources } from './economy';
-import { getScores } from './scores';
 import { shuffleInPlace } from './rng';
 import type { CombatState, CombatStrength, GameState, PlayerId, RulerState } from './types';
 
@@ -29,89 +28,93 @@ export function newRuler(): RulerState {
   };
 }
 
+/** Мешок силы Правителя на раунд: базовый плюс жетоны указа (п. 118). */
+export function rulerBag(decree: DecreeId | undefined): number[] {
+  return [...RULER.strengthBag, ...(decree ? (DECREES[decree].bagExtra ?? []) : [])];
+}
+
+/** Колода указов (п. 120): каждый указ в DECREES.copies копиях. */
+export function decreeDeck(): DecreeId[] {
+  return DECREE_ORDER.flatMap((id) => Array.from({ length: DECREES[id].copies }, () => id));
+}
+
+/** Закрытых жетонов силы Правителя на регион в раунд указа (п. 117; «Усиление гарнизонов» — больше). */
+export function hiddenPerRegion(decree: DecreeId | undefined): number {
+  return RULER.hiddenPerRegion + (decree === 'garrison' ? DECREE_EFFECT.garrisonHidden : 0);
+}
+
 /**
- * Начало раунда: жетон силы Правителя на каждый регион (без повторов в раунде), указ и регион
- * присутствия (пп. 103–105). Сила открыта, поэтому «Мобилизация» и присутствие прибавляются сразу.
+ * Начало раунда: указ из колоды без возврата (п. 120), регион присутствия (пп. 103–105), на каждый
+ * регион жетон силы Правителя в открытую и закрытые (п. 117). Прибавка указа в регионе фигурки
+ * («Ополчение», «Ветераны») — к открытой силе сразу; закрытые жетоны вскрываются в бою региона.
  */
 export function dealRuler(c: Ctx): void {
   const d = c.draft;
   const ruler = d.ruler;
   if (!ruler) return;
-  const bag = [...RULER.strengthBag];
-  shuffleInPlace(d, bag);
-  REGION_ORDER.forEach((region, i) => {
-    const strength = bag[i];
-    if (strength === undefined) throw new Error('Не хватает жетонов силы Правителя');
-    ruler.strength[region] = strength;
-  });
   delete ruler.decree;
   delete ruler.presence;
-  delete ruler.target;
   if (d.config.rules.royalDecree) {
-    const deck = [...DECREE_ORDER];
-    shuffleInPlace(d, deck);
-    const decree = deck[0];
+    if (!ruler.decreeDeck) {
+      ruler.decreeDeck = decreeDeck();
+      shuffleInPlace(d, ruler.decreeDeck);
+    }
+    const decree = ruler.decreeDeck.pop();
     if (decree) ruler.decree = decree;
+    // «Городская пошлина»: вход в Город дороже до конца партии.
+    if (decree === 'cityToll') ruler.cityToll = (ruler.cityToll ?? 0) + 1;
   }
+  // Указ тянется раньше жетонов: указы мешка добавляют в него сильные жетоны (п. 118).
+  const bag = rulerBag(ruler.decree);
+  shuffleInPlace(d, bag);
+  const take = (): number => {
+    const t = bag.pop();
+    if (t === undefined) throw new Error('Не хватает жетонов силы Правителя');
+    return t;
+  };
   if (d.config.rules.rulerPresence) {
     const regions = [...REGION_ORDER];
     shuffleInPlace(d, regions);
     const presence = regions[0];
     if (presence) ruler.presence = presence;
   }
-  if (ruler.decree === 'mobilization') {
-    for (const r of REGION_ORDER) ruler.strength[r] += DECREE_EFFECT.mobilizationStrength;
+  ruler.hidden = {};
+  delete ruler.peeked;
+  ruler.drawn = [];
+  ruler.token = {};
+  for (const region of REGION_ORDER) {
+    ruler.strength[region] = 0;
+    if (!rulerFightsIn(d, region)) continue;
+    const open = take();
+    ruler.strength[region] = open;
+    ruler.token[region] = open;
+    ruler.drawn.push(open);
+    let hidden = 0;
+    for (let i = 0; i < hiddenPerRegion(ruler.decree); i++) hidden += take();
+    ruler.hidden[region] = hidden;
   }
+  if (d.config.rules.factions) ruler.bag = bag;
   const penalty = presencePenalty(d, ruler.presence);
   if (penalty?.kind === 'rulerStrength' && ruler.presence) {
-    ruler.strength[ruler.presence] = Math.max(
-      DECREE_EFFECT.minRulerStrength,
-      ruler.strength[ruler.presence] + penalty.amount,
-    );
+    ruler.strength[ruler.presence] += penalty.amount;
   }
-  chooseDecreeTarget(c);
   c.events.push({
     type: 'decreeRevealed',
     decree: ruler.decree ?? null,
     presence: ruler.presence ?? null,
     strength: { ...ruler.strength },
-    target: ruler.target ?? null,
   });
 }
 
-/** Единственный игрок с наибольшим (или наименьшим) значением; при ничьей — null (OQ-68). */
-function soleExtreme(values: readonly number[], pick: 'max' | 'min'): PlayerId | null {
-  const best = pick === 'max' ? Math.max(...values) : Math.min(...values);
-  const holders = values.flatMap((v, i) => (v === best ? [i] : []));
-  return holders.length === 1 ? (holders[0] ?? null) : null;
-}
-
-/**
- * Цель указа считается при открытии (OQ-68): лидер по руде (Конфискация), по ПО (Подозрение)
- * или отстающий по ПО (Королевская милость). Конфискация и милость сразу меняют ресурсы.
- */
-export function chooseDecreeTarget(c: Ctx): void {
-  const d = c.draft;
-  const ruler = d.ruler;
-  if (!ruler?.decree) return;
-  const vps = getScores(d).map((s) => s.vp);
-  let target: PlayerId | null = null;
-  if (ruler.decree === 'confiscation') {
-    const ore = d.players.map((p) => p.resources.ore);
-    target = soleExtreme(ore, 'max');
-    if (target !== null && (ore[target] ?? 0) < DECREE_EFFECT.confiscationMinOre) target = null;
-    if (target !== null) {
-      changeResources(c, target, { ore: -DECREE_EFFECT.confiscationOre }, 'decree');
-    }
-  } else if (ruler.decree === 'royalFavor') {
-    target = soleExtreme(vps, 'min');
-    if (target !== null)
-      changeResources(c, target, { gold: DECREE_EFFECT.royalFavorGold }, 'decree');
-  } else if (ruler.decree === 'suspicion') {
-    target = soleExtreme(vps, 'max');
-    if (target !== null && (vps[target] ?? 0) <= DECREE_EFFECT.suspicionMinVp) target = null;
-  }
-  if (target !== null) ruler.target = target;
+/** Бьётся ли Правитель в регионе (п. 123): только там, где фигурка; без присутствия — везде (OQ-75). */
+export function rulerFightsIn(
+  state: Pick<GameState, 'ruler' | 'config'>,
+  region: RegionId,
+): boolean {
+  const ruler = state.ruler;
+  if (!ruler) return false;
+  if (state.config.rules.rulerRegions === 'all' || !ruler.presence) return true;
+  return ruler.presence === region;
 }
 
 /** Штраф присутствия в регионе: есть, только если там стоит Правитель и открыт указ. */
@@ -121,23 +124,13 @@ export function presencePenalty(state: Pick<GameState, 'ruler'>, region: RegionI
   return DECREES[ruler.decree].presence;
 }
 
-/** Пошлина за рабочего игрока `player`, выставленного в регион присутствия (или null). */
+/** Пошлина за рабочего, выставленного в регион присутствия (или null). */
 export function presenceToll(
   state: Pick<GameState, 'ruler'>,
   region: RegionId,
-  player: PlayerId,
 ): Partial<Resources> | null {
   const p = presencePenalty(state, region);
-  if (p?.kind === 'toll') return p.resources;
-  if (p?.kind === 'leaderToll' && state.ruler?.target === player) return p.resources;
-  return null;
-}
-
-/** «Подозрение»: доплата золотом, если `player` — лидер, выбранный указом. */
-export function suspicionExtra(state: Pick<GameState, 'ruler'>, player: PlayerId): number {
-  return state.ruler?.decree === 'suspicion' && state.ruler.target === player
-    ? DECREE_EFFECT.suspicionGold
-    : 0;
+  return p?.kind === 'toll' ? p.resources : null;
 }
 
 /** «Скудные копи»: на сколько меньше дают Рудник и Ведьмин круг. */
@@ -147,19 +140,9 @@ export function poorMinesLess(state: Pick<GameState, 'ruler'>, location: Locatio
     : 0;
 }
 
-/** «Охота на ведьм»: Ведьмин круг закрыт (размещение и Подполье). */
-export function witchHuntClosed(state: Pick<GameState, 'ruler'>, location: LocationId): boolean {
-  return state.ruler?.decree === 'witchHunt' && location === 'witchCircle';
-}
-
-/** ПО за 1-е место в регионе присутствия при данном штрафе (п. 106; «Королевская милость» — больше). */
+/** ПО за 1-е место в регионе присутствия при данном штрафе (п. 120: только у «Скудных копей»). */
 export function presenceWinVp(penalty: PresencePenalty | null | undefined): number {
   return penalty?.kind === 'favorVp' ? penalty.vp : PRESENCE.winVp;
-}
-
-/** «Комендантский час»: вытеснять нельзя весь раунд (и Палачом). */
-export function curfew(state: Pick<GameState, 'ruler'>): boolean {
-  return state.ruler?.decree === 'curfew';
 }
 
 /** +ПО игроку на 1-м месте в регионе присутствия (п. 106). */
@@ -169,6 +152,7 @@ export function presenceWin(c: Ctx, region: RegionId, winner: PlayerId): void {
   const p = d.players[winner];
   if (!p) return;
   const vp = presenceWinVp(presencePenalty(d, region));
+  if (vp === 0) return;
   p.presenceVp += vp;
   c.events.push({ type: 'presenceVp', player: winner, region, vp });
 }
@@ -195,17 +179,64 @@ export function topFighter<T extends { strength: number; before: number }>(
 }
 
 /**
- * Победитель боя региона с Правителем как участником (OQ-67). Сила Правителя не меняется от
- * жетонов, поэтому его сила до вскрытия — она же. 'ruler' — первое место у Правителя.
+ * Места в бою (автор 12.12, п. 119). 1-е — единственный сильнейший (равенство решает сила до
+ * вскрытия, как в topFighter); 2-е — все, кто идёт следом с равной силой. Ничья за 1-е: первого
+ * нет, все сильнейшие — на 2-м месте.
+ */
+export function combatPlaces<T extends { strength: number; before: number }>(
+  sides: readonly T[],
+): { first: T | null; second: T[] } {
+  const sorted = [...sides].sort((a, b) => b.strength - a.strength || a.before - b.before);
+  const same = (a: T, b: T) => a.strength === b.strength && a.before === b.before;
+  const [top, next] = sorted;
+  if (!top) return { first: null, second: [] };
+  const topGroup = sorted.filter((s) => same(s, top));
+  if (topGroup.length > 1) return { first: null, second: topGroup };
+  return { first: top, second: next ? sorted.filter((s) => same(s, next)) : [] };
+}
+
+/**
+ * Бой региона: вскрыть закрытые жетоны силы Правителя (п. 117). Возвращает силу Правителя до
+ * вскрытия (открытую) и итоговую.
+ */
+export function revealRulerStrength(
+  c: Ctx,
+  region: RegionId,
+): { before: number; total: number; hidden: number; figure: number; token?: number } {
+  const ruler = c.draft.ruler;
+  if (!ruler) throw new Error('Правителя нет');
+  const before = ruler.strength[region];
+  const hidden = ruler.hidden?.[region];
+  if (typeof hidden === 'number') {
+    ruler.strength[region] += hidden;
+    ruler.drawn?.push(hidden);
+    delete ruler.hidden?.[region];
+  }
+  const token = ruler.token?.[region];
+  return {
+    before,
+    total: ruler.strength[region],
+    hidden: typeof hidden === 'number' ? hidden : 0,
+    figure: (() => {
+      const p = presencePenalty(c.draft, region);
+      return p?.kind === 'rulerStrength' ? p.amount : 0;
+    })(),
+    ...(token !== undefined ? { token } : {}),
+  };
+}
+
+/**
+ * Победитель боя региона с Правителем как участником (OQ-67). Его сила до вскрытия — открытая
+ * часть (п. 117: закрытый жетон вскрывается вместе с жетонами игроков). 'ruler' — первое место.
  */
 export function rulerCombatWinner(
   strengths: readonly CombatStrength[],
-  ruler: { strength: number; workers: number },
+  ruler: { strength: number; workers: number; before?: number },
   before: CombatState['before'] = [],
 ): PlayerId | 'ruler' | null {
   const top = topFighter([
     ...withBefore(strengths, before).map((s) => ({ who: s.player as PlayerId | 'ruler', ...s })),
-    { who: 'ruler' as const, strength: ruler.strength, before: ruler.strength },
+    { who: 'ruler' as const, strength: ruler.strength, before: ruler.before ?? ruler.strength },
   ]);
   return top?.who ?? null;
 }

@@ -37,24 +37,24 @@ describe('Вытеснение', () => {
     expect(canDisplaceMine(setup())).toBe(true);
   });
 
-  it('Вытесненный уходит в госпиталь, владелец получает 2 золота (OQ-65); вытесняющий встаёт в первый слот, делает действие второго, второй слот закрыт', () => {
+  it('Вытесненный уходит в госпиталь, владелец получает DISPLACEMENT.compensation компромата (п. 122); вытесняющий встаёт в первый слот, делает действие второго, второй слот закрыт', () => {
     const log: GameEvent[] = [];
     const s = place(setup(), 'mine', 2, { displace: true, workerId: 'p1w0', log });
     expect(s.workers.find((w) => w.id === 'p0w0')?.position).toEqual({ kind: 'hospital' });
-    expect(res(s, 0).gold).toBe(2 + 3 + DISPLACEMENT.compensation);
+    expect(res(s, 0)).toMatchObject({ gold: 2 + 3, compromat: DISPLACEMENT.compensation });
     expect(s.workers.find((w) => w.id === 'p1w0')?.position).toEqual({
       kind: 'slot',
       location: 'mine',
       slot: 1,
     });
-    expect(res(s, 1).gold).toBe(2 + 2);
+    expect(res(s, 1)).toMatchObject({ gold: 2 + 2, ore: 0 });
     expect(s.locations.mine.slot2Locked).toBe(true);
     expect(log.some((e) => e.type === 'workerDisplaced' && e.workerId === 'p0w0')).toBe(true);
   });
 
   it('Действие вытесненного уже выполнено и не отменяется', () => {
     const s = place(setup(), 'mine', 2, { displace: true, workerId: 'p1w0' });
-    expect(res(s, 0).gold).toBe(2 + 3 + DISPLACEMENT.compensation);
+    expect(res(s, 0)).toMatchObject({ gold: 2 + 3, compromat: DISPLACEMENT.compensation });
   });
 
   it('Вытеснение по желанию: можно встать во второй слот без вытеснения', () => {

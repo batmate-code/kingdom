@@ -18,7 +18,7 @@ describe('Размещение', () => {
 
   it('Второй слот можно занять, даже если первый свободен (ответ автора 4)', () => {
     const s = place(start(), 'mine', 2);
-    expect(res(s, 0).gold).toBe(2 + 2);
+    expect(res(s, 0).gold).toBe(start().players[0]!.resources.gold + 2);
   });
 
   it('Занятый первый слот недоступен', () => {

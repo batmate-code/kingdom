@@ -1,7 +1,12 @@
 import type { BuildingDef, BuildingId } from './types';
 
 export const BUILDINGS: Readonly<Record<BuildingId, BuildingDef>> = {
-  crypt: { id: 'crypt', name: 'Склеп', cost: { gold: 2 }, prestige: [1, 3, 8] },
+  crypt: {
+    id: 'crypt',
+    name: 'Склеп',
+    cost: { gold: 2 },
+    prestige: [1, 3, 5],
+  } /* п. 134: было 1/3/8 */,
   abbey: { id: 'abbey', name: 'Аббатство', cost: { gold: 4 }, prestige: [4, 4, 4] },
   shop: { id: 'shop', name: 'Торговая лавка', cost: { gold: 3, ore: 1 }, prestige: [5, 2, 5] },
 };
@@ -13,7 +18,7 @@ export const BUILDING_ORDER: readonly BuildingId[] = ['crypt', 'abbey', 'shop'];
 export const MAX_BUILDINGS_PER_TYPE = 3;
 
 /** Автор 23.11: сила жетона Комиссариата за каждого рабочего в госпитале (любого игрока). */
-export const COMMISSARIAT_STRENGTH_PER_WORKER = 1; // автор 24.11: 2 было слишком сильно
+export const COMMISSARIAT_STRENGTH_PER_WORKER = 2; // п. 121 (было 1; автор 24.11 снижал с 2)
 
 export const BUILDING_EFFECTS = {
   /** Склеп: +1 к силе за каждый свой Склеп рядом с локацией, где стоит твой рабочий. */

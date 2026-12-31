@@ -3,13 +3,12 @@ import {
   applyAction,
   decisionTitle,
   previewHidesInfo,
-  regionName,
   type Action,
   type GameEvent,
   type GameState,
   type PlayerId,
 } from '@vampire/core';
-import type { RegionId, Resources } from '@vampire/data';
+import type { Resources } from '@vampire/data';
 import { useEffect, useMemo } from 'react';
 import styles from './ActionBar.module.css';
 import { Icon, RichText, type IconName } from './Icon';
@@ -21,15 +20,16 @@ const STOP: ReadonlySet<GameEvent['type']> = new Set([
   'workerReturned',
 ]);
 
-const RES: readonly (keyof Resources)[] = ['gold', 'blood', 'ore'];
+const RES: readonly (keyof Resources)[] = ['gold', 'blood', 'ore', 'compromat'];
 
 export interface Effect {
   resources: Partial<Resources>;
-  influence: Partial<Record<RegionId, number>>;
+  /** Прямые ПО (п. 126). */
+  vp: number;
   prestige: number;
 }
 
-/** Что ход даст игроку сразу: ресурсы, влияние, престиж (примерка на копии партии). */
+/** Что ход даст игроку сразу: ресурсы, ПО, престиж (примерка на копии партии). */
 export function previewEffect(state: GameState, action: Action, player: PlayerId): Effect | null {
   // Решения, где примерка раскрыла бы скрытое, решает ядро (visibility.ts).
   if (state.pending && previewHidesInfo(state.pending.kind)) return null;
@@ -39,7 +39,7 @@ export function previewEffect(state: GameState, action: Action, player: PlayerId
   } catch {
     return null;
   }
-  const effect: Effect = { resources: {}, influence: {}, prestige: 0 };
+  const effect: Effect = { resources: {}, vp: 0, prestige: 0 };
   for (const e of events) {
     if (STOP.has(e.type)) break;
     if (!('player' in e) || e.player !== player) continue;
@@ -48,8 +48,8 @@ export function previewEffect(state: GameState, action: Action, player: PlayerId
         const v = e.delta[r];
         if (v) effect.resources[r] = (effect.resources[r] ?? 0) + v;
       }
-    } else if (e.type === 'influenceChanged') {
-      effect.influence[e.region] = (effect.influence[e.region] ?? 0) + e.to - e.from;
+    } else if (e.type === 'vpGained') {
+      effect.vp += e.vp;
     } else if (e.type === 'prestigeChanged') {
       effect.prestige += e.to - e.from;
     }
@@ -64,15 +64,14 @@ export function effectText(effect: Effect | null): string {
     gold: 'зол',
     blood: 'кр',
     ore: 'руд',
+    compromat: 'комп',
   };
   const parts: string[] = [];
   for (const r of RES) {
     const n = effect.resources[r];
     if (n) parts.push(`${signed(n)} ${names[r]}`);
   }
-  for (const [region, n] of Object.entries(effect.influence) as [RegionId, number][]) {
-    if (n) parts.push(`${signed(n)} влияния (${regionName(region)})`);
-  }
+  if (effect.vp) parts.push(`${signed(effect.vp)} ПО`);
   if (effect.prestige) parts.push(`${signed(effect.prestige)} престижа`);
   return parts.join(', ');
 }
@@ -87,9 +86,7 @@ export function EffectLine({ effect }: { effect: Effect }) {
     const n = effect.resources[r];
     if (n) parts.push({ key: r, n, icon: r });
   }
-  for (const [region, n] of Object.entries(effect.influence) as [RegionId, number][]) {
-    if (n) parts.push({ key: region, n, icon: 'influence', note: regionName(region) });
-  }
+  if (effect.vp) parts.push({ key: 'vp', n: effect.vp, icon: 'vp' });
   if (effect.prestige) parts.push({ key: 'prestige', n: effect.prestige, icon: 'prestige' });
   if (parts.length === 0) return null;
   return (

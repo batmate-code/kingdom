@@ -14,7 +14,7 @@ import {
   type PlayerId,
   type RuleToggles,
 } from '@vampire/core';
-import type { RegionId } from '@vampire/data';
+import type { FactionSettings, RegionId } from '@vampire/data';
 import { create } from 'zustand';
 import { eventText } from './labels';
 import { inviteFrom } from './online/invite';
@@ -61,7 +61,7 @@ function moveMarks(events: readonly GameEvent[]): { slots: string[]; plots: stri
   const plots: string[] = [];
   for (const e of events) {
     if (e.type === 'workerPlaced') slots.push(`${e.location}:${e.slot}`);
-    if (e.type === 'buildingBuilt') plots.push(e.plot);
+    if (e.type === 'buildingBuilt' || e.type === 'partPlaced') plots.push(e.plot);
   }
   return { slots, plots };
 }
@@ -76,9 +76,17 @@ export interface CombatReport {
   strengths: CombatStrength[];
   winner: PlayerId | null;
   /** Правитель-участник боя (OQ-67); null — Правителя нет. */
-  ruler: { strength: number; workers: number; wins: boolean } | null;
+  ruler: Extract<GameEvent, { type: 'combatResolved' }>['ruler'];
+  /** 2-е место (п. 119): при ничьей за 1-е — все сильнейшие. */
+  second: PlayerId[];
   /** +ПО за 1-е место там, где стоит Правитель (п. 106). */
   presenceVp?: number;
+  /** Власть выполнила «Высочайшее поручение» в этом бою (пп. 145–146). */
+  errand?: { player: PlayerId; prestige: number };
+  /** +ПО за 1-е место по уровню Процветания региона (п. 126). */
+  vp?: number;
+  /** Уровень Процветания региона в момент боя (п. 128). */
+  level: number;
 }
 
 /** Собрать итоги боёв из событий хода (жетоны вскрываются раньше, чем бой разрешается). */
@@ -92,10 +100,29 @@ function collectCombat(
   let v = revealed;
   for (const e of events) {
     if (e.type === 'combatTokensRevealed') v = { ...v, [e.region]: e.plays };
+    // Вариант factions: подмена жетона, откуп и «Знамя» идут после вскрытия.
+    if (e.type === 'tokenSwapped' || e.type === 'shieldBribed' || e.type === 'bannerDrawn') {
+      const change =
+        e.type === 'tokenSwapped'
+          ? { token: e.token }
+          : e.type === 'shieldBribed'
+            ? { bribed: true as const }
+            : { banner: e.strength };
+      const plays = (v[e.region] ?? []).map((p) =>
+        p.player === e.player ? { ...p, ...change } : p,
+      );
+      v = { ...v, [e.region]: plays };
+    }
     // Событие идёт сразу после combatResolved своего региона — дописываем в последний отчёт.
     const last = r[r.length - 1];
     if (e.type === 'presenceVp' && last?.region === e.region && last.round === round) {
       r = [...r.slice(0, -1), { ...last, presenceVp: e.vp }];
+    }
+    if (e.type === 'prestigeChanged' && e.reason === 'errand' && last?.round === round) {
+      r = [...r.slice(0, -1), { ...last, errand: { player: e.player, prestige: e.to - e.from } }];
+    }
+    if (e.type === 'vpGained' && e.reason === 'battle' && last?.round === round) {
+      r = [...r.slice(0, -1), { ...last, vp: e.vp }];
     }
     if (e.type === 'combatResolved' && (e.strengths.length > 0 || e.ruler)) {
       r = [
@@ -107,7 +134,9 @@ function collectCombat(
           plays: v[e.region] ?? [],
           strengths: e.strengths,
           winner: e.winner,
+          second: e.second ?? [],
           ruler: e.ruler,
+          level: e.level ?? 1,
         },
       ];
     }
@@ -194,7 +223,13 @@ interface GameStore {
   voteUndo(seats: readonly number[], id: number, accept: boolean): void;
   /** Ответ на просьбу с этого экрана (хост — за своих людей, гость — через хоста). */
   answerUndo(accept: boolean): void;
-  start(seats: Seat[], seed: number, rules?: Partial<RuleToggles>, names?: string[]): void;
+  start(
+    seats: Seat[],
+    seed: number,
+    rules?: Partial<RuleToggles>,
+    names?: string[],
+    factionSettings?: Partial<FactionSettings>,
+  ): void;
   /** Онлайн, гость: принять снимок хоста (уже в виде полного состояния) и его события. */
   loadSnapshot(state: GameState, events: readonly GameEvent[], guest: GuestSeat): void;
   act(action: Action, byHuman?: boolean): void;
@@ -263,11 +298,11 @@ export const useGame = create<GameStore>((set, get) => ({
   sendUndoVote: null,
   undoVote: null,
 
-  start(seats, seed, rules = {}, names = []) {
+  start(seats, seed, rules = {}, names = [], factionSettings = {}) {
     // Журнал начала партии уже с именами.
     setPlayerNames(names);
     const { state, events } = createGameWithEvents(
-      { playerCount: seats.length, rules, playerNames: names },
+      { playerCount: seats.length, rules, playerNames: names, factionSettings },
       seed,
     );
     const bots = seats.map((seat, i) => (seat === 'human' ? null : makeBot(seat, seed * 31 + i)));
@@ -519,7 +554,7 @@ const SAVE_KEY = 'vampire-game-save';
  * Версия формата сохранения: поднимать, когда меняется форма состояния партии или store, — старые
  * сохранения тогда отбрасываются (партия начинается с экрана настройки, а не падает).
  */
-const SAVE_VERSION = 8; // 8: колода из 10 указов, цель указа (OQ-68); 7: Правитель и указы (v3); 6: 6: без второго ресурса и квестов; 5: без обратных треков и центральных зданий (v3); 4: пары профессий на локациях (professionTokens)
+const SAVE_VERSION = 24; // 24: Перевёртыш за 3 крови, Пустышка Знати 1 престиж (пп. 143–144); 23: правки 13 карт (п. 142), стаж при вытеснении цел (п. 141); 22: Ренегат и Звездочёт (п. 140); 21: колода со стажем (п. 139); 20: Ратуша и вариант factions (пп. 136–137); 19: пороги Процветания снова 0/5/10 (п. 135); 18: п. 134 (Склеп, пороги, Канцелярия, выкуп, сброс жетонов); 17: Комиссариат-2 за руду, награды-лесенка (пп. 131–133); 16: без права стройки за бой (п. 129); 15: награды за бой по уровням (п. 128); 14: Процветание вместо влияния (п. 126); 13: Интрига (п. 125); 12: Правитель в одном регионе (п. 123); 11: компромат (п. 122); 10: Комиссариат возвращает всех (п. 121); 9: колода из 17 указов (пп. 119–120), награда за 2-е место; 8: колода из 10 указов, цель указа (OQ-68); 7: Правитель и указы (v3); 6: 6: без второго ресурса и квестов; 5: без обратных треков и центральных зданий (v3); 4: пары профессий на локациях (professionTokens)
 
 /** Страница открыта по ссылке-приглашению (онлайн-гость). */
 function isGuestPage(): boolean {

@@ -1,24 +1,49 @@
 import {
   ALCHEMY,
+  BLOOD_PER_PRESTIGE,
   CITY_ENTRY,
   CITY_ENTRY_MIXED,
   DECREE_EFFECT,
-  TRACKS,
-  TRACK_BOOSTS,
-  type RegionId,
+  GOLD_INSTEAD,
   type ResourceId,
   type Resources,
 } from '@vampire/data';
 import type { Ctx } from './context';
-import { suspicionExtra } from './ruler';
-import type { GameState, InfluenceReason, PlayerId, ResourceReason } from './types';
+import { hasUpgrade } from './factions';
+import { addPrestige } from './prestige';
+import type { AlchemyUse, GameState, PlayerId, ResourceReason } from './types';
 
-const RESOURCE_IDS: readonly ResourceId[] = ['gold', 'blood', 'ore'];
+const RESOURCE_IDS: readonly ResourceId[] = ['gold', 'blood', 'ore', 'compromat'];
+
+/**
+ * Чем игрок оплатит цену: сначала своим ресурсом, нехватку — золотом («Золото») или престижем за
+ * кровь («Статус обязывает»), пп. 137, 147. null — оплатить нечем. Престиж считается по нехватке одной
+ * оплаты с округлением вверх (OQ-85).
+ */
+function settleCost(
+  state: GameState,
+  player: PlayerId,
+  cost: Partial<Resources>,
+): { paid: Partial<Resources>; prestige: number } | null {
+  const p = state.players[player];
+  if (!p) return null;
+  const paid: Partial<Resources> = { ...cost };
+  let prestige = 0;
+  for (const r of RESOURCE_IDS) {
+    const short = (cost[r] ?? 0) - p.resources[r];
+    if (short <= 0) continue;
+    if ((r === 'blood' || r === 'ore') && hasUpgrade(state, player, 'gold')) {
+      paid.gold = (paid.gold ?? 0) + short * GOLD_INSTEAD[r];
+    } else if (r === 'blood' && hasUpgrade(state, player, 'status')) {
+      prestige += Math.ceil(short / BLOOD_PER_PRESTIGE);
+    } else return null;
+    paid[r] = p.resources[r];
+  }
+  return (paid.gold ?? 0) <= p.resources.gold && prestige <= p.prestige ? { paid, prestige } : null;
+}
 
 export function canAfford(state: GameState, player: PlayerId, cost: Partial<Resources>): boolean {
-  const res = state.players[player]?.resources;
-  if (!res) return false;
-  return RESOURCE_IDS.every((r) => res[r] >= (cost[r] ?? 0));
+  return settleCost(state, player, cost) !== null;
 }
 
 /** Изменить ресурсы игрока на delta (отрицательные значения — оплата). Нехватка — ошибка движка. */
@@ -31,12 +56,16 @@ export function changeResources(
   const p = c.draft.players[player];
   if (!p) throw new Error(`Нет игрока ${player}`);
   const clean: Partial<Resources> = {};
+  const cost: Partial<Resources> = {};
+  for (const r of RESOURCE_IDS) if ((delta[r] ?? 0) < 0) cost[r] = -(delta[r] ?? 0);
+  const settled = settleCost(c.draft, player, cost);
+  if (!settled) {
+    throw new Error(`Игроку ${player} не хватает ресурсов ${JSON.stringify(cost)} (${reason})`);
+  }
+  addPrestige(c, player, -settled.prestige, 'status');
   for (const r of RESOURCE_IDS) {
-    const d = delta[r] ?? 0;
+    const d = Math.max(0, delta[r] ?? 0) - (settled.paid[r] ?? 0);
     if (d === 0) continue;
-    if (p.resources[r] + d < 0) {
-      throw new Error(`Игроку ${player} не хватает ресурса ${r} (${reason})`);
-    }
     p.resources[r] += d;
     clean[r] = d;
   }
@@ -64,73 +93,87 @@ export function alchemyActive(state: GameState, player: PlayerId): boolean {
   return state.alchemy === player;
 }
 
-/** Цена с заменой 1 руды на 1 золото (Алхимик). */
-export function alchemize(cost: Partial<Resources>): Partial<Resources> {
-  if ((cost.ore ?? 0) < ALCHEMY.oreReplaced) return cost;
+/** Сколько единиц руды заменяет выбор игрока. */
+export function alchemyCount(use: AlchemyUse | undefined): number {
+  if (use === undefined) return 0;
+  return use === true ? ALCHEMY.oreReplaced : use;
+}
+
+/** Поле `alchemy` выбора: нет замены — нет поля, одна — true (как у Алхимика), больше — число. */
+export function alchemyField(ore: number): { alchemy?: AlchemyUse } {
+  if (ore === 0) return {};
+  return { alchemy: ore === ALCHEMY.oreReplaced ? true : ore };
+}
+
+/** Цена с заменой `ore` руды золотом (Алхимик, Ростовщик). */
+function alchemize(cost: Partial<Resources>, ore: number): Partial<Resources> {
+  if (ore === 0) return cost;
   return {
     ...cost,
-    ore: (cost.ore ?? 0) - ALCHEMY.oreReplaced,
-    gold: (cost.gold ?? 0) + ALCHEMY.goldInstead,
+    ore: (cost.ore ?? 0) - ore,
+    gold: (cost.gold ?? 0) + (ore * ALCHEMY.goldInstead) / ALCHEMY.oreReplaced,
   };
 }
 
 /**
- * Оплатить цену; с заменой Алхимика — 1 руда → 1 золото. Замена одна на всё размещение
- * Алхимика (ответ автора, 22.11), поэтому после неё Алхимик больше не действует.
+ * Оплатить цену; с заменой — часть руды золотом. Замены считаются на всё размещение: у Алхимика
+ * одна (ответ автора, 22.11), у Ростовщика — alchemyOre; когда кончились, он больше не действует.
  */
 export function payMaybeAlchemy(
   c: Ctx,
   player: PlayerId,
   cost: Partial<Resources>,
-  alchemy: boolean | undefined,
+  alchemy: AlchemyUse | undefined,
   reason: ResourceReason,
 ): void {
-  if (alchemy) {
+  const ore = alchemyCount(alchemy);
+  if (ore > 0) {
     if (c.draft.alchemy !== player) throw new Error('Алхимик сейчас не действует');
-    c.draft.alchemy = null;
+    const left = (c.draft.alchemyOre ?? ALCHEMY.oreReplaced) - ore;
+    if (left < 0) throw new Error('Столько руды заменить нельзя');
+    if (left > 0) c.draft.alchemyOre = left;
+    else clearAlchemy(c);
   }
-  pay(c, player, alchemy ? alchemize(cost) : cost, reason);
+  pay(c, player, alchemize(cost, ore), reason);
 }
 
-/** Варианты оплаты: обычная и (если доступно) с заменой Алхимика; только по карману. */
+/** Замена руды золотом больше не действует. */
+export function clearAlchemy(c: Ctx): void {
+  c.draft.alchemy = null;
+  delete c.draft.alchemyOre;
+}
+
+/** Варианты оплаты: обычная и (если доступно) с заменой руды золотом; только по карману. */
 export function paymentVariants(
   state: GameState,
   player: PlayerId,
   cost: Partial<Resources>,
-): { cost: Partial<Resources>; alchemy: boolean }[] {
-  const out: { cost: Partial<Resources>; alchemy: boolean }[] = [];
-  if (canAfford(state, player, cost)) out.push({ cost, alchemy: false });
-  if (alchemyActive(state, player) && (cost.ore ?? 0) >= ALCHEMY.oreReplaced) {
-    const alt = alchemize(cost);
-    if (canAfford(state, player, alt)) out.push({ cost: alt, alchemy: true });
-  }
-  return out;
+): { cost: Partial<Resources>; alchemy: number }[] {
+  const max = alchemyActive(state, player)
+    ? Math.min(state.alchemyOre ?? ALCHEMY.oreReplaced, cost.ore ?? 0)
+    : 0;
+  return Array.from({ length: max + 1 }, (_, ore) => ({
+    cost: alchemize(cost, ore),
+    alchemy: ore,
+  })).filter((v) => canAfford(state, player, v.cost));
 }
 
-type CityEntryView = Pick<GameState, 'config' | 'cityEntryRaisedRegions' | 'ruler'>;
+type CityEntryView = Pick<GameState, 'config' | 'ruler'>;
 
-/** Общая цена входа в Город (сумма ресурсов): база + шаг за каждый рубеж, не выше максимума. */
+/** Общая цена входа в Город (сумма ресурсов): база и надбавка указа. */
 export function cityEntryCost(state: CityEntryView): number {
-  // Указ «Пошлина Города» поверх базы (п. 104; удорожаний по влиянию при Правителе нет, OQ-67).
-  const decree = state.ruler?.decree === 'cityToll' ? DECREE_EFFECT.cityTollExtra : 0;
-  return (
-    Math.min(
-      CITY_ENTRY.base + CITY_ENTRY.raiseStep * state.cityEntryRaisedRegions.length,
-      CITY_ENTRY.max,
-    ) + decree
-  );
+  // «Открытые ворота» (п. 120): вход бесплатный весь раунд.
+  if (state.ruler?.decree === 'openGates') return 0;
+  // «Городская пошлина» — до конца партии за каждую открытую копию (п. 120).
+  return CITY_ENTRY.base + DECREE_EFFECT.cityTollExtra * (state.ruler?.cityToll ?? 0);
 }
 
 /**
  * Цена входа в Город по ресурсам (переключатель cityEntryResource): целиком золотом, целиком кровью
  * или 'mixed' — база кровью, подорожания золотом (CITY_ENTRY_MIXED).
  */
-export function cityEntryPrice(state: CityEntryView, player?: PlayerId): Partial<Resources> {
-  const price = baseCityEntryPrice(state);
-  // «Подозрение»: лидер по ПО платит золотом сверху (OQ-68).
-  const extra = player === undefined ? 0 : suspicionExtra(state, player);
-  if (extra > 0) price.gold = (price.gold ?? 0) + extra;
-  return price;
+export function cityEntryPrice(state: CityEntryView): Partial<Resources> {
+  return baseCityEntryPrice(state);
 }
 
 function baseCityEntryPrice(state: CityEntryView): Partial<Resources> {
@@ -142,48 +185,4 @@ function baseCityEntryPrice(state: CityEntryView): Partial<Resources> {
   const price: Partial<Resources> = { [CITY_ENTRY_MIXED.base]: base };
   if (raise > 0) price[CITY_ENTRY_MIXED.raise] = raise;
   return price;
-}
-
-/**
- * Изменить влияние в пределах трека (0..max). Здесь же срабатывают рубежи трека:
- * подорожание входа в Город (один раз на регион) и жетон первенства.
- */
-export function changeInfluence(
-  c: Ctx,
-  player: PlayerId,
-  region: RegionId,
-  amount: number,
-  reason: InfluenceReason,
-): void {
-  const p = c.draft.players[player];
-  if (!p) throw new Error(`Нет игрока ${player}`);
-  const track = TRACKS[region];
-  const from = p.influence[region];
-  const to = Math.max(0, Math.min(track.max, from + amount));
-  if (to === from) return;
-  p.influence[region] = to;
-  c.events.push({ type: 'influenceChanged', player, region, from, to, reason });
-
-  const raiseAt = track.cityEntryRaiseAt;
-  if (
-    c.draft.ruler === null &&
-    raiseAt !== null &&
-    to >= raiseAt &&
-    !c.draft.cityEntryRaisedRegions.includes(region)
-  ) {
-    c.draft.cityEntryRaisedRegions.push(region);
-    c.events.push({ type: 'cityEntryRaised', region, cost: cityEntryCost(c.draft) });
-  }
-  if (to === track.max && c.draft.firstToMax[region] === undefined) {
-    c.draft.firstToMax[region] = player;
-  }
-  if (c.draft.config.rules.trackBoosts) {
-    for (const boost of TRACK_BOOSTS[region]) {
-      const key = `${region}-${boost.at}`;
-      if (to < boost.at || p.trackBoostsTaken.includes(key)) continue;
-      p.trackBoostsTaken.push(key);
-      c.events.push({ type: 'trackBoost', player, region, at: boost.at });
-      changeResources(c, player, boost.gain, 'trackBoost');
-    }
-  }
 }

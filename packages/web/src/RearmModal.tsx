@@ -8,12 +8,8 @@ import {
 import { COMBAT_TOKENS, type CombatTokenId } from '@vampire/data';
 import { useEffect, useState } from 'react';
 import styles from './ChoiceModal.module.css';
-import { TOKEN_IMG } from './CombatModal';
+import { TOKEN_IMG, tokenName } from './CombatModal';
 import { Icon } from './Icon';
-
-/** Манёвр — один физический жетон (в сбросе записан как Отступление). */
-const tokenName = (t: CombatTokenId) =>
-  COMBAT_TOKENS[t].sharesWith ? 'Манёвр' : COMBAT_TOKENS[t].name;
 
 const sameSet = (a: readonly CombatTokenId[], b: readonly CombatTokenId[]) =>
   a.length === b.length && a.every((t) => b.includes(t));

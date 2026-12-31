@@ -1,0 +1,14 @@
+
+> sim
+> npm run start --workspace @vampire/sim -- --games 100 --bot heuristic --players 3 --seed 1 --report C:/Users/User/Desktop/vampire-game/docs/stats/2026-12-23-p135-arsenal/report.md --stats C:/Users/User/Desktop/vampire-game/docs/stats/2026-12-23-p135-arsenal/stats.json --rule tokenLoss=all --rule tokenRefresh=buy --rule fortify=true --rule fortifyMode=discard --rule fortifyTokens=match
+
+
+> @vampire/sim@0.0.0 start
+> tsx src/cli.ts --games 100 --bot heuristic --players 3 --seed 1 --report C:/Users/User/Desktop/vampire-game/docs/stats/2026-12-23-p135-arsenal/report.md --stats C:/Users/User/Desktop/vampire-game/docs/stats/2026-12-23-p135-arsenal/stats.json --rule tokenLoss=all --rule tokenRefresh=buy --rule fortify=true --rule fortifyMode=discard --rule fortifyTokens=match
+
+Партий: 100, ошибок: 0, ничьих: 1
+Боты: heuristic, heuristic, heuristic; правила: {"tokenLoss":"all","tokenRefresh":"buy","fortify":true,"fortifyMode":"discard","fortifyTokens":"match"}
+Победы по креслам: 19.5% / 20.5% / 29.0%
+Средние ПО: 11.60, ходов за партию: 272
+Правитель: побед 31.0% (в среднем в 6.0-м раунде), очков 10.3
+Время: 535.9 с, 5359.0 мс на партию

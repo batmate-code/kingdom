@@ -43,7 +43,7 @@ export function UndoVoteModal() {
         <div className={styles.buttons}>
           {myTurnToAnswer && (
             <>
-              <button type="button" className={styles.yes} onClick={() => answerUndo(true)}>
+              <button type="button" className="primary" onClick={() => answerUndo(true)}>
                 Согласиться
               </button>
               <button type="button" onClick={() => answerUndo(false)}>

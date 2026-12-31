@@ -2,106 +2,42 @@ import {
   CHARACTER_PARAMS as P,
   LOCATIONS,
   LOCATION_ORDER,
-  PROFESSION_ORDER,
-  REGION_ORDER,
+  SENIORITY_PARAMS,
   type CharacterId,
-  type LocationId,
-  type RegionId,
 } from '@vampire/data';
 import { busyWorkerIds, distinctWorkers, getWorker, regionOfWorker } from './board';
 import { combatStrengths, deployGarrison } from './combat';
 import type { Ctx } from './context';
-import { changeInfluence, changeResources } from './economy';
+import { changeResources } from './economy';
+import {
+  addPowerTokens,
+  changeProfession,
+  clearCard,
+  expect,
+  gain,
+  locationContextOf,
+  newProfessions,
+  ownBuildingsIn,
+  passive,
+  pendingLocationStep,
+  putOnCard,
+  subsets,
+  workersInRegion,
+  type CharacterEffect,
+  type EffectCtx,
+} from './effectKit';
 import { applyPlace, placementsFor } from './placement';
 import { addPrestige } from './prestige';
-import type { CardStash, CharacterChoice, GameState, PlayerId, Worker } from './types';
+import { SENIORITY_EFFECTS } from './seniorityEffects';
+import type { CharacterChoice, GameState, PlayerId, Task, Worker } from './types';
 
 // Циклический импорт characters ↔ placement безопасен: на верхнем уровне модулей нет вызовов,
 // функции друг друга используются только внутри обработчиков.
 
-/** Где и чей эффект: размещённый рабочий, его локация и регион («текущий регион»). */
-export interface EffectCtx {
-  player: PlayerId;
-  workerId: string;
-  location: LocationId;
-  region: RegionId;
-}
-
-/**
- * Эффект персонажа, зарегистрированный по id из data. Срабатывает один раз при размещении,
- * до действия локации; эффекты обязательны (OQ-11). С выбором — `options`: пустой список
- * значит «эффект невозможен и не срабатывает».
- */
-interface CharacterEffect {
-  options?(state: GameState, e: EffectCtx): CharacterChoice[];
-  apply(c: Ctx, e: EffectCtx, choice: CharacterChoice | null): void;
-}
-
-const passive: CharacterEffect = { apply: () => {} };
-
-function gain(resources: Parameters<typeof changeResources>[2]): CharacterEffect {
-  return { apply: (c, e) => changeResources(c, e.player, resources, 'character') };
-}
-
-function addPowerTokens(c: Ctx, player: PlayerId, region: RegionId, count: number): void {
-  const existing = c.draft.powerTokens.find((t) => t.owner === player && t.region === region);
-  if (existing) existing.count += count;
-  else c.draft.powerTokens.push({ owner: player, region, count });
-}
-
-function ownBuildingsIn(state: GameState, player: PlayerId, region: RegionId): number {
-  return state.buildings.filter((b) => b.owner === player && b.region === region).length;
-}
-
-function workersInRegion(state: GameState, player: PlayerId, region: RegionId): Worker[] {
-  return state.workers.filter((w) => w.owner === player && regionOfWorker(w) === region);
-}
-
-function expect<K extends CharacterChoice['kind']>(
-  choice: CharacterChoice | null,
-  kind: K,
-): Extract<CharacterChoice, { kind: K }> {
-  if (!choice || choice.kind !== kind) throw new Error(`Ожидался выбор ${kind}`);
-  return choice as Extract<CharacterChoice, { kind: K }>;
-}
-
-/** Все подмножества (для Могильщика: рабочих в регионе не больше двух). */
-function subsets<T>(items: readonly T[]): T[][] {
-  return items.reduce<T[][]>((acc, x) => [...acc, ...acc.map((s) => [...s, x])], [[]]);
-}
-
-/** Положить ресурсы на карту рабочего (прежние записи этого рабочего уходят в банк). */
-function putOnCard(c: Ctx, stash: CardStash): void {
-  clearCard(c, stash.workerId);
-  c.draft.cardStash.push(stash);
-}
-
-/** Рабочий ушёл с поля не вытеснением (Тактик, Могильщик): его карта уходит в банк. */
-function clearCard(c: Ctx, workerId: string): void {
-  c.draft.cardStash = c.draft.cardStash.filter((s) => s.workerId !== workerId);
-}
-
-/** Контекст действия локации текущего размещения рабочего (в очереди или в свободном выборе). */
-function locationContextOf(state: GameState, workerId: string) {
-  for (const t of state.tasks) {
-    if (t.t === 'askLocationAction' && t.context.workerId === workerId) return t.context;
-    if (t.t === 'chooseEffect' && t.workerId === workerId) return t.context;
-  }
-  return null;
-}
-
-/** Ещё не разыгранное действие локации рабочего (в очереди или в свободном выборе). */
-function pendingLocationStep(state: GameState, workerId: string) {
-  for (const t of state.tasks) {
-    if (t.t === 'askLocationAction' && t.context.workerId === workerId) return t;
-    if (t.t === 'chooseEffect' && t.workerId === workerId && t.remaining.includes('location')) {
-      return t;
-    }
-  }
-  return null;
-}
-
 const EFFECTS: Record<CharacterId, CharacterEffect> = {
+  ...SENIORITY_EFFECTS,
+
+  // Прежняя колода
   // Содержание 0
   scavenger: {
     apply(c, e) {
@@ -158,17 +94,7 @@ const EFFECTS: Record<CharacterId, CharacterEffect> = {
     },
   },
   informant: gain({ gold: P.informant.gold }),
-  manipulator: {
-    options: (state, e) =>
-      (state.players[e.player]?.influence[e.region] ?? 0) < P.manipulator.influenceLoss
-        ? []
-        : REGION_ORDER.filter((r) => r !== e.region).map((to) => ({ kind: 'manipulator', to })),
-    apply(c, e, choice) {
-      const { to } = expect(choice, 'manipulator');
-      changeInfluence(c, e.player, e.region, -P.manipulator.influenceLoss, 'manipulator');
-      changeInfluence(c, e.player, to, P.manipulator.influenceGain, 'manipulator');
-    },
-  },
+  manipulator: passive, // OQ-81: эффект на влияние, влияния больше нет (п. 126)
   mason: {
     apply(c, e) {
       const { goldPerBuilding, maxGold } = P.mason;
@@ -188,29 +114,7 @@ const EFFECTS: Record<CharacterId, CharacterEffect> = {
       });
     },
   },
-  renegade: {
-    options(state, e) {
-      const loss = P.renegade.influenceLoss;
-      // Ниже нуля влияние не опускается.
-      if ((state.players[e.player]?.influence[e.region] ?? 0) < loss) return [];
-      // Автор 24.11: только руда (право стройки убрано).
-      return [{ kind: 'renegade', gain: 'ore' }];
-    },
-    apply(c, e, choice) {
-      const { gain: what } = expect(choice, 'renegade');
-      changeInfluence(c, e.player, e.region, -P.renegade.influenceLoss, 'renegade');
-      if (what === 'ore') changeResources(c, e.player, { ore: P.renegade.ore }, 'character');
-      else {
-        c.draft.tasks.unshift({
-          t: 'askBuild',
-          player: e.player,
-          source: { kind: 'renegade', region: e.region },
-        });
-      }
-    },
-  },
-
-  // Содержание 2
+  renegade: passive, // OQ-81: эффект на влияние, влияния больше нет (п. 126)
   officer: { apply: (c, e) => addPowerTokens(c, e.player, e.region, P.officer.powerTokens) },
   madman: {
     // Вместо действия своей локации — первый слот другой локации региона (не посещение).
@@ -234,15 +138,7 @@ const EFFECTS: Record<CharacterId, CharacterEffect> = {
     },
   },
   infiltrator: passive, // встаёт в занятый первый слот — placementsFor
-  diplomat: {
-    // Автор 24.11: только если в регионе стоит рабочий соперника.
-    apply(c, e) {
-      const rival = c.draft.workers.some(
-        (w) => w.owner !== e.player && regionOfWorker(w) === e.region,
-      );
-      if (rival) changeInfluence(c, e.player, e.region, P.diplomat.influence, 'diplomat');
-    },
-  },
+  diplomat: passive, // OQ-81: эффект на влияние, влияния больше нет (п. 126)
   oreMiner: gain({ ore: P.oreMiner.ore }),
   intriguer: {
     options: (state, e) =>
@@ -261,12 +157,7 @@ const EFFECTS: Record<CharacterId, CharacterEffect> = {
       const changes = distinctWorkers(
         state.workers.filter((w) => w.owner === e.player && w.profession !== null),
       ).flatMap((w) =>
-        PROFESSION_ORDER.filter(
-          (p) =>
-            p !== w.profession &&
-            // При драфте по числу игроков новая профессия берётся из пула.
-            (state.config.rules.draftSize !== 'players' || state.professionPool.includes(p)),
-        ).map((profession): CharacterChoice => ({
+        newProfessions(state, w).map((profession): CharacterChoice => ({
           kind: 'hypocrite',
           workerId: w.id,
           profession,
@@ -279,40 +170,10 @@ const EFFECTS: Record<CharacterId, CharacterEffect> = {
     apply(c, e, choice) {
       const { workerId, profession } = expect(choice, 'hypocrite');
       if (profession === null) return;
-      const w = getWorker(c.draft, workerId);
-      if (w.owner !== e.player || w.profession === null) {
-        throw new Error(`Нельзя сменить профессию ${workerId}`);
-      }
-      if (c.draft.config.rules.draftSize === 'players') {
-        const pool = c.draft.professionPool;
-        const i = pool.indexOf(profession);
-        if (i < 0) throw new Error(`Профессии ${profession} нет в пуле`);
-        pool.splice(i, 1);
-        pool.push(w.profession);
-      }
-      w.profession = profession;
-      c.events.push({ type: 'professionChanged', player: e.player, workerId, profession });
+      changeProfession(c, e.player, getWorker(c.draft, workerId), profession);
     },
   },
-  blackmailer: {
-    // Соперник с 0 влияния не выбирается (OQ-14); при своём полном треке ты ничего не получаешь.
-    options(state, e) {
-      if ((state.players[e.player]?.resources.gold ?? 0) < P.blackmailer.goldCost) return [];
-      return state.players.flatMap((p, target) =>
-        target !== e.player && p.influence[e.region] > 0
-          ? [{ kind: 'blackmailer' as const, target }]
-          : [],
-      );
-    },
-    apply(c, e, choice) {
-      const { target } = expect(choice, 'blackmailer');
-      const { goldCost, influence } = P.blackmailer;
-      changeResources(c, e.player, { gold: -goldCost }, 'character');
-      changeInfluence(c, target, e.region, -influence, 'blackmailer');
-      changeInfluence(c, e.player, e.region, influence, 'blackmailer');
-    },
-  },
-
+  blackmailer: passive, // OQ-81: эффект на влияние, влияния больше нет (п. 126)
   // Содержание 3
   commissar: {
     // Свой рабочий из госпиталя сразу размещается с действием; вход в Город платный (автор 24.11).
@@ -341,14 +202,7 @@ const EFFECTS: Record<CharacterId, CharacterEffect> = {
       changeResources(c, e.player, { gold: removed * P.saboteur.goldPerToken }, 'character');
     },
   },
-  patron: {
-    // Автор 24.11: +1, если у тебя в регионе не меньше 2 зданий.
-    apply(c, e) {
-      if (ownBuildingsIn(c.draft, e.player, e.region) >= P.patron.minBuildings) {
-        changeInfluence(c, e.player, e.region, P.patron.influence, 'patron');
-      }
-    },
-  },
+  patron: passive, // OQ-81: эффект на влияние, влияния больше нет (п. 126)
   oreBaron: {
     apply(c, e) {
       putOnCard(c, {
@@ -541,18 +395,35 @@ export function onCharacterDisplaced(c: Ctx, by: Worker, victim: Worker): void {
 /**
  * Конец раунда (до возврата рабочих): Рудный барон приносит руду, если остался в своём регионе
  * (Шпион — в регионе, куда перешёл; автор 24.11: победа в бою не нужна); остальное с карт — в банк.
+ * В колоде со стажем (п. 139) нужна победа, а при полном стаже игрок выбирает: руда или ПО — такие
+ * решения возвращаются задачами.
  */
-export function settleCardStash(c: Ctx): void {
+export function settleCardStash(c: Ctx): Task[] {
   const d = c.draft;
+  const tasks: Task[] = [];
   for (const s of d.cardStash) {
-    if (s.character !== 'oreBaron') continue;
     // Автор 23.11: Рудный барон-Шпион, перешедший в другой регион, получает руду за победу там.
     const w = getWorker(d, s.workerId);
     const region = w.profession === 'spy' ? regionOfWorker(w) : s.region;
-    // Автор 24.11: победа в бою больше не нужна — достаточно остаться в регионе.
-    if (region !== null && regionOfWorker(w) === region) {
-      changeResources(c, s.owner, { ore: s.amount }, 'oreBaron');
+    if (region === null || regionOfWorker(w) !== region) continue;
+    if (s.character === 'oreBaron2') {
+      if (d.combatWinners[region] !== s.owner) continue;
+      if ((w.seniority ?? 0) >= SENIORITY_PARAMS.oreBaron2.burn) {
+        tasks.push({
+          t: 'askBurn',
+          decision: {
+            kind: 'burnSeniority',
+            player: s.owner,
+            workerId: w.id,
+            effect: 'oreBaron2',
+            region,
+          },
+        });
+        continue;
+      }
     }
+    changeResources(c, s.owner, { ore: s.amount }, 'oreBaron');
   }
   d.cardStash = [];
+  return tasks;
 }

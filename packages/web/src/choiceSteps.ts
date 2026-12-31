@@ -1,49 +1,31 @@
 import {
   actionLabel,
   buildPlaceLabel,
+  chanceryStepText,
   fortifyLabel,
   fortifyTokens,
-  regionName,
-  resText,
+  locName,
   type Action,
   type GameState,
 } from '@vampire/core';
-import { LOCATIONS } from '@vampire/data';
+import { COMBAT_TOKENS } from '@vampire/data';
 
 /**
  * Окно выбора (автор 24.11): вложенный выбор раскладывается на шаги. Каждый ход — путь из
  * подписей шагов; на каждом шаге окно показывает различные подписи среди подходящих ходов.
- * Канцелярия «2 действия» — два шага, Ратуша — обмен, затем регион(ы).
+ * Канцелярия «2 обмена» — два шага, возврат жетонов — по жетону на шаг.
  */
 export function choiceSteps(state: GameState, a: Action): string[] {
   if (a.type === 'locationAction') {
     const c = a.choice;
-    if (c.kind === 'chancery') {
-      const slot = LOCATIONS.chancery.slots[0];
-      const def = slot?.kind === 'chancery' ? slot : undefined;
-      const steps = c.conversions.map((x) =>
-        x.to === 'ore'
-          ? `${def?.goldCost ?? ''} зол → ${def ? resText(def.oreGain) : 'руда'}`
-          : `${def?.goldCost ?? ''} зол → ${def ? resText({ blood: def.blood }) : 'кровь'}`,
-      );
-      if (c.buildRight) steps.push(chanceryBuildRight());
-      return steps;
-    }
-    // Только право стройки в первом слоте Канцелярии — тот же шаг, что и в наборе с обменами:
-    // выбрать его можно первым, а обмены — после (иначе выбор кончался на праве стройки).
-    if (c.kind === 'buildRight' && atChancerySlot1(state)) return [chanceryBuildRight()];
-    if (c.kind === 'cityHall') {
-      const ctx = state.pending?.kind === 'locationAction' ? state.pending.context : undefined;
-      const def = LOCATIONS[ctx?.location ?? 'cityHall'].slots[(ctx?.slot ?? 1) - 1];
-      const offer = def?.kind === 'cityHall' ? def.offers[c.offer] : undefined;
-      const head = offer
-        ? `${resText(offer.cost)} → ${offer.influence} влияния`
-        : `Обмен ${c.offer + 1}`;
-      const where = c.split
-        ? `${regionName(c.region)} и ${regionName(c.split)}`
-        : regionName(c.region);
-      return [`${head}${c.alchemy ? ' (Алхимик)' : ''}`, where];
-    }
+    if (c.kind === 'chancery') return c.conversions.map(chanceryStepText);
+    // Ратуша-1: жетоны по одному (п. 126).
+    if (c.kind === 'recallTokens') return c.tokens.map((t) => COMBAT_TOKENS[t].name);
+  }
+  // Привратник, сбросивший стаж: две локации по одной (п. 139), иначе в окне под сотню кнопок.
+  if (a.type === 'character' && a.choice.kind === 'seniority' && a.choice.burn > 0) {
+    const { burn, locations } = a.choice;
+    if (locations) return [`Сбросить стаж (${burn}): две локации`, ...locations.map(locName)];
   }
   // «Арсенал» (Т1): постройка, затем шаг «укрепить жетоном / без укрепления».
   if (a.type === 'build' && a.choice && state.pending?.kind === 'build') {
@@ -70,41 +52,29 @@ export interface StepOption {
   action: Action | null;
 }
 
-/** Канцелярия: действия — набор без порядка (выбрать можно в любой последовательности). */
-function unordered(state: GameState, a: Action): boolean {
-  if (a.type !== 'locationAction') return false;
-  return a.choice.kind === 'chancery' || (a.choice.kind === 'buildRight' && atChancerySlot1(state));
-}
-
-/** Решается первый слот Канцелярии (там право стройки — одно из действий набора). */
-function atChancerySlot1(state: GameState): boolean {
-  const ctx = state.pending?.kind === 'locationAction' ? state.pending.context : undefined;
-  return ctx?.location === 'chancery' && ctx.slot === 1;
-}
-
-function chanceryBuildRight(): string {
-  const slot = LOCATIONS.chancery.slots[0];
-  return `${slot?.kind === 'chancery' ? slot.goldCost : ''} зол → право стройки`;
+/**
+ * Сколько первых шагов идут по порядку; остальные — набор, который можно выбрать в любой
+ * последовательности (Канцелярия, возврат жетонов, локации Привратника).
+ */
+function orderedSteps(a: Action): number {
+  if (a.type === 'locationAction') {
+    return a.choice.kind === 'chancery' || a.choice.kind === 'recallTokens' ? 0 : Infinity;
+  }
+  return a.type === 'character' && a.choice.kind === 'seniority' && a.choice.locations
+    ? 1
+    : Infinity;
 }
 
 /**
- * Совпадает ли путь `path` с началом шагов хода. Для неупорядоченных — путь должен входить в
- * набор шагов; возвращает оставшиеся шаги или null.
+ * Совпадает ли путь `path` с началом шагов хода: первые `ordered` — по порядку, дальше путь должен
+ * входить в набор шагов. Возвращает оставшиеся шаги или null.
  */
-function rest(
-  steps: readonly string[],
-  path: readonly string[],
-  anyOrder: boolean,
-): string[] | null {
-  if (!anyOrder) {
-    if (steps.length < path.length || path.some((p, i) => steps[i] !== p)) return null;
-    return steps.slice(path.length);
-  }
+function rest(steps: readonly string[], path: readonly string[], ordered: number): string[] | null {
   const left = [...steps];
-  for (const p of path) {
-    const i = left.indexOf(p);
-    if (i < 0) return null;
-    left.splice(i, 1);
+  for (const [i, p] of path.entries()) {
+    const at = i < ordered ? (left[0] === p ? 0 : -1) : left.indexOf(p);
+    if (at < 0) return null;
+    left.splice(at, 1);
   }
   return left;
 }
@@ -118,8 +88,9 @@ export function stepOptions(
   const out: StepOption[] = [];
   const index = new Map<string, number>();
   for (const a of actions) {
-    const anyOrder = unordered(state, a);
-    const left = rest(choiceSteps(state, a), path, anyOrder);
+    const ordered = orderedSteps(a);
+    const left = rest(choiceSteps(state, a), path, ordered);
+    const anyOrder = path.length >= ordered;
     if (left === null) continue;
     // Упорядоченный выбор (Ратуша: обмен → регион) — только следующий шаг; набор (Канцелярия) — любой.
     const labels = left.length === 0 ? [DONE] : anyOrder ? [...new Set(left)] : [left[0] as string];

@@ -1,4 +1,10 @@
-import { type Action, type GameState, type Observation } from '@vampire/core';
+import {
+  freeHand,
+  type Action,
+  type GameState,
+  type Observation,
+  rulerFightsIn,
+} from '@vampire/core';
 import { COMBAT_TOKENS, COMBAT_TOKEN_ORDER, REGIONS, type CombatTokenId } from '@vampire/data';
 import { useEffect, useState } from 'react';
 import decoyImg from './assets/tokens/decoy.svg';
@@ -10,7 +16,7 @@ import thrustImg from './assets/tokens/thrust.svg';
 import { PLAYER_COLORS } from './players';
 import type { BoardStrengths } from './board/BoardSvg';
 import styles from './CombatModal.module.css';
-import { playerName } from './labels';
+import { hiddenMark, playerName } from './labels';
 
 /** Одноцветные иконки жетонов боя (автор 11.12, п. 113). */
 export const TOKEN_IMG: Record<CombatTokenId, string> = {
@@ -20,7 +26,31 @@ export const TOKEN_IMG: Record<CombatTokenId, string> = {
   shield: shieldImg,
   retreat: retreatImg,
   reinforce: reinforceImg,
+  // «Знамя» Власти — режим того же Манёвра (п. 137).
+  banner: reinforceImg,
 };
+
+/** Манёвр — один физический жетон на два варианта: в списках показываем его один раз. */
+export const TOKENS_SHOWN = COMBAT_TOKEN_ORDER.filter((t) => {
+  if (t === 'banner') return false;
+  const partner = COMBAT_TOKENS[t].sharesWith;
+  return !partner || COMBAT_TOKEN_ORDER.indexOf(partner) > COMBAT_TOKEN_ORDER.indexOf(t);
+});
+
+/** Имя физического жетона: «Манёвр» вместо варианта. */
+export const tokenName = (t: CombatTokenId) =>
+  COMBAT_TOKENS[t].sharesWith ? 'Манёвр' : COMBAT_TOKENS[t].name;
+
+/** Вариант Манёвра без приставки: «Отступление», «Подкрепление». */
+const variantName = (t: CombatTokenId) => COMBAT_TOKENS[t].name.replace(/^Манёвр: /, '');
+
+/** Манёвр одной карточкой: оба варианта коротко, полный текст — в подсказке кнопки. */
+const MANEUVER_TEXT =
+  'Отступление — увести рабочих в регион без боя. Подкрепление — привести своих из других регионов. Щит ловит Манёвр';
+
+/** Что делает физический жетон: у Манёвра — оба варианта. */
+export const tokenText = (t: CombatTokenId) =>
+  COMBAT_TOKENS[t].sharesWith ? MANEUVER_TEXT : COMBAT_TOKENS[t].text;
 
 /**
  * Выбор жетона боя отдельным окном поверх поля (решение автора 23.11): у каждого жетона иконка,
@@ -91,7 +121,7 @@ export function CombatModal({
             <div
               key={s.player}
               className={`${styles.side} ${s.player === viewer ? styles.me : ''}`}
-              style={{ borderColor: PLAYER_COLORS[s.player] }}
+              style={{ ['--c' as string]: PLAYER_COLORS[s.player] }}
             >
               <span className={styles.dot} style={{ background: PLAYER_COLORS[s.player] }}>
                 {s.player + 1}
@@ -103,6 +133,7 @@ export function CombatModal({
                 {s.strength}
               </span>
               <span className={styles.state}>
+                {s.player === obs.combat?.aside ? 'уступает Правителю · ' : ''}
                 {s.player === viewer
                   ? 'выбираете'
                   : played.has(s.player)
@@ -111,18 +142,73 @@ export function CombatModal({
               </span>
             </div>
           ))}
+          {obs.ruler && rulerFightsIn(obs, region) && sides.length > 0 && (
+            <div
+              className={styles.side}
+              title="Правитель дерётся в бою региона своей фигурки, где есть игроки"
+            >
+              <span className={`${styles.dot} ${styles.rulerDot}`}>♜</span>
+              <span className={styles.sideName}>Правитель</span>
+              <span className={styles.power}>
+                {obs.ruler.strength[region]}
+                {hiddenMark(obs.ruler.hidden?.[region])}
+              </span>
+              <span className={styles.state}>
+                {obs.ruler.hidden?.[region] !== undefined ? 'закрытый жетон' : ''}
+              </span>
+            </div>
+          )}
         </div>
 
         <p className={styles.note}>
-          Жетон кладётся в закрытую, все вскрываются одновременно. Сыгранный уходит в сброс до конца
-          чётного раунда, Пустышка сразу возвращается в руку.
+          Жетон кладётся в закрытую, все вскрываются одновременно. Пустышка сразу возвращается в
+          руку.{' '}
+          {state.config.rules.tokenRefresh === 'buy'
+            ? 'Сыгранный жетон теряет победитель боя (Манёвр — всегда); из сброса жетоны выкупают за золото в конце раунда.'
+            : 'Сыгранный уходит в сброс до конца чётного раунда.'}
         </p>
 
         <div className={styles.grid}>
-          {COMBAT_TOKEN_ORDER.map((t) => {
+          {TOKENS_SHOWN.map((t) => {
             const def = COMBAT_TOKENS[t];
-            const inHand = me?.combatTokens.hand[t] ?? 0;
+            const inHand = me ? freeHand(obs, viewer)[t] : 0;
+            // Заложенный жетон (п. 148) в бою не участвует, но и не в сбросе.
+            const away = (me?.combatTokens.hand[t] ?? 0) > 0 ? 'в залоге' : 'в сбросе';
             const action = options.find((a) => a.token === t);
+            const partner = def.sharesWith;
+            if (partner) {
+              // Манёвр: один жетон, вариант выбирается при выкладке.
+              const variants: CombatTokenId[] = [t, partner];
+              if (me?.faction?.id === 'power') variants.push('banner');
+              const any = variants.some((v) => options.some((a) => a.token === v));
+              return (
+                <div key={t} className={`${styles.token} ${styles.maneuver}`} aria-disabled={!any}>
+                  <span className={styles.count}>
+                    {inHand === 0 ? away : any ? `×${inHand}` : 'не в Городе'}
+                  </span>
+                  <img className={styles.icon} src={TOKEN_IMG[t]} alt="" />
+                  <span className={styles.name}>Манёвр</span>
+                  <span className={styles.text}>{MANEUVER_TEXT}</span>
+                  <div className={styles.variants}>
+                    {variants.map((v) => {
+                      const va = options.find((a) => a.token === v);
+                      return (
+                        <button
+                          key={v}
+                          type="button"
+                          className={styles.variant}
+                          disabled={!va}
+                          onClick={() => va && onPick(va)}
+                          title={COMBAT_TOKENS[v].text}
+                        >
+                          {variantName(v)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            }
             return (
               <button
                 key={t}
@@ -132,7 +218,7 @@ export function CombatModal({
                 onClick={() => action && onPick(action)}
               >
                 <span className={styles.count}>
-                  {inHand === 0 ? 'в сбросе' : action ? `×${inHand}` : 'не в Городе'}
+                  {inHand === 0 ? away : action ? `×${inHand}` : 'не в Городе'}
                 </span>
                 <img className={styles.icon} src={TOKEN_IMG[t]} alt="" />
                 <span className={styles.name}>{def.name}</span>

@@ -32,12 +32,11 @@ describe('Инварианты ловят испорченное состоян�
     expect(findInvariantViolations(s).join()).toMatch(/персонаж без профессии/);
   });
 
-  it('отрицательный ресурс и влияние выше трека', () => {
+  it('отрицательный ресурс', () => {
     const s = edit(ok, (d) => {
       d.players[0]!.resources.gold = -1;
-      d.players[1]!.influence.forest = 7;
     });
-    expect(findInvariantViolations(s)).toHaveLength(2);
+    expect(findInvariantViolations(s)).toHaveLength(1);
   });
 
   it('три рабочих в первом слоте и рабочий в закрытом слоте', () => {

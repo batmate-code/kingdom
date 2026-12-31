@@ -58,7 +58,7 @@ describe('API ядра', () => {
   it('недопустимое действие отклоняется, исходное состояние не меняется', () => {
     const state = createGame({ playerCount: 3 }, 3);
     const before = JSON.stringify(state);
-    expect(() => applyAction(state, { type: 'combatReward', choice: 'influence' })).toThrow();
+    expect(() => applyAction(state, { type: 'transfer', to: null })).toThrow();
     expect(JSON.stringify(state)).toBe(before);
   });
 

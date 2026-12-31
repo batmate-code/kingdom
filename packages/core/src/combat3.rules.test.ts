@@ -322,8 +322,6 @@ describe('Отступление (Бой, жетон Отступление)', (
     while (s.pending?.kind === 'combatToken') {
       s = act(s, { type: 'combatToken', token: s.pending.player === 0 ? 'retreat' : 'decoy' });
     }
-    // Автор 30.11: сначала награда победителя, потом отступление.
-    s = act(s, { type: 'combatReward', choice: 'influence' });
     expect(s.pending).toEqual({ kind: 'retreat', player: 0, region: 'forest' });
     expect(getLegalActions(s)).toEqual([
       { type: 'retreat', to: 'valley' },
@@ -344,7 +342,7 @@ describe('Отступление (Бой, жетон Отступление)', (
   it('В Городе Отступление не играется (п. 113)', () => {
     let s = newGame();
     s = moveWorker(s, 'p0w0', at('chancery'));
-    s = moveWorker(s, 'p1w0', at('cityHall'));
+    s = moveWorker(s, 'p1w0', at('underground'));
     while (s.pending?.kind !== 'combatToken') s = act(s, { type: 'pass' });
     expect(s.pending.region).toBe('city');
     expect(getLegalActions(s)).not.toContainEqual({ type: 'combatToken', token: 'retreat' });
@@ -362,6 +360,8 @@ describe('Крайние случаи боя', () => {
       strengths: [],
       winner: null,
       ruler: null,
+      second: [],
+      level: 1,
     });
   });
 
@@ -371,7 +371,6 @@ describe('Крайние случаи боя', () => {
     while (s.pending?.kind === 'combatToken' && s.pending.region === 'forest') {
       s = act(s, { type: 'combatToken', token: s.pending.player === 0 ? 'retreat' : 'decoy' });
     }
-    s = act(s, { type: 'combatReward', choice: 'influence' }); // автор 30.11: победитель первым
     s = act(s, { type: 'retreat', to: 'valley' });
     while (s.pending?.kind !== 'combatToken' || s.pending.region !== 'valley') {
       s = act(s, getLegalActions(s)[0] as Action);

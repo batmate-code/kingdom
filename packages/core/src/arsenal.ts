@@ -36,7 +36,9 @@ export function startHandTokens(rules: RuleToggles): CombatTokenId[] {
 }
 
 /** Оба варианта физического жетона (у Манёвра — Отступление и Подкрепление). */
-function variants(t: CombatTokenId): CombatTokenId[] {
+export function variants(t: CombatTokenId): CombatTokenId[] {
+  // «Знамя» (п. 137) — режим Манёвра, своего жетона нет.
+  if (t === 'banner') return variants('retreat');
   const shared = COMBAT_TOKENS[t].sharesWith;
   return shared ? [t, shared] : [t];
 }
@@ -60,9 +62,27 @@ export function discardedTokens(p: PlayerState): CombatTokenId[] {
   return PHYSICAL_TOKENS.filter((t) => p.combatTokens.discard[t] > 0);
 }
 
-/** Физические жетоны в руке (без Пустышки). */
-export function heldTokens(p: PlayerState): CombatTokenId[] {
-  return PHYSICAL_TOKENS.filter((t) => p.combatTokens.hand[t] > 0);
+/** Рука без жетонов под своими недостройками («Залог», п. 148): ими нельзя ни драться, ни платить. */
+export function freeHand(
+  state: Pick<GameState, 'players' | 'sites'>,
+  player: PlayerId,
+): Record<CombatTokenId, number> {
+  const p = state.players[player];
+  if (!p) throw new Error(`Нет игрока ${player}`);
+  const hand = { ...p.combatTokens.hand };
+  for (const s of state.sites) {
+    if (s.owner === player && s.pledge) for (const v of variants(s.pledge)) hand[v] -= 1;
+  }
+  return hand;
+}
+
+/** Физические жетоны в свободной руке (без Пустышки). */
+export function heldTokens(
+  state: Pick<GameState, 'players' | 'sites'>,
+  player: PlayerId,
+): CombatTokenId[] {
+  const hand = freeHand(state, player);
+  return PHYSICAL_TOKENS.filter((t) => hand[t] > 0);
 }
 
 /** Цена выкупа набора `tokens` при сбросе размера `discardSize`; null — так покупать нельзя. */
@@ -122,7 +142,7 @@ export function grantAfter(round: number): boolean {
   return round === REARM.grantAfterRound;
 }
 
-function moveToHand(p: PlayerState, t: CombatTokenId): void {
+export function moveToHand(p: PlayerState, t: CombatTokenId): void {
   for (const v of variants(t)) {
     if (p.combatTokens.discard[v] <= 0) continue;
     p.combatTokens.discard[v] -= 1;
@@ -140,6 +160,7 @@ export function applyRearm(c: Ctx, player: PlayerId, tokens: readonly CombatToke
   if (cost === null) throw new Error('Так выкупить нельзя');
   if (cost > 0) changeResources(c, player, { gold: -cost }, 'rearm');
   for (const t of tokens) moveToHand(p, t);
+  c.events.push({ type: 'tokensRearmed', player, tokens: [...tokens], cost });
 }
 
 /**
@@ -179,9 +200,8 @@ export function fortifyTokens(
   player: PlayerId,
   building: BuildingId,
 ): CombatTokenId[] {
-  const p = state.players[player];
-  if (!state.config.rules.fortify || !p) return [];
-  const held = heldTokens(p);
+  if (!state.config.rules.fortify) return [];
+  const held = heldTokens(state, player);
   return state.config.rules.fortifyTokens === 'match'
     ? held.filter((t) => t === FORTIFY.match[building])
     : held;

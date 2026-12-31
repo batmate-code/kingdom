@@ -1,12 +1,13 @@
 import { ALCHEMY, CHARACTER_PARAMS as P } from './effects';
-import type { CharacterDef, CharacterId, UpkeepTier } from './types';
+import { SENIORITY_CHARACTERS } from './seniorityDeck';
+import type { CharacterDef, CharacterId, ClassicCharacterId, UpkeepTier } from './types';
 
 /**
  * Колода персонажей — 30 карт (docs/images/cards/<id>.jpg).
  * Текст — с карты; у Оборотня, Безумца, Тактика и Рудного барона — из rules.md
  * (автор подтвердил, что верна формулировка правил, а не карты).
  */
-export const CHARACTERS: Readonly<Record<CharacterId, CharacterDef>> = {
+const CLASSIC_CHARACTERS: Readonly<Record<ClassicCharacterId, CharacterDef>> = {
   // Содержание 0
   scavenger: {
     id: 'scavenger',
@@ -216,14 +217,27 @@ export const CHARACTERS: Readonly<Record<CharacterId, CharacterDef>> = {
   },
 };
 
-/** Порядок колоды до перемешивания. */
-export const CHARACTER_ORDER = Object.keys(CHARACTERS) as CharacterId[];
+/** Все персонажи: прежняя колода и колода со стажем (п. 139). */
+export const CHARACTERS: Readonly<Record<CharacterId, CharacterDef>> = {
+  ...CLASSIC_CHARACTERS,
+  ...SENIORITY_CHARACTERS,
+};
+
+/** Порядок прежней колоды до перемешивания. */
+export const CHARACTER_ORDER = Object.keys(CLASSIC_CHARACTERS) as ClassicCharacterId[];
 
 /**
  * Временно убраны из колоды (автор 23.11): их нет ни в партиях, ни в прогонах. Колода
  * добирается до полного размера повторами оставшихся карт (characterDeck в core).
  */
-export const CHARACTERS_DISABLED: readonly CharacterId[] = ['manipulator', 'patron'];
+// П. 126: влияния больше нет — персонажи с эффектами на влияние убраны до решения автора (OQ-81).
+export const CHARACTERS_DISABLED: readonly CharacterId[] = [
+  'manipulator',
+  'patron',
+  'renegade',
+  'diplomat',
+  'blackmailer',
+];
 
 /** Отступные и престиж в зависимости от содержания персонажа (совпадают с картами). */
 export const UPKEEP_TIERS: readonly UpkeepTier[] = [

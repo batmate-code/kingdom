@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { GameEvent, GameState, Position } from './types';
-import { edit, moveWorker, newGame, passAll, setWorker } from './testing';
+import {
+  edit,
+  moveWorker,
+  newGame,
+  passAll,
+  setProsperity,
+  setWorker,
+  firstPlaceVp,
+} from './testing';
 
 const slot1 = (location: 'mine' | 'witchCircle' | 'lair' | 'mass' | 'chancery'): Position => ({
   kind: 'slot',
@@ -51,7 +59,7 @@ describe('Бои', () => {
       return moveWorker(s, 'p1w0', slot1('witchCircle'));
     });
     expect(forest?.winner).toBeNull();
-    expect(s.players.map((p) => p.influence.forest)).toEqual([0, 0, 0]);
+    expect(s.players.map((p) => p.bonusVp)).toEqual([0, 0, 0]);
   });
 
   it('Автор 23.11: рабочие во вторых слотах дают участие в бою, но не силу', () => {
@@ -92,9 +100,9 @@ describe('Бои', () => {
     expect(forest?.winner).toBe(0);
   });
 
-  it('Награда победителю: +1 влияние и ещё +1 влияние (право стройки появится на этапе 4)', () => {
-    const { s } = fight((s) => moveWorker(s, 'p2w0', slot1('mass')));
-    expect(s.players[2]?.influence.valley).toBe(2);
+  it('Награда за 1-е место: ПО по уровню Процветания и право стройки (пп. 119, 126)', () => {
+    const { s } = fight((s) => moveWorker(setProsperity(s, 'valley'), 'p2w0', slot1('mass')));
+    expect(s.players[2]?.bonusVp).toBe(firstPlaceVp(2));
   });
 
   it('Автор 23.11 (вместо OQ-3): единственный рабочий во втором слоте — участник боя и побеждает', () => {

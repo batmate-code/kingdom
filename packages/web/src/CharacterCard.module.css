@@ -166,3 +166,10 @@
   background: #6d0f1c;
   color: #f2e6c9;
 }
+
+/* Колода со стажем (п. 139): строк больше — текст плотнее. */
+.parchment .withSeniority {
+  font-size: 0.9em;
+  line-height: 1.12;
+  padding: 0.2em 0.6em;
+}

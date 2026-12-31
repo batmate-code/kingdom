@@ -1,0 +1,15 @@
+
+> sim
+> npm run start --workspace @vampire/sim -- --games 100 --bot heuristic --players 3 --seed 1 --report C:/Users/User/Desktop/vampire-game/docs/stats/2026-12-27-current/report.md --stats C:/Users/User/Desktop/vampire-game/docs/stats/2026-12-27-current/stats.json --out C:/Users/User/Desktop/vampire-game/docs/stats/2026-12-27-current/games.csv
+
+
+> @vampire/sim@0.0.0 start
+> tsx src/cli.ts --games 100 --bot heuristic --players 3 --seed 1 --report C:/Users/User/Desktop/vampire-game/docs/stats/2026-12-27-current/report.md --stats C:/Users/User/Desktop/vampire-game/docs/stats/2026-12-27-current/stats.json --out C:/Users/User/Desktop/vampire-game/docs/stats/2026-12-27-current/games.csv
+
+Партий: 100, ошибок: 0, ничьих: 1
+Боты: heuristic, heuristic, heuristic; правила: {}
+Победы по креслам: 19.5% / 11.0% / 31.5%
+Средние ПО: 12.18, ходов за партию: 265
+Правитель: побед 38.0% (в среднем в 5.9-м раунде), очков 10.4
+Время: 502.3 с, 5023.3 мс на партию
+CSV: C:/Users/User/Desktop/vampire-game/docs/stats/2026-12-27-current/games.csv

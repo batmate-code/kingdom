@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { useTokenMotion } from './board/tokenMotion';
 import type { Worker } from '@vampire/core';
 import { CHARACTERS, PROFESSIONS } from '@vampire/data';
+import { characterText } from './cards';
 import { profColor } from './colors';
 import { playerName } from './labels';
 import { PLAYER_COLORS } from './players';
@@ -15,7 +16,7 @@ function workerNumber(w: Worker): number {
 function workerTitle(w: Worker): string {
   const who = playerName(w.owner);
   if (!w.character || !w.profession) return `${who}: рабочий без улучшения`;
-  return `${who}: ${CHARACTERS[w.character].name} (${CHARACTERS[w.character].text}) / ${PROFESSIONS[w.profession].name}`;
+  return `${who}: ${CHARACTERS[w.character].name} (${characterText(w.character)}) / ${PROFESSIONS[w.profession].name}`;
 }
 
 /** Фишка рабочего: цвет игрока, кольцо — цвет профессии, буквы — персонаж. */

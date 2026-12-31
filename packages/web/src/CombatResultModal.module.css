@@ -14,6 +14,8 @@
   width: 18px;
   height: 18px;
   margin-left: 6px;
+  box-sizing: border-box;
+  border: 2px solid var(--ink);
   border-radius: 50%;
   color: #140f12;
   font-weight: 800;
@@ -22,7 +24,7 @@
 }
 
 .kicker {
-  color: #9a90a6;
+  color: #b5a797;
   text-transform: uppercase;
   letter-spacing: 0.2em;
   font-size: clamp(12px, 0.8vw, 15px);
@@ -43,15 +45,19 @@
   grid-template-columns: 30px 1fr 1.4fr 70px 30px;
   align-items: center;
   gap: 12px;
-  padding: 8px 14px 8px 10px;
-  border-left: 6px solid;
-  border-radius: 10px;
-  background: rgba(20, 15, 22, 0.75);
+  padding: 7px 14px 7px 18px;
+  border: 2.5px solid var(--ink);
+  border-radius: var(--hand);
+  background: var(--plate);
+  box-shadow:
+    inset 7px 0 0 var(--c, #e8c25a),
+    inset 9.5px 0 0 var(--ink),
+    var(--ring);
 }
 
 .win {
-  background: #3a2f46;
-  box-shadow: 0 0 0 1px #c9a24a inset;
+  background: linear-gradient(#5a4537, #3d2d27);
+  outline: 2px solid #e9c87c;
 }
 
 .name {
@@ -63,7 +69,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  font-family: 'Forum', 'Cormorant SC', Georgia, serif;
+  font-family: var(--title);
   font-weight: 800;
   text-transform: uppercase;
   color: #f0d48a;
@@ -82,7 +88,7 @@
   font-family: inherit;
   font-weight: 400;
   text-transform: none;
-  color: #9a90a6;
+  color: #b5a797;
   font-size: 14px;
 }
 
@@ -102,14 +108,31 @@
   margin: 0;
   text-align: center;
   font-size: clamp(14px, 1vw, 18px);
-  color: #ece6f2;
+  color: #f1e7d6;
 }
 
-.go {
-  padding: 10px 28px !important;
-  font-size: 16px;
-  font-weight: 700;
-  border: 2px solid #c9a24a !important;
-  border-radius: 10px !important;
-  background: #b0405a !important;
+/* Телефон: победителя видно по золотой обводке, корона не нужна. */
+@media (max-width: 599px) {
+  .steps {
+    order: 0;
+  }
+
+  .row {
+    grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1.5fr) auto;
+    gap: 7px;
+    padding: 6px 12px 6px 16px;
+  }
+
+  .token {
+    gap: 6px;
+  }
+
+  .token img {
+    width: 30px;
+    height: 30px;
+  }
+
+  .crown {
+    display: none;
+  }
 }

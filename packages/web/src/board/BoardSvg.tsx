@@ -1,3 +1,4 @@
+import { tokenName } from '../CombatModal';
 import {
   fortifyEffect,
   plotSurcharge,
@@ -6,6 +7,9 @@ import {
   type Action,
   type Observation,
   type Worker,
+  rulerFightsIn,
+  battleRewardTexts,
+  prosperityLevel,
 } from '@vampire/core';
 import {
   BUILDINGS,
@@ -18,12 +22,12 @@ import {
   PLOT_SURCHARGE_CHOICES,
   PLOTS,
   PRESTIGE_TRACK,
+  PROSPERITY,
   REGION_ORDER,
-  TRACKS,
-  TRACK_BOOSTS,
   type LocationId,
   type RegionId,
   type Resources,
+  PARTS,
 } from '@vampire/data';
 import {
   createContext,
@@ -39,8 +43,9 @@ import { slotLines } from '../slotLines';
 import { profColor, profStyle } from '../colors';
 import { EntryPrice } from '../EntryPrice';
 import { Icon, RichText } from '../Icon';
-import { locName, regionName } from '../labels';
+import { hiddenMark, locName, playerName, regionName } from '../labels';
 import { useHoveredWorker } from '../hover';
+import { PartIcon } from '../PartIcon';
 import { forgetWorkers, markSeeded, useTokenMotion } from './tokenMotion';
 import { useBoardZoom } from './zoom';
 import styles from './BoardSvg.module.css';
@@ -49,17 +54,21 @@ import styles from './BoardSvg.module.css';
 const TRACK_SCALE = 1.13;
 /** Трек влияния: правый край колонки чисел и начало значков отметок (автор 24.11: отступ). */
 const TRACK_NUM_RIGHT = 44;
-const TRACK_MARKS_X = 58;
+const TRACK_MARKS_X = 53;
 /** Строка силы в бою под треком влияния региона. */
 const STATUS_H = 76;
 /** Высота флажка «Правитель здесь» у колонки трека. */
 const RULER_FLAG_H = 56;
-import { CityWall, Ground, HospitalGarden, LandscapeDefs, Scenery, smooth } from './Landscape';
+import boardUrl from '../assets/board/board.webp';
+import glassUrl from '../assets/board/board-glass.webp';
+import { CardFrame, FRAME_TOP, PushArrow, Socket, TrackFrame } from './cardFrame';
+import { INK, PALETTE } from './ink';
 import {
   CARD,
   CITY_DY,
   CITY_ENTRY_BOX,
   HEX_R,
+  linkEnd,
   LOCATION_CENTERS,
   PLOT_CENTERS,
   PRESTIGE_BOX,
@@ -72,6 +81,9 @@ import {
   hexPoints,
   points,
 } from './geometry';
+import { BuildingArt, PlotGround } from './plotArt';
+import { PrestigePennant, PrestigeScroll } from './prestigeScroll';
+import { RulerFills, RulerPlate, RulerSeat, TrackCoin } from './rulerSeat';
 
 const GOLD = '#c9a24a';
 const REGION_FILL: Record<RegionId | 'hospital', [string, string]> = {
@@ -86,12 +98,6 @@ const TRACK_FILL: Record<RegionId, [string, string]> = {
   city: ['#56506a', '#2c2836'],
   forest: ['#3d6446', '#1a2b1f'],
   valley: ['#7a3038', '#33151a'],
-};
-
-const RES_SHORT: Record<keyof Resources, string> = {
-  gold: 'зол',
-  blood: 'кр',
-  ore: 'руд',
 };
 
 /**
@@ -246,10 +252,13 @@ function PlayerMarker({
 function LocationCard({
   id,
   obs,
+  glass = false,
   onHover,
 }: {
   id: LocationId;
   obs: Observation;
+  /** Матовое стекло: сквозь фон карточки виден размытый арт поля. */
+  glass?: boolean;
   onHover?: (h: Hovered | null) => void;
 }) {
   const [cx, cy] = LOCATION_CENTERS[id];
@@ -284,20 +293,10 @@ function LocationCard({
         height={CARD.height}
         rx={14}
         fill="url(#cardFill)"
-        stroke={GOLD}
-        strokeWidth={2.5}
+        fillOpacity={glass ? 0.6 : 1}
         filter="url(#cardShadow)"
       />
-      <rect
-        x={x + 6}
-        y={y + 6}
-        width={CARD.width - 12}
-        height={CARD.height - 12}
-        rx={10}
-        fill="none"
-        stroke={GOLD}
-        strokeOpacity={0.35}
-      />
+      <CardFrame id={id} x={x} y={y} />
       <Html x={x} y={y} w={CARD.width} h={CARD.height} className={styles.card}>
         <div className={styles.cardTitle}>
           {locName(id)}
@@ -324,25 +323,17 @@ function LocationCard({
       {/* Гнёзда слотов: второй — с цветом жетона профессии. */}
       {sockets.map(([sx, sy], i) => (
         <g key={i}>
-          <circle cx={sx} cy={sy} r={34} fill="url(#socket)" stroke={GOLD} strokeWidth={2} />
           {/* Пара профессий (автор 30.11): кольцо из двух половин — по цвету каждой. */}
-          {i === 1 &&
-            tokens.map((t, k) => (
-              <path
-                key={t}
-                d={
-                  tokens.length === 1
-                    ? `M ${sx - 39} ${sy} a 39 39 0 1 0 78 0 a 39 39 0 1 0 -78 0`
-                    : `M ${sx} ${sy - 39} a 39 39 0 0 ${k} 0 78`
-                }
-                fill="none"
-                stroke={profColor(t)}
-                strokeWidth={6}
-                strokeOpacity={0.9}
-              >
-                <title>{`Вытеснять во второй слот: ${tokens.map((p) => PROFESSIONS[p].name).join(' или ')}`}</title>
-              </path>
-            ))}
+          {i === 1 && tokens.length > 0 && (
+            <title>{`Вытеснять во второй слот: ${tokens.map((p) => PROFESSIONS[p].name).join(' или ')}`}</title>
+          )}
+          <Socket
+            id={id}
+            slot={i === 0 ? 0 : 1}
+            cx={sx}
+            cy={sy}
+            colors={i === 1 ? tokens.map(profColor) : []}
+          />
           {i === 1 && loc.slot2Locked && (
             <text x={sx} y={sy + 10} textAnchor="middle" className={styles.lockGlyph}>
               ✕
@@ -350,14 +341,7 @@ function LocationCard({
           )}
         </g>
       ))}
-      <path
-        d={`M ${sockets[1][0] - 40} ${sockets[1][1] - 10} Q ${sockets[0][0] - 58} ${(sockets[0][1] + sockets[1][1]) / 2} ${sockets[0][0] - 34} ${sockets[0][1] + 14}`}
-        fill="none"
-        stroke={GOLD}
-        strokeOpacity={0.9}
-        strokeWidth={4}
-        markerEnd="url(#arrow)"
-      />
+      <PushArrow id={id} from={sockets[1]} to={sockets[0]} />
       {obs.workers
         .filter((w) => w.position.kind === 'slot' && w.position.location === id)
         .map((w, i) => {
@@ -385,7 +369,7 @@ function SocketMarks({ id, sockets }: { id: LocationId; sockets: [number, number
               <circle
                 cx={sx}
                 cy={sy}
-                r={46}
+                r={50}
                 fill="none"
                 stroke={PLAYER_COLORS[lastMove.player]}
                 strokeWidth={5}
@@ -400,7 +384,7 @@ function SocketMarks({ id, sockets }: { id: LocationId; sockets: [number, number
                   <circle
                     cx={sx}
                     cy={sy}
-                    r={44}
+                    r={49}
                     className={styles.targetRing}
                     fill="rgba(255,233,168,0.14)"
                   />
@@ -435,31 +419,11 @@ function RegionStatus({
   const rows = strengths?.[region] ?? [];
   const power = obs.powerTokens.filter((t) => t.region === region && t.count > 0);
   const commissar = obs.commissariat?.region === region ? obs.commissariat.owner : null;
-  // Сила Правителя в бою региона и его фигурка (присутствие) — прямо у трека региона.
-  const ruler = obs.ruler;
-  const rulerStrength = ruler?.strength[region];
-  const here = ruler?.presence === region;
-  const rulerTitle = [
-    `Сила Правителя в бою региона: ${rulerStrength ?? 0}`,
-    here
-      ? `Правитель здесь${ruler?.decree ? ` — ${presenceText(DECREES[ruler.decree].presence)}` : ''}; 1-е место +${presenceWinVp(ruler?.decree ? DECREES[ruler.decree].presence : null)} ПО`
-      : '',
-  ]
-    .filter(Boolean)
-    .join('; ');
-  if (rows.length === 0 && power.length === 0 && commissar === null && !ruler) return null;
+  // Сила Правителя — в шестиугольнике региона (RulerHex).
+  if (rows.length === 0 && power.length === 0 && commissar === null) return null;
   return (
     <Html x={x} y={y} w={w} h={STATUS_H} className={styles.statusWrap}>
       <div className={styles.status}>
-        {ruler && (
-          <span
-            className={`${styles.statusPill} ${styles.rulerPill} ${here ? styles.rulerHere : ''}`}
-            title={rulerTitle}
-          >
-            ♜ {rulerStrength ?? 0}
-            {here ? ' ★' : ''}
-          </span>
-        )}
         {rows.map((r) => (
           <span
             key={`s${r.player}`}
@@ -570,16 +534,20 @@ export function BuildingGlyph({
 function Plot({
   id,
   obs,
+  named = false,
   onHover,
 }: {
   id: string;
   obs: Observation;
+  /** Подписать готовое здание. */
+  named?: boolean;
   onHover?: (h: Hovered | null) => void;
 }) {
   const c = PLOT_CENTERS[id];
   const plot = PLOTS.find((p) => p.id === id);
   if (!c || !plot) return null;
   const built = obs.buildings.find((b) => b.plot === id);
+  const sites = obs.sites.filter((s) => s.plot === id);
   // Доплата — значок ресурса с минусом (автор 30.11: «−» показывает доп. цену; «+1» читалось как награда, В2).
   // Доплата на выбор (2 золота/крови в любом соотношении) — «2» и оба значка.
   const surcharge: [keyof Resources, number | null][] = PLOT_SURCHARGE_CHOICES[id]
@@ -588,27 +556,27 @@ function Plot({
         ['blood', null],
       ]
     : (Object.entries(plotSurcharge(obs, id)) as [keyof Resources, number][]);
+  // Участок под «Залогом» закрыт для остальных — их доплата уже ни к чему.
+  const showSurcharge = surcharge.length > 0 && !sites.some((s) => s.pledge !== undefined);
+  // Чем меньше на участке, тем крупнее детали: одна занимает почти весь шестиугольник.
+  const siteSize = (showSurcharge ? [40, 30, 26] : [58, 39, 30])[sites.length - 1] ?? 26;
+  const siteY = c[1] + (showSurcharge ? 4 + siteSize / 2 : 0);
   const choiceTotal = PLOT_SURCHARGE_CHOICES[id]?.[0]
     ? Object.values(PLOT_SURCHARGE_CHOICES[id][0]).reduce((a, b) => a + (b ?? 0), 0)
     : null;
   return (
     <g onMouseEnter={() => onHover?.({ kind: 'plot', id })} onMouseLeave={() => onHover?.(null)}>
-      <polygon
-        points={hexPoints(c, HEX_R)}
-        fill={built ? PLAYER_COLORS[built.owner] : 'url(#hexFill)'}
-        stroke={GOLD}
-        strokeWidth={2.5}
-        filter="url(#cardShadow)"
-      />
-      <polygon
-        points={hexPoints(c, HEX_R - 8)}
-        fill="none"
-        stroke={built ? 'rgba(0,0,0,.35)' : GOLD}
-        strokeOpacity={0.35}
+      <PlotGround
+        id={id}
+        region={plot.region}
+        cx={c[0]}
+        cy={c[1]}
+        owner={built && PLAYER_COLORS[built.owner]}
       />
       {built ? (
         <>
-          <BuildingGlyph type={built.type} cx={c[0]} cy={c[1] - 12} />
+          <title>{`${BUILDINGS[built.type].name}, ${playerName(built.owner)}`}</title>
+          <BuildingArt type={built.type} cx={c[0]} cy={c[1] + 2} />
           {built.fortified && (
             // «Арсенал» (Т1): укреплённое здание — жетон в углу шестиугольника, эффект ×2.
             <g>
@@ -633,15 +601,18 @@ function Plot({
               </text>
             </g>
           )}
-          <Html x={c[0] - 56} y={c[1] + 8} w={112} h={26} className={styles.hexText}>
-            <span className={styles.builtName}>{BUILDINGS[built.type].name}</span>
-          </Html>
+          {/* Название — только в лупе: на поле рисунок узнаётся, а подпись всё равно не прочесть. */}
+          {named && (
+            <Html x={c[0] - 56} y={c[1] + 32} w={112} h={18} className={styles.hexText}>
+              <span className={styles.builtName}>{BUILDINGS[built.type].name}</span>
+            </Html>
+          )}
         </>
       ) : (
-        surcharge.length > 0 && (
+        showSurcharge && (
           <Html
             x={c[0] - (choiceTotal !== null ? 70 : 40)}
-            y={c[1] - 24}
+            y={c[1] - (sites.length > 0 ? 46 : 24)}
             w={choiceTotal !== null ? 140 : 80}
             h={48}
             className={styles.hexText}
@@ -668,6 +639,50 @@ function Plot({
           </Html>
         )
       )}
+      {/* Недостройки (п. 137): деталь цветом хозяина, по одной на игрока. */}
+      {sites.map((s, i) => {
+        const x = c[0] + (i - (sites.length - 1) / 2) * (siteSize + 3);
+        const y = siteY;
+        const icon = siteSize * 0.72;
+        const badge = Math.max(10, siteSize * 0.22);
+        return (
+          <g key={s.owner}>
+            <title>{`Недостройка: ${PARTS[s.part].name}, ${playerName(s.owner)}${s.pledge === undefined ? '' : `. Залог${s.pledge ? ` — ${tokenName(s.pledge)}` : ''}: соперники здесь не строят`}`}</title>
+            <rect
+              x={x - siteSize / 2}
+              y={y - siteSize / 2}
+              width={siteSize}
+              height={siteSize}
+              rx={siteSize / 6}
+              fill={PLAYER_COLORS[s.owner]}
+              stroke="#140f12"
+              strokeWidth={2}
+            />
+            <PartIcon part={s.part} size={icon} x={x - icon / 2} y={y - icon / 2} color="#140f12" />
+            {s.pledge !== undefined && (
+              // «Залог» (п. 148): под деталью закрытый жетон боя.
+              <g>
+                <circle
+                  cx={x + siteSize / 2 - 2}
+                  cy={y - siteSize / 2 + 2}
+                  r={badge}
+                  fill="#1d1722"
+                  stroke={GOLD}
+                  strokeWidth={2}
+                />
+                <text
+                  x={x + siteSize / 2 - 2}
+                  y={y - siteSize / 2 + 2 + badge * 0.4}
+                  textAnchor="middle"
+                  fontSize={badge * 1.1}
+                >
+                  🔒
+                </text>
+              </g>
+            )}
+          </g>
+        );
+      })}
       <PlotMarks id={id} c={c} r={HEX_R} />
     </g>
   );
@@ -682,21 +697,7 @@ function Star({ region, obs }: { region: RegionId; obs: Observation }) {
   const r = STAR_R;
   return (
     <g>
-      <polygon
-        points={hexPoints(c, r)}
-        fill="#2e2618"
-        stroke={GOLD}
-        strokeOpacity={0.55}
-        strokeWidth={3}
-        filter="url(#cardShadow)"
-      />
-      <polygon
-        points={hexPoints(c, r * 0.82)}
-        fill="none"
-        stroke={GOLD}
-        strokeOpacity={0.35}
-        strokeWidth={2.5}
-      />
+      <RulerSeat x={c[0]} y={c[1]} crowned={!!obs.ruler && rulerFightsIn(obs, region)} />
       {visitors.map((w, i) => (
         <Token key={w.id} w={w} cx={c[0] - 40 + i * 40} cy={c[1] + r + 24} r={24} />
       ))}
@@ -704,49 +705,65 @@ function Star({ region, obs }: { region: RegionId; obs: Observation }) {
   );
 }
 
-/** Правитель на звезде региона присутствия: фигура и штраф указа; полный текст — в подсказке. */
-function PresenceNote({ obs }: { obs: Observation }) {
+/**
+ * Правитель в шестиугольнике региона (бывшее место Цитадели, автор 12.12): сила в бою региона —
+ * открытая часть и «+?», пока закрытый жетон не вскрыт; в регионе присутствия — фигурка ♜.
+ */
+function RulerHex({ region, obs }: { region: RegionId; obs: Observation }) {
   const ruler = obs.ruler;
-  if (!ruler?.presence) return null;
-  const c = STARS[ruler.presence];
+  if (!ruler || !rulerFightsIn(obs, region)) return null;
+  const c = STARS[region];
   const r = STAR_R;
-  const penalty = ruler.decree ? DECREES[ruler.decree].presence : null;
+  const here = ruler.presence === region;
+  const mark = hiddenMark(ruler.hidden?.[region]);
+  const penalty = here && ruler.decree ? DECREES[ruler.decree].presence : null;
+  const title = [
+    `Сила Правителя в бою региона: ${ruler.strength[region]}${mark ? ` и закрытый жетон (${mark === '+?' ? 'вскроется в бою' : `вы его подсмотрели: ${mark}`})` : ''}`,
+    here
+      ? `Правитель здесь${penalty ? ` — ${presenceText(penalty)}` : ''}${presenceWinVp(penalty) > 0 ? `; 1-е место +${presenceWinVp(penalty)} ПО` : ''}`
+      : '',
+  ]
+    .filter(Boolean)
+    .join('; ');
   return (
     <Html x={c[0] - r} y={c[1] - r} w={r * 2} h={r * 2} className={styles.statusWrap}>
-      <div
-        className={styles.presenceNote}
-        title={`Правитель здесь${penalty ? ` — ${presenceText(penalty)}` : ''}; 1-е место +${presenceWinVp(penalty)} ПО`}
-      >
-        <span className={styles.presenceRook}>♜</span>
-        {(penalty?.kind === 'toll' || penalty?.kind === 'leaderToll') &&
-          (['gold', 'blood', 'ore'] as const)
-            .filter((k) => penalty.resources[k])
-            .map((k) => (
-              <span key={k}>
-                {penalty.kind === 'leaderToll' && 'лидер '}
-                {penalty.resources[k]}
-                <Icon name={k} size={26} />
-                /раб.
-              </span>
-            ))}
-        {penalty?.kind === 'rulerStrength' && (
-          <span>
-            сила {penalty.amount > 0 ? '+' : '−'}
-            {Math.abs(penalty.amount)}
-          </span>
-        )}
-        {penalty?.kind === 'favorVp' && <span>+{penalty.vp} ПО за 1-е</span>}
+      <div className={`${styles.rulerHex} ${here ? styles.rulerHexHere : ''}`} title={title}>
+        {here && <span className={styles.rulerHexRook}>♜</span>}
+        <span className={styles.rulerHexPower}>
+          {ruler.strength[region]}
+          {mark && <small>{mark}</small>}
+        </span>
       </div>
     </Html>
   );
 }
 
-function InfluenceTrack({ region, obs }: { region: RegionId; obs: Observation }) {
-  const base = TRACK_BOXES[region];
-  const track = TRACKS[region];
-  const box = base;
-  const values = Array.from({ length: track.max + 1 }, (_, i) => track.max - i);
-  const boosts = TRACK_BOOSTS[region];
+/** Высота колонки в прежних клетках трека влияния: деления Процветания сжимаются в неё. */
+const TRACK_ROWS: Record<RegionId, number> = { forest: 7, valley: 7, city: 9 };
+
+/** Награда на треке — числа и значки без слов (автор 31.12): «1 ПО или право стройки» → «1 ПО/стройка». */
+const rewardIcons = (text: string) =>
+  text.replace(/ или /g, '/').replace(/право стройки/g, 'стройка');
+
+/** Трек Процветания региона (п. 126): общий, только растёт; отметки уровней и ПО за 1-е место. */
+function ProsperityTrack({ region, obs }: { region: RegionId; obs: Observation }) {
+  const box = TRACK_BOXES[region];
+  // Рисуем до последнего порога уровня; выше трек растёт, метка встаёт наверх с числом.
+  const top = PROSPERITY.levels[PROSPERITY.levels.length - 1] ?? 0;
+  const levels = PROSPERITY.levels as readonly number[];
+  const rows = box.cell * TRACK_ROWS[region];
+  const cell = rows / (top + 1);
+  const values = Array.from({ length: top + 1 }, (_, i) => top - i);
+  const rowY = (v: number) => box.y + 44 + (top - v) * cell;
+  const bottom = box.y + 44 + rows;
+  const at = Math.min(obs.prosperity[region], top);
+  /** Метка Процветания: на правом крае рамки, напротив своего деления. */
+  const coin = [box.x + box.w - 4, rowY(at) + cell / 2] as const;
+  const value = obs.prosperity[region];
+  const color = PALETTE[region];
+  const h = rows + 44 + STATUS_H;
+  // Табличка Правителя — над колонкой (в Городе — под ней, там сверху край поля).
+  const plateY = region === 'city' ? box.y + h + 14 : box.y - RULER_FLAG_H - FRAME_TOP;
   // Автор 24.11: треки крупнее (TRACK_SCALE) — масштаб от левого верхнего угла колонки.
   return (
     <g
@@ -756,136 +773,106 @@ function InfluenceTrack({ region, obs }: { region: RegionId; obs: Observation })
         x={box.x}
         y={box.y}
         width={box.w}
-        height={box.cell * values.length + 44 + STATUS_H}
-        rx={10}
+        height={h}
         fill={`url(#track-${region})`}
-        stroke={GOLD}
-        strokeWidth={2}
         filter="url(#cardShadow)"
+      />
+      {/* Пройденная часть трека залита цветом региона. */}
+      <rect
+        x={box.x}
+        y={rowY(at)}
+        width={box.w}
+        height={bottom - rowY(at)}
+        fill={color.fill}
+        fillOpacity={0.3}
       />
       <text x={box.x + box.w / 2} y={box.y + 32} textAnchor="middle" className={styles.trackTitle}>
         {regionName(region)}
       </text>
-      {values.map((v, i) => {
-        const y = box.y + 44 + i * box.cell;
+      {values.map((v) => {
+        const y = rowY(v);
+        const level = levels.indexOf(v);
         const marks: ReactNode[] = [];
-        if (track.vpMarks.includes(v)) marks.push(<Icon key="vp" name="vp" size={28} />);
-        // Жетон первенства — на вершине трека: золотой, пока не взят; затем цвета игрока.
-        if (v === track.max) {
-          const first = obs.firstToMax[region];
+        if (level >= 0) {
+          const r = battleRewardTexts(region, level + 1, obs.config.rules);
           marks.push(
             <span
-              key="first"
-              className={styles.firstBadge}
-              style={first !== undefined ? { background: PLAYER_COLORS[first] } : {}}
-              title={
-                first !== undefined
-                  ? `Жетон первенства: Игрок ${first + 1}`
-                  : 'Жетон первенства: первому, кто дойдёт сюда (+1 ПО)'
-              }
+              key="lvl"
+              className={styles.boost}
+              title={`Уровень ${level + 1}. Награда за бой: 1-е место — ${r.first}; 2-е место — ${r.second}`}
             >
-              1<Icon name="vp" size={16} />
+              <RichText text={rewardIcons(r.first)} />
             </span>,
           );
         }
-        // При Правителе вход в Город от влияния не дорожает (п. 104) — отметки нет.
-        if (v === track.cityEntryRaiseAt && !obs.ruler)
-          marks.push(<Icon key="e" name="cityEntryRaise" size={28} />);
-        for (const b of boosts.filter((x) => x.at === v)) {
-          const [k, n] = Object.entries(b.gain)[0]!;
-          marks.push(
-            <span key={`b${k}`} className={styles.boost}>
-              <RichText text={`+${n} ${RES_SHORT[k as keyof Resources]}`} />
-            </span>,
-          );
-        }
-        const here = obs.players.flatMap((p, pi) => (p.influence[region] === v ? [pi] : []));
         return (
           <g key={v}>
+            {level >= 0 && (
+              <rect x={box.x} y={y} width={box.w} height={cell} fill={INK} fillOpacity={0.45} />
+            )}
             <line
               x1={box.x + 8}
               x2={box.x + box.w - 8}
               y1={y}
               y2={y}
-              stroke={GOLD}
-              // Автор 24.11: деления ярче, чтобы трек не сливался в одну полосу.
-              strokeOpacity={0.5}
-              strokeWidth={1.5}
+              stroke={INK}
+              strokeWidth={2.5}
+              strokeLinecap="round"
             />
             {/* Число — в своей колонке (выравнено вправо), значки отметки — после отступа. */}
             <text
               x={box.x + TRACK_NUM_RIGHT}
-              y={y + box.cell / 2 + 9}
+              y={y + cell / 2 + 9}
               textAnchor="end"
-              className={styles.trackNum}
+              className={`${styles.trackNum} ${level >= 0 ? styles.trackLevel : ''}`}
             >
               {v}
             </text>
             <Html
               x={box.x + TRACK_MARKS_X}
-              y={y + 4}
-              w={box.w - TRACK_MARKS_X - 26 * Math.max(1, here.length)}
-              h={box.cell - 8}
+              y={y + 2}
+              w={box.w - TRACK_MARKS_X - 8}
+              h={cell - 4}
               className={styles.marks}
             >
               {marks}
             </Html>
-            {here.map((pi, k) => (
-              <PlayerMarker
-                key={pi}
-                player={pi}
-                cx={box.x + box.w - 18 - k * 26}
-                cy={y + box.cell / 2}
-              />
-            ))}
           </g>
         );
       })}
       {/* Строка силы в бою: тёмный блок, отделённый от трека линией (автор 24.11). */}
-      <rect
-        x={box.x + 4}
-        y={box.y + 44 + box.cell * values.length}
-        width={box.w - 8}
-        height={STATUS_H - 6}
-        rx={6}
-        fill="#0e0a10"
-        fillOpacity={0.9}
-      />
+      <rect x={box.x} y={bottom} width={box.w} height={STATUS_H} fill={INK} fillOpacity={0.8} />
       <line
-        x1={box.x + 4}
-        x2={box.x + box.w - 4}
-        y1={box.y + 44 + box.cell * values.length}
-        y2={box.y + 44 + box.cell * values.length}
-        stroke={GOLD}
-        strokeWidth={2.5}
+        x1={box.x}
+        x2={box.x + box.w}
+        y1={bottom}
+        y2={bottom}
+        stroke={color.fill}
+        strokeWidth={5}
       />
-      <RegionStatus
-        region={region}
-        obs={obs}
-        x={box.x + 4}
-        y={box.y + 44 + box.cell * values.length}
-        w={box.w - 8}
-      />
+      <TrackFrame region={region} x={box.x} y={box.y} w={box.w} h={h} />
+      <g filter="url(#tokenShadow)">
+        <title>{`Процветание ${regionName(region)}: ${value}, уровень ${prosperityLevel(obs, region)}`}</title>
+        <TrackCoin x={coin[0]} y={coin[1]} />
+        {value > top && (
+          <text x={coin[0]} y={coin[1] + 5} textAnchor="middle" fontSize={14} fill={INK}>
+            {value}
+          </text>
+        )}
+      </g>
+      <RegionStatus region={region} obs={obs} x={box.x + 4} y={bottom} w={box.w - 8} />
       {obs.ruler?.presence === region && (
-        // Фигурка Правителя — над колонкой (в Городе — под ней, там сверху край поля).
-        <Html
-          x={box.x}
-          y={
-            region === 'city'
-              ? box.y + 44 + box.cell * values.length + STATUS_H + 6
-              : box.y - RULER_FLAG_H - 6
-          }
-          w={box.w}
-          h={RULER_FLAG_H}
-          className={styles.statusWrap}
-        >
-          <div
-            className={styles.rulerFlag}
-            title={`Правитель стоит здесь в этом раунде${obs.ruler.decree ? `: ${presenceText(DECREES[obs.ruler.decree].presence)}` : ''}; 1-е место +${presenceWinVp(obs.ruler.decree ? DECREES[obs.ruler.decree].presence : null)} ПО`}
-          >
-            ♜ Правитель
-          </div>
-        </Html>
+        <>
+          <RulerPlate x={box.x} y={plateY} w={box.w} h={RULER_FLAG_H} />
+          <Html x={box.x} y={plateY} w={box.w} h={RULER_FLAG_H} className={styles.statusWrap}>
+            <div
+              className={styles.rulerFlag}
+              title={`Правитель стоит здесь в этом раунде${obs.ruler.decree ? `: ${presenceText(DECREES[obs.ruler.decree].presence)}` : ''}; 1-е место +${presenceWinVp(obs.ruler.decree ? DECREES[obs.ruler.decree].presence : null)} ПО`}
+            >
+              ♜ Правитель
+            </div>
+          </Html>
+        </>
       )}
     </g>
   );
@@ -896,18 +883,9 @@ function PrestigeTrack({ obs }: { obs: Observation }) {
   const cell = PRESTIGE_BOX.w / n;
   return (
     <g>
-      <rect
-        x={PRESTIGE_BOX.x - 60}
-        y={PRESTIGE_BOX.y}
-        width={PRESTIGE_BOX.w + 60}
-        height={PRESTIGE_BOX.h}
-        rx={10}
-        fill="url(#trackFill)"
-        stroke={GOLD}
-        strokeWidth={2}
-      />
-      <Html x={PRESTIGE_BOX.x - 54} y={PRESTIGE_BOX.y + 26} w={48} h={48} className={styles.marks}>
-        <Icon name="prestige" size={40} />
+      <PrestigeScroll />
+      <Html x={PRESTIGE_BOX.x - 60} y={PRESTIGE_BOX.y + 24} w={52} h={52} className={styles.marks}>
+        <Icon name="prestige" size={37} />
       </Html>
       {Array.from({ length: n }, (_, v) => {
         const x = PRESTIGE_BOX.x + v * cell;
@@ -920,37 +898,33 @@ function PrestigeTrack({ obs }: { obs: Observation }) {
             <line
               x1={x}
               x2={x}
-              y1={PRESTIGE_BOX.y + 8}
-              y2={PRESTIGE_BOX.y + PRESTIGE_BOX.h - 8}
-              stroke={GOLD}
-              strokeOpacity={0.18}
+              y1={PRESTIGE_BOX.y + 18}
+              y2={PRESTIGE_BOX.y + PRESTIGE_BOX.h - 18}
+              stroke={INK}
+              strokeOpacity={0.35}
+              strokeWidth={2}
             />
-            {mark && (
-              <rect
-                x={x + 2}
-                y={PRESTIGE_BOX.y + 6}
-                width={cell - 4}
-                height={PRESTIGE_BOX.h - 12}
-                rx={6}
-                fill={GOLD}
-                fillOpacity={0.18}
-              />
-            )}
+            {mark && <PrestigePennant x={x} w={cell} />}
             <text
               x={x + cell / 2}
-              y={PRESTIGE_BOX.y + 38}
+              y={PRESTIGE_BOX.y + 37}
               textAnchor="middle"
               className={mark ? styles.prestigeMark : styles.prestigeNum}
             >
               {v}
             </text>
+            {mark && here.length === 0 && (
+              <Html x={x} y={PRESTIGE_BOX.y + 46} w={cell} h={32} className={styles.marks}>
+                <Icon name="vp" size={24} />
+              </Html>
+            )}
             {here.map((pi, k) => (
               <PlayerMarker
                 key={pi}
                 player={pi}
-                cx={x + cell / 2 + (k - (here.length - 1) / 2) * 19}
-                cy={PRESTIGE_BOX.y + 72}
-                r={11}
+                cx={x + cell / 2 + (k - (here.length - 1) / 2) * 21}
+                cy={PRESTIGE_BOX.y + 65}
+                r={14}
               />
             ))}
           </g>
@@ -974,7 +948,7 @@ function Magnified({ hovered, obs }: { hovered: Hovered; obs: Observation }) {
   const [cx, cy] = center;
   const ownW = hovered.kind === 'location' ? CARD.width / 2 : HEX_R;
   const halfW = (hovered.kind === 'location' ? CARD.width / 2 : HEX_R) * k + 12;
-  const halfH = (hovered.kind === 'location' ? CARD.height / 2 : HEX_R) * k + 12;
+  const halfH = (hovered.kind === 'location' ? CARD.height / 2 + FRAME_TOP : HEX_R) * k + 12;
   // Таверна: под увеличенной карточкой — пул (автор 30.11), его высота тоже должна поместиться.
   const pool = hovered.kind === 'location' && hovered.id === 'tavern';
   const below = pool ? (TAVERN_POOL_H + 10) * k : 0;
@@ -992,7 +966,7 @@ function Magnified({ hovered, obs }: { hovered: Hovered; obs: Observation }) {
       {hovered.kind === 'location' ? (
         <LocationCard id={hovered.id} obs={obs} />
       ) : (
-        <Plot id={hovered.id} obs={obs} />
+        <Plot id={hovered.id} obs={obs} named />
       )}
       {pool && <TavernPool obs={obs} x={cx - CARD.width / 2} y={cy + CARD.height / 2 + 10} />}
     </g>
@@ -1006,16 +980,8 @@ const TAVERN_POOL_H = 165;
 function TavernPool({ obs, x, y }: { obs: Observation; x: number; y: number }) {
   return (
     <>
-      <rect
-        x={x}
-        y={y}
-        width={CARD.width}
-        height={TAVERN_POOL_H}
-        rx={12}
-        fill="url(#cardFill)"
-        stroke={GOLD}
-        strokeWidth={2}
-      />
+      <rect x={x} y={y} width={CARD.width} height={TAVERN_POOL_H} fill="url(#cardFill)" />
+      <TrackFrame region={LOCATIONS.tavern.region} x={x} y={y} w={CARD.width} h={TAVERN_POOL_H} />
       <Html x={x} y={y} w={CARD.width} h={TAVERN_POOL_H} className={styles.pool}>
         <b>Пул Таверны</b>
         <div>
@@ -1040,7 +1006,7 @@ const ZOOM_NO_MAGNIFIER = 1.5;
 
 /**
  * Поле целиком: один SVG, масштабируется под контейнер.
- * landscape — пейзаж под схемой (горы, лес, река, стена Города), макет ?mock=mix.
+ * landscape — рисованный пейзаж автора под схемой; без него — плоские регионы.
  */
 export function BoardSvg({
   obs,
@@ -1062,9 +1028,8 @@ export function BoardSvg({
   const [hovered, setHovered] = useState<Hovered | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const { zoom, handlers, controls } = useBoardZoom(svgRef);
-  const hc = landscape
-    ? ([1000 * SX, 1515 + CITY_DY] as const)
-    : ([995 * SX, 1470 + CITY_DY] as const);
+  // На пейзаже — на острове под нарисованной часовней.
+  const hc = landscape ? ([1443, 1605] as const) : ([995 * SX, 1470 + CITY_DY] as const);
   return (
     <Ctx.Provider
       value={{
@@ -1073,7 +1038,9 @@ export function BoardSvg({
         strengths,
         // Решение за этим рабочим: Шпион перед боем, Палач при размещении.
         activeWorker:
-          obs.pending?.kind === 'spyMove' || obs.pending?.kind === 'executioner'
+          obs.pending?.kind === 'spyMove' ||
+          obs.pending?.kind === 'executioner' ||
+          obs.pending?.kind === 'transfer'
             ? obs.pending.workerId
             : null,
       }}
@@ -1087,7 +1054,18 @@ export function BoardSvg({
         {...handlers}
       >
         <defs>
-          {landscape && <LandscapeDefs />}
+          <clipPath id="glassCards">
+            {LOCATION_ORDER.map((l) => (
+              <rect
+                key={l}
+                x={LOCATION_CENTERS[l][0] - CARD.width / 2}
+                y={LOCATION_CENTERS[l][1] - CARD.height / 2}
+                width={CARD.width}
+                height={CARD.height}
+                rx={14}
+              />
+            ))}
+          </clipPath>
           {/* Фактура ткани: мелкое зерно + крупные пятна. */}
           <filter id="cloth" x="0" y="0" width="100%" height="100%">
             <feTurbulence
@@ -1147,14 +1125,7 @@ export function BoardSvg({
               <stop offset="100%" stopColor={TRACK_FILL[r][1]} />
             </linearGradient>
           ))}
-          <linearGradient id="trackFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#231c24" />
-            <stop offset="100%" stopColor="#141017" />
-          </linearGradient>
-          <linearGradient id="hexFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#3a3038" />
-            <stop offset="100%" stopColor="#1c161d" />
-          </linearGradient>
+          <RulerFills />
           <linearGradient id="goldFill" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#f4dc93" />
             <stop offset="55%" stopColor="#c9a24a" />
@@ -1165,17 +1136,6 @@ export function BoardSvg({
             <stop offset="60%" stopColor="#3a2f36" />
             <stop offset="100%" stopColor="#1c151c" />
           </radialGradient>
-          <marker
-            id="arrow"
-            viewBox="0 0 10 10"
-            refX="6"
-            refY="5"
-            markerWidth="5"
-            markerHeight="5"
-            orient="auto"
-          >
-            <path d="M0,0 L10,5 L0,10 z" fill={GOLD} fillOpacity="0.8" />
-          </marker>
           {/* Всё поле — строго в границах viewBox: река и тени не торчат в поля экрана. */}
           <clipPath id="board-clip">
             <rect width={VIEW.width} height={VIEW.height} />
@@ -1184,91 +1144,51 @@ export function BoardSvg({
 
         <g transform={`translate(${zoom.x} ${zoom.y}) scale(${zoom.k})`}>
           <g clipPath="url(#board-clip)">
+            <rect width={VIEW.width} height={VIEW.height} fill="#0c090e" />
             {landscape ? (
-              <Ground />
+              // Картинка кончается под треком престижа.
+              <image
+                href={boardUrl}
+                width={VIEW.width}
+                height={PRESTIGE_BOX.y + 10}
+                preserveAspectRatio="none"
+              />
             ) : (
-              <rect width={VIEW.width} height={VIEW.height} fill="#0c090e" />
-            )}
-
-            {/* Регионы и госпиталь. */}
-            {(landscape
-              ? (['city', 'forest', 'valley'] as const)
-              : (['city', 'forest', 'valley', 'hospital'] as const)
-            ).map((r) => (
-              <g key={r} filter="url(#regionEdge)">
-                {landscape && r !== 'city' ? (
-                  <>
-                    <path
-                      d={smooth(REGION_SHAPES[r])}
-                      fill={`url(#fill-${r})`}
-                      filter="url(#cloth)"
-                    />
-                    <path
-                      d={smooth(REGION_SHAPES[r])}
-                      fill="none"
-                      stroke={GOLD}
-                      strokeOpacity={0.55}
-                      strokeWidth={3}
-                    />
-                  </>
-                ) : (
-                  <>
-                    <polygon
-                      points={points(REGION_SHAPES[r])}
-                      fill={`url(#fill-${r})`}
-                      filter="url(#cloth)"
-                    />
-                    {!(landscape && r === 'city') && (
-                      <polygon
-                        points={points(REGION_SHAPES[r])}
-                        fill="none"
-                        stroke={GOLD}
-                        strokeOpacity={0.55}
-                        strokeWidth={3}
-                      />
-                    )}
-                  </>
-                )}
-              </g>
-            ))}
-            {landscape && (
-              <>
-                <Scenery />
-                <CityWall />
-                <HospitalGarden />
-              </>
+              (['city', 'forest', 'valley', 'hospital'] as const).map((r) => (
+                <g key={r} filter="url(#regionEdge)">
+                  <polygon
+                    points={points(REGION_SHAPES[r])}
+                    fill={`url(#fill-${r})`}
+                    filter="url(#cloth)"
+                  />
+                  <polygon
+                    points={points(REGION_SHAPES[r])}
+                    fill="none"
+                    stroke={GOLD}
+                    strokeOpacity={0.55}
+                    strokeWidth={3}
+                  />
+                </g>
+              ))
             )}
 
             {/* Дорожки от локаций к участкам. */}
             {PLOTS.map((p) =>
               p.adjacent.map((l) => {
                 const a = PLOT_CENTERS[p.id];
-                const b = LOCATION_CENTERS[l];
                 if (!a) return null;
+                const d = `M${a.join(' ')}L${linkEnd(p.id, l).join(' ')}`;
                 return (
-                  <g key={`${p.id}-${l}`}>
+                  <g key={`${p.id}-${l}`} fill="none" strokeLinecap="round">
                     {landscape && (
-                      <line
-                        x1={a[0]}
-                        y1={a[1]}
-                        x2={b[0]}
-                        y2={b[1]}
-                        stroke="#0b0809"
-                        strokeOpacity={0.7}
-                        strokeWidth={12}
-                        strokeLinecap="round"
-                      />
+                      <path d={d} stroke="#0b0809" strokeOpacity={0.7} strokeWidth={12} />
                     )}
-                    <line
-                      x1={a[0]}
-                      y1={a[1]}
-                      x2={b[0]}
-                      y2={b[1]}
+                    <path
+                      d={d}
                       stroke={GOLD}
                       strokeOpacity={landscape ? 0.85 : 0.4}
                       strokeWidth={landscape ? 4 : 3}
                       strokeDasharray="2 10"
-                      strokeLinecap="round"
                     />
                   </g>
                 );
@@ -1281,12 +1201,24 @@ export function BoardSvg({
             {PLOTS.map((p) => (
               <Plot key={p.id} id={p.id} obs={obs} onHover={setHovered} />
             ))}
+            {landscape && (
+              // Заранее размытая копия арта под карточками: фильтр на лету тормозил бы приближение.
+              <image
+                href={glassUrl}
+                width={VIEW.width}
+                height={PRESTIGE_BOX.y + 10}
+                preserveAspectRatio="none"
+                clipPath="url(#glassCards)"
+              />
+            )}
             {LOCATION_ORDER.map((l) => (
-              <LocationCard key={l} id={l} obs={obs} onHover={setHovered} />
+              <LocationCard key={l} id={l} obs={obs} glass={landscape} onHover={setHovered} />
             ))}
-            <PresenceNote obs={obs} />
             {REGION_ORDER.map((r) => (
-              <InfluenceTrack key={r} region={r} obs={obs} />
+              <RulerHex key={`ruler-${r}`} region={r} obs={obs} />
+            ))}
+            {REGION_ORDER.map((r) => (
+              <ProsperityTrack key={r} region={r} obs={obs} />
             ))}
 
             {/* Вход в Город. */}
@@ -1295,12 +1227,10 @@ export function BoardSvg({
               y={CITY_ENTRY_BOX.y}
               width={CITY_ENTRY_BOX.w}
               height={CITY_ENTRY_BOX.h}
-              rx={10}
               fill="url(#cardFill)"
-              stroke={GOLD}
-              strokeWidth={2}
               filter="url(#cardShadow)"
             />
+            <TrackFrame region="city" {...CITY_ENTRY_BOX} />
             <Html
               x={CITY_ENTRY_BOX.x}
               y={CITY_ENTRY_BOX.y}
@@ -1309,23 +1239,35 @@ export function BoardSvg({
               className={styles.entry}
             >
               <span className={styles.entryLabel}>Вход</span>
-              <Icon name="cityEntry" size={30} /> <EntryPrice view={obs} size={26} />
+              <Icon name="cityEntry" size={42} /> <EntryPrice view={obs} size={30} />
             </Html>
 
             {/* Госпиталь. */}
+            {landscape && (
+              <>
+                <rect
+                  x={hc[0] - 140}
+                  y={hc[1] - 146}
+                  width={280}
+                  height={98}
+                  fill="url(#cardFill)"
+                  filter="url(#cardShadow)"
+                />
+                <TrackFrame region="city" x={hc[0] - 140} y={hc[1] - 146} w={280} h={98} />
+              </>
+            )}
             <text
               x={hc[0]}
-              y={(landscape ? 1430 : 1330) + CITY_DY}
+              y={landscape ? hc[1] - 100 : 1330 + CITY_DY}
               textAnchor="middle"
               className={styles.regionLabel}
-              fontSize={landscape ? 26 : undefined}
             >
               Госпиталь
             </text>
             <Html
-              x={hc[0] - 115}
-              y={(landscape ? 1438 : 1345) + CITY_DY}
-              w={230}
+              x={hc[0] - 135}
+              y={landscape ? hc[1] - 94 : 1345 + CITY_DY}
+              w={270}
               h={36}
               className={styles.stash}
             >
@@ -1335,8 +1277,9 @@ export function BoardSvg({
               <Token
                 key={w.id}
                 w={w}
-                cx={hc[0] - 60 + (i % 3) * 60}
-                cy={hc[1] + Math.floor(i / 3) * 50}
+                // Рядами по пять: ниже острова уже трек престижа.
+                cx={hc[0] + ((i % 5) - (Math.min(hospital.length, 5) - 1) / 2) * 60}
+                cy={hc[1] + Math.floor(i / 5) * 50}
               />
             ))}
 

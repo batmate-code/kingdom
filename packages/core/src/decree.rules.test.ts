@@ -1,4 +1,5 @@
 import {
+  BATTLE_REWARD,
   CITY_ENTRY,
   DECREE_EFFECT,
   DECREE_ORDER,
@@ -12,21 +13,22 @@ import {
 } from '@vampire/data';
 import { describe, expect, it } from 'vitest';
 import { buildCost } from './buildings';
-import { cityEntryPrice } from './economy';
+import { combatStrengths } from './combat';
 import type { RuleToggles } from './config';
-import { changeInfluence, cityEntryCost } from './economy';
+import { cityEntryCost } from './economy';
+import { determinize } from './determinize';
 import { createGame, getObservation } from './engine';
-import { executionerTargets } from './professions';
 import {
-  chooseDecreeTarget,
+  decreeDeck,
+  hiddenPerRegion,
   presenceToll,
   presenceWin,
-  presenceWinVp,
-  suspicionExtra,
+  rulerBag,
+  rulerFightsIn,
 } from './ruler';
 import {
   edit,
-  locationOptions,
+  setProsperity,
   moveWorker,
   newGame,
   passAll,
@@ -34,7 +36,7 @@ import {
   placeActions,
   setResources,
   setWorker,
-  turnTo,
+  firstPlaceVp,
 } from './testing';
 import type { GameEvent, GameState } from './types';
 
@@ -51,9 +53,31 @@ function decree(s: GameState, id: DecreeId | null, presence: RegionId | null = n
   });
 }
 
-const at = (location: 'mine' | 'mass') => ({ kind: 'slot' as const, location, slot: 1 as const });
+/** Правитель без силы в регионе (жетоны известны: открыто 0, закрытых нет). */
+const weakRuler = (s: GameState, region: RegionId) =>
+  edit(s, (d) => {
+    if (d.ruler) {
+      d.ruler.strength[region] = 0;
+      d.ruler.hidden = {};
+    }
+  });
 
-describe('Королевский указ и присутствие Правителя (пп. 103–106, 112, OQ-67)', () => {
+const at = (location: 'mine' | 'lair' | 'mass') => ({
+  kind: 'slot' as const,
+  location,
+  slot: 1 as const,
+});
+
+/** Первый seed, на котором в первом раунде открыт указ `id` (с регионом Правителя). */
+function seedWith(id: DecreeId): GameState {
+  for (let seed = 1; seed <= 500; seed++) {
+    const s = createGame({}, seed);
+    if (s.ruler?.decree === id && s.ruler.presence) return s;
+  }
+  throw new Error(`указ ${id} не выпал`);
+}
+
+describe('Королевский указ и присутствие Правителя (пп. 103–106, 112, 120)', () => {
   it('В начале раунда открываются указ и регион Правителя — видны всем (пп. 103, 105)', () => {
     const s = game();
     expect(DECREE_ORDER).toContain(s.ruler?.decree);
@@ -69,23 +93,98 @@ describe('Королевский указ и присутствие Правит
     expect(s.ruler?.presence).toBeUndefined();
   });
 
-  it('«Пошлина Города»: вход дороже; при Правителе от 5 влияния вход больше не дорожает (п. 104, OQ-67)', () => {
+  it('Пошлина присутствия: каждый рабочий в регионе Правителя платит; без ресурса туда не встать (п. 105)', () => {
+    let s = decree(game(), 'buildTax', 'forest');
+    expect(DECREES.buildTax.presence).toEqual({ kind: 'toll', resources: { blood: 1 } });
+    const player = s.pending?.player ?? 0;
+    s = setResources(s, player, { blood: 1 });
+    const log: GameEvent[] = [];
+    const after = place(s, 'mine', 1, { log });
+    expect(log).toContainEqual(
+      expect.objectContaining({ type: 'resourcesChanged', player, reason: 'presenceToll' }),
+    );
+    expect(after.workers.some((w) => w.owner === player && w.position.kind === 'slot')).toBe(true);
+    const broke = setResources(s, player, { blood: 0 });
+    expect(placeActions(broke).some((a) => a.location === 'mine')).toBe(false);
+    expect(placeActions(broke).some((a) => a.location === 'mass')).toBe(true);
+  });
+
+  it('Указ без присутствия (rulerPresence выключен): пошлины в регионах нет (п. 105)', () => {
+    const s = game({ rulerPresence: false });
+    expect(presenceToll(decree(s, 'buildTax'), 'forest')).toBeNull();
+  });
+
+  it('1-е место в регионе Правителя: ПО только при «Скудных копях» (п. 120)', () => {
+    expect(PRESENCE.winVp).toBe(0);
+    const vp = (id: DecreeId) => {
+      const s = moveWorker(weakRuler(decree(game(), id, 'forest'), 'forest'), 'p0w0', at('mine'));
+      return passAll(s).players[0]?.presenceVp ?? 0;
+    };
+    const favor = DECREES.poorMines.presence;
+    expect(vp('poorMines')).toBe(favor.kind === 'favorVp' ? favor.vp : -1);
+    expect(vp('buildTax')).toBe(0);
+  });
+
+  it('Присутствие в другом регионе ПО не даёт', () => {
+    const s = decree(game(), 'poorMines', 'city');
+    const other = { draft: structuredClone(s), events: [] as GameEvent[] };
+    presenceWin(other, 'forest', 1);
+    expect(other.events).toEqual([]);
+  });
+});
+
+describe('Колода указов (автор 12.12, п. 120)', () => {
+  it('17 карт: копии по указам', () => {
+    const copies = Object.fromEntries(DECREE_ORDER.map((id) => [id, DECREES[id].copies]));
+    expect(copies).toEqual({
+      cityToll: 3,
+      buildTax: 2,
+      garrison: 1,
+      truce: 1,
+      openGates: 2,
+      disarm: 1,
+      poorMines: 3,
+      militia: 2,
+      veterans: 2,
+    });
+    expect(decreeDeck()).toHaveLength(17);
+  });
+
+  it('Указы тянутся без возврата: за партию ни один не выходит чаще своих копий', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const log: GameEvent[] = [];
+      let s = createGame({}, seed);
+      const seen: DecreeId[] = s.ruler?.decree ? [s.ruler.decree] : [];
+      for (let r = 1; r < s.config.rounds && !s.ruler?.won; r++) {
+        s = passAll(s, log);
+        if (s.ruler?.decree) seen.push(s.ruler.decree);
+      }
+      for (const id of DECREE_ORDER) {
+        expect(seen.filter((x) => x === id).length).toBeLessThanOrEqual(DECREES[id].copies);
+      }
+      expect((s.ruler?.decreeDeck?.length ?? 0) + seen.length).toBe(decreeDeck().length);
+    }
+  });
+
+  it('Порядок колоды скрыт: в наблюдении только состав, determinize перемешивает', () => {
+    const s = game();
+    const obs = getObservation(s, 0);
+    expect(obs.ruler?.decreeDeck).toEqual([...(s.ruler?.decreeDeck ?? [])].sort());
+    const guess = determinize(obs, 5);
+    expect([...(guess.ruler?.decreeDeck ?? [])].sort()).toEqual(obs.ruler?.decreeDeck);
+  });
+
+  it('«Городская пошлина»: вход в Город +1 до конца партии за каждую копию', () => {
     let s = decree(game(), null);
     expect(cityEntryCost(s)).toBe(CITY_ENTRY.base);
     s = edit(s, (d) => {
-      changeInfluence({ draft: d, events: [] }, 0, 'forest', 6, 'combat');
+      if (d.ruler) d.ruler.cityToll = 2;
     });
-    expect(s.cityEntryRaisedRegions).toEqual([]);
-    expect(cityEntryCost(decree(s, 'cityToll'))).toBe(
-      CITY_ENTRY.base + DECREE_EFFECT.cityTollExtra,
-    );
-  });
-
-  it('Без Правителя вход в Город дорожает от влияния, как прежде', () => {
-    const s = edit(newGame({ rules: { ruler: false } }), (d) => {
-      changeInfluence({ draft: d, events: [] }, 0, 'forest', 6, 'combat');
-    });
-    expect(s.cityEntryRaisedRegions).toEqual(['forest']);
+    expect(cityEntryCost(s)).toBe(CITY_ENTRY.base + 2 * DECREE_EFFECT.cityTollExtra);
+    // Счётчик растёт, когда указ открывается.
+    const opened = seedWith('cityToll');
+    expect(opened.ruler?.cityToll).toBe(1);
+    expect(cityEntryCost(opened)).toBe(CITY_ENTRY.base + DECREE_EFFECT.cityTollExtra);
   });
 
   it('«Налог на стройку»: каждое здание дороже золотом', () => {
@@ -95,196 +194,70 @@ describe('Королевский указ и присутствие Правит
     expect(buildCost(decree(s, 'buildTax'), choice).gold).toBe(base + DECREE_EFFECT.buildTaxGold);
   });
 
-  it('«Комендантский час»: вытеснять нельзя', () => {
-    let s = decree(game(), null);
-    const token = s.locations.mine.professionTokens[0];
-    if (!token) throw new Error('нет жетона профессии');
-    s = moveWorker(s, 'p1w0', at('mine'));
-    s = setWorker(s, 'p0w0', { profession: token });
-    s = turnTo(s, 0);
-    expect(placeActions(s).some((a) => a.location === 'mine' && a.displace)).toBe(true);
-    expect(placeActions(decree(s, 'curfew')).some((a) => a.displace)).toBe(false);
-  });
-
-  it('«Комендантский час»: Палач тоже не вытесняет (п. 103)', () => {
-    let s = decree(game(), null);
-    s = moveWorker(s, 'p0w0', at('mine'));
-    s = moveWorker(s, 'p1w0', { kind: 'slot', location: 'witchCircle', slot: 1 });
-    expect(executionerTargets(s, 0, 'p0w0').length).toBeGreaterThan(0);
-    expect(executionerTargets(decree(s, 'curfew'), 0, 'p0w0')).toEqual([]);
-  });
-
-  it('«Мобилизация»: сила Правителя +1 во всех трёх регионах, в регионе присутствия без добавки (OQ-67, OQ-68)', () => {
-    let checked = 0;
-    for (let seed = 1; seed <= 80 && checked < 3; seed++) {
-      const s = createGame({}, seed);
-      if (s.ruler?.decree !== 'mobilization') continue;
-      checked++;
-      for (const r of REGION_ORDER) {
-        // OQ-68: штраф присутствия Мобилизации — пошлина, сила в регионе присутствия не растёт.
-        const drawn = (s.ruler.strength[r] ?? 0) - DECREE_EFFECT.mobilizationStrength;
-        expect(RULER.strengthBag).toContain(drawn);
-      }
+  it('«Усиление гарнизонов»: ещё закрытый жетон Правителя в каждом регионе', () => {
+    expect(hiddenPerRegion('garrison')).toBe(RULER.hiddenPerRegion + DECREE_EFFECT.garrisonHidden);
+    const s = seedWith('garrison');
+    const min = Math.min(...rulerBag('garrison'));
+    for (const r of REGION_ORDER.filter((x) => rulerFightsIn(s, x))) {
+      expect(s.ruler?.hidden?.[r]).toBeGreaterThanOrEqual(min * hiddenPerRegion('garrison'));
     }
-    expect(checked).toBeGreaterThan(0);
   });
 
-  it('«Комендантский час»: штраф присутствия — сила Правителя +1 в регионе (OQ-67)', () => {
-    let checked = 0;
-    for (let seed = 1; seed <= 80 && checked < 3; seed++) {
-      const s = createGame({}, seed);
-      if (s.ruler?.decree !== 'curfew' || !s.ruler.presence) continue;
-      checked++;
-      const penalty = DECREES.curfew.presence;
-      const amount = penalty.kind === 'rulerStrength' ? penalty.amount : 0;
-      expect(amount).toBeGreaterThan(0);
-      expect(RULER.strengthBag).toContain(s.ruler.strength[s.ruler.presence] - amount);
-    }
-    expect(checked).toBeGreaterThan(0);
-  });
-
-  it('Пошлина присутствия: каждый рабочий в регионе Правителя платит; без ресурса туда не встать (п. 105)', () => {
-    let s = decree(game(), 'cityToll', 'forest');
-    const toll = DECREES.cityToll.presence;
-    if (toll.kind !== 'toll') throw new Error('у указа не пошлина');
-    const player = s.pending?.player ?? 0;
-    s = setResources(s, player, { gold: 1 });
-    const log: GameEvent[] = [];
-    const after = place(s, 'mine', 1, { log });
-    expect(log).toContainEqual(
-      expect.objectContaining({ type: 'resourcesChanged', player, reason: 'presenceToll' }),
-    );
-    expect(after.workers.some((w) => w.owner === player && w.position.kind === 'slot')).toBe(true);
-    const broke = setResources(s, player, { gold: 0 });
-    expect(placeActions(broke).some((a) => a.location === 'mine')).toBe(false);
-    expect(placeActions(broke).some((a) => a.location === 'mass')).toBe(true);
-  });
-
-  it('Указ без присутствия (rulerPresence выключен): пошлины в регионах нет (п. 105)', () => {
-    const s = game({ rulerPresence: false });
-    expect(s.ruler?.presence).toBeUndefined();
-    expect(presenceToll(decree(s, 'cityToll'), 'forest', 0)).toBeNull();
-  });
-
-  it('1-е место в регионе Правителя — +PRESENCE.winVp ПО игроку (п. 106)', () => {
-    let s = decree(game(), null, 'forest');
-    s = edit(s, (d) => {
-      if (d.ruler) d.ruler.strength.forest = 0;
-    });
+  it('«Усиление гарнизонов» в регионе Правителя: все, кто сильнее него, получают награду за 1-е место', () => {
+    let s = setProsperity(weakRuler(decree(game(), 'garrison', 'forest'), 'forest'), 'forest');
     s = moveWorker(s, 'p0w0', at('mine'));
+    s = setWorker(s, 'p0w0', { profession: 'spy' }); // 2
+    s = moveWorker(s, 'p1w0', at('lair')); // 1 — тоже сильнее Правителя (0)
     const log: GameEvent[] = [];
     const after = passAll(s, log);
-    expect(log).toContainEqual({
-      type: 'presenceVp',
-      player: 0,
-      region: 'forest',
-      vp: PRESENCE.winVp,
-    });
-    expect(after.players[0]?.presenceVp).toBe(PRESENCE.winVp);
+    expect(after.players[0]?.bonusVp).toBe(firstPlaceVp(2));
+    expect(after.players[1]?.bonusVp).toBe(firstPlaceVp(2));
+    // Вместо награды за 2-е место — ресурсы 1-го (п. 133).
+    const got = (p: number) =>
+      log.flatMap((e) =>
+        e.type === 'resourcesChanged' && e.reason === 'combatReward' && e.player === p
+          ? [e.delta]
+          : [],
+      );
+    expect(got(0)).toEqual([{ blood: BATTLE_REWARD.first[1]?.amount }]);
+    expect(got(1)).toEqual([{ blood: BATTLE_REWARD.first[1]?.amount }]);
   });
 
-  it('1-е место у Правителя — ПО присутствия никому не достаётся', () => {
-    let s = decree(game(), null, 'forest');
-    s = edit(s, (d) => {
-      if (d.ruler) d.ruler.strength.forest = 9;
-    });
+  it('«Перемирие»: в конце раунда все жетоны боя возвращаются в руку', () => {
+    const spent = (id: DecreeId) =>
+      edit(decree(game(), id), (d) => {
+        const p = d.players[0];
+        if (p) {
+          p.combatTokens.hand.thrust = 0;
+          p.combatTokens.discard.thrust = 1;
+        }
+      });
+    expect(passAll(spent('truce')).players[0]?.combatTokens.hand.thrust).toBe(1);
+    expect(passAll(spent('buildTax')).players[0]?.combatTokens.hand.thrust).toBe(0);
+  });
+
+  it('«Открытые ворота»: вход в Город бесплатный; в регионе Правителя нет награды за 2-е место', () => {
+    expect(cityEntryCost(decree(game(), 'openGates'))).toBe(0);
+    let s = weakRuler(decree(game(), 'openGates', 'forest'), 'forest');
     s = moveWorker(s, 'p0w0', at('mine'));
-    const after = passAll(s);
-    expect(after.players[0]?.presenceVp).toBe(0);
+    s = setWorker(s, 'p0w0', { profession: 'spy' });
+    s = moveWorker(s, 'p1w0', at('lair'));
+    const log: GameEvent[] = [];
+    passAll(s, log);
+    const e = log.find((x) => x.type === 'combatResolved' && x.region === 'forest');
+    expect(e?.type === 'combatResolved' && e.second).toEqual([]);
   });
 
-  it('Присутствие в другом регионе ПО не даёт', () => {
-    const s = decree(game(), null, 'city');
-    const c = { draft: structuredClone(s), events: [] as GameEvent[] };
-    presenceWin(c, 'city', 1);
-    expect(c.draft.players[1]?.presenceVp).toBe(PRESENCE.winVp);
-    const other = { draft: structuredClone(s), events: [] as GameEvent[] };
-    presenceWin(other, 'forest', 1);
-    expect(other.events).toEqual([]);
-  });
-});
-
-/** Цель указа при открытии: подставляем игроков и считаем так же, как в начале раунда. */
-function target(s: GameState, id: DecreeId, setup: (d: GameState) => void): GameState {
-  return edit(decree(s, id), (d) => {
-    setup(d);
-    chooseDecreeTarget({ draft: d, events: [] });
-  });
-}
-const withOre = (ore: number[]) => (d: GameState) =>
-  d.players.forEach((p, i) => {
-    p.resources.ore = ore[i] ?? 0;
-  });
-const withPrestige = (vp: number[]) => (d: GameState) =>
-  d.players.forEach((p, i) => {
-    p.presenceVp = vp[i] ?? 0;
+  it('«Разоружение»: Стражи и Шпионы в бою без силы', () => {
+    let s = moveWorker(game(), 'p0w0', at('mine'));
+    s = setWorker(s, 'p0w0', { profession: 'spy' });
+    const strength = (id: DecreeId) =>
+      combatStrengths(decree(s, id), 'forest').find((x) => x.player === 0)?.strength;
+    expect(strength('buildTax')).toBe(2);
+    expect(strength('disarm')).toBe(DECREE_EFFECT.disarmedStrength);
   });
 
-describe('Колода из 10 указов (OQ-68)', () => {
-  it('Колода — ровно 10 указов, у каждого есть штраф присутствия (OQ-68)', () => {
-    expect(DECREE_ORDER).toHaveLength(10);
-    expect(DECREES.mobilization.presence.kind).toBe('toll');
-    expect(DECREES.suspicion.presence.kind).toBe('leaderToll');
-    expect(DECREES.royalFavor.presence.kind).toBe('favorVp');
-  });
-
-  it('«Налог на стройку»: право стройки из награды за бой стоит ещё золото (OQ-68)', () => {
-    const s = decree(game(), 'buildTax');
-    const choice = { building: 'crypt' as const, region: 'forest' as const, plot: 'forest-mine' };
-    const chancery = buildCost(s, choice, { player: 0, source: { kind: 'chancery' } }).gold ?? 0;
-    const reward =
-      buildCost(s, choice, { player: 0, source: { kind: 'reward', region: 'forest' } }).gold ?? 0;
-    expect(reward).toBe(chancery + DECREE_EFFECT.buildTaxRewardGold);
-  });
-
-  it('«Мобилизация»: штраф присутствия — пошлина 1 золото за рабочего (OQ-68)', () => {
-    const s = decree(game(), 'mobilization', 'forest');
-    expect(presenceToll(s, 'forest', 0)).toEqual({ gold: 1 });
-    expect(presenceToll(s, 'valley', 0)).toBeNull();
-  });
-
-  it('«Конфискация»: единственный лидер по руде отдаёт руду (OQ-68)', () => {
-    const s = target(game(), 'confiscation', withOre([3, 1, 0]));
-    expect(s.ruler?.target).toBe(0);
-    expect(s.players[0]?.resources.ore).toBe(3 - DECREE_EFFECT.confiscationOre);
-  });
-
-  it('«Конфискация»: лидеров по руде двое — цели нет, руда цела (OQ-68)', () => {
-    const s = target(game(), 'confiscation', withOre([3, 3, 0]));
-    expect(s.ruler?.target).toBeUndefined();
-    expect(s.players[0]?.resources.ore).toBe(3);
-  });
-
-  it('«Конфискация»: у лидера руды меньше порога — цели нет (OQ-68)', () => {
-    const s = target(game(), 'confiscation', withOre([DECREE_EFFECT.confiscationMinOre - 1, 0, 0]));
-    expect(s.ruler?.target).toBeUndefined();
-  });
-
-  it('«Королевская милость»: единственный отстающий по ПО получает золото (OQ-68)', () => {
-    const before = decree(game(), 'royalFavor');
-    const gold = before.players[1]?.resources.gold ?? 0;
-    const s = target(before, 'royalFavor', withPrestige([2, 0, 1]));
-    expect(s.ruler?.target).toBe(1);
-    expect(s.players[1]?.resources.gold).toBe(gold + DECREE_EFFECT.royalFavorGold);
-  });
-
-  it('«Королевская милость»: отстающих двое — цели нет (OQ-68)', () => {
-    const s = target(game(), 'royalFavor', withPrestige([2, 0, 0]));
-    expect(s.ruler?.target).toBeUndefined();
-  });
-
-  it('«Королевская милость»: штраф присутствия — 1-е место даёт +2 ПО вместо +1 (OQ-68)', () => {
-    const s = decree(game(), 'royalFavor', 'city');
-    const c = { draft: structuredClone(s), events: [] as GameEvent[] };
-    presenceWin(c, 'city', 1);
-    const penalty = DECREES.royalFavor.presence;
-    expect(penalty.kind === 'favorVp' && c.draft.players[1]?.presenceVp).toBe(
-      penalty.kind === 'favorVp' ? penalty.vp : -1,
-    );
-    expect(presenceWinVp(penalty)).toBeGreaterThan(PRESENCE.winVp);
-  });
-
-  it('«Скудные копи»: Рудник даёт на 1 меньше (OQ-68)', () => {
+  it('«Скудные копи»: Рудник даёт на 1 меньше', () => {
     const slot = LOCATIONS.mine.slots[0];
     if (slot?.kind !== 'gain') throw new Error('первый слот Рудника не gain');
     const gain = (id: DecreeId) => {
@@ -293,75 +266,19 @@ describe('Колода из 10 указов (OQ-68)', () => {
       const e = log.find((x) => x.type === 'resourcesChanged' && x.reason === 'location');
       return e?.type === 'resourcesChanged' ? (e.delta.gold ?? 0) : 0;
     };
-    expect(gain('cityToll')).toBe(slot.gain.gold);
+    expect(gain('buildTax')).toBe(slot.gain.gold);
     expect(gain('poorMines')).toBe((slot.gain.gold ?? 0) - DECREE_EFFECT.poorMinesLess);
   });
 
-  it('«Смута»: сила Правителя в регионе присутствия −1, но не ниже порога (OQ-68)', () => {
-    let checked = 0;
-    for (let seed = 1; seed <= 400 && checked < 5; seed++) {
-      const s = createGame({}, seed);
-      if (s.ruler?.decree !== 'unrest' || !s.ruler.presence) continue;
-      checked++;
-      expect(s.ruler.strength[s.ruler.presence]).toBeGreaterThanOrEqual(
-        DECREE_EFFECT.minRulerStrength,
+  it('«Ополчение» и «Ветераны»: сила Правителя +1 в регионе фигурки', () => {
+    for (const id of ['militia', 'veterans'] as const) {
+      const s = seedWith(id);
+      const here = s.ruler?.presence;
+      if (!here) throw new Error('нет присутствия');
+      const p = DECREES[id].presence;
+      expect(s.ruler?.strength[here]).toBe(
+        (s.ruler?.token?.[here] ?? 0) + (p.kind === 'rulerStrength' ? p.amount : 0),
       );
-      expect(Math.min(...Object.values(s.ruler.strength))).toBeGreaterThanOrEqual(1);
     }
-    expect(checked).toBeGreaterThan(0);
-  });
-
-  it('«Смута»: Правитель не получает очко в конце раунда (OQ-68)', () => {
-    const vp = (id: DecreeId) => passAll(decree(game(), id)).ruler?.vp ?? 0;
-    expect(vp('cityToll') - vp('unrest')).toBe(RULER.vpPerRound);
-  });
-
-  it('«Охота на ведьм»: в Ведьмин круг встать нельзя (OQ-68)', () => {
-    const s = game();
-    expect(placeActions(decree(s, 'cityToll')).some((a) => a.location === 'witchCircle')).toBe(
-      true,
-    );
-    expect(placeActions(decree(s, 'witchHunt')).some((a) => a.location === 'witchCircle')).toBe(
-      false,
-    );
-  });
-
-  it('«Охота на ведьм»: Подполье не копирует Ведьмин круг (OQ-68)', () => {
-    const copies = (id: DecreeId) => {
-      const s = place(decree(game(), id), 'underground', 1);
-      return locationOptions(s).some((o) => o.kind === 'copy' && o.location === 'witchCircle');
-    };
-    expect(copies('cityToll')).toBe(true);
-    expect(copies('witchHunt')).toBe(false);
-  });
-
-  it('«Подозрение»: единственный лидер по ПО платит больше за вход в Город и здания (OQ-68)', () => {
-    const s = target(game(), 'suspicion', withPrestige([0, 3, 1]));
-    expect(s.ruler?.target).toBe(1);
-    expect(suspicionExtra(s, 1)).toBe(DECREE_EFFECT.suspicionGold);
-    expect(suspicionExtra(s, 0)).toBe(0);
-    expect(cityEntryPrice(s, 1).gold ?? 0).toBe(
-      (cityEntryPrice(s, 0).gold ?? 0) + DECREE_EFFECT.suspicionGold,
-    );
-    const choice = { building: 'crypt' as const, region: 'forest' as const, plot: 'forest-mine' };
-    const src = { kind: 'chancery' } as const;
-    expect(buildCost(s, choice, { player: 1, source: src }).gold ?? 0).toBe(
-      (buildCost(s, choice, { player: 0, source: src }).gold ?? 0) + DECREE_EFFECT.suspicionGold,
-    );
-  });
-
-  it('«Подозрение»: двое лидеров по ПО или ПО = 0 — цели нет (OQ-68)', () => {
-    expect(target(game(), 'suspicion', withPrestige([2, 2, 0])).ruler?.target).toBeUndefined();
-    expect(target(game(), 'suspicion', withPrestige([0, 0, 0])).ruler?.target).toBeUndefined();
-  });
-
-  it('«Подозрение»: штраф присутствия — 2 золота за рабочего только с лидера (OQ-68)', () => {
-    const s = edit(decree(game(), 'suspicion', 'forest'), (d) => {
-      if (d.ruler) d.ruler.target = 1;
-    });
-    expect(presenceToll(s, 'forest', 1)).toEqual({ gold: 2 });
-    expect(presenceToll(s, 'forest', 0)).toBeNull();
-    const none = decree(game(), 'suspicion', 'forest');
-    expect(presenceToll(none, 'forest', 1)).toBeNull();
   });
 });

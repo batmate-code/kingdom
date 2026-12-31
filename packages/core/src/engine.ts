@@ -4,13 +4,27 @@ import {
   PROFESSION_ORDER,
   LOCATION_ORDER,
   type LocationId,
+  type RegionId,
 } from '@vampire/data';
 import { produce } from 'immer';
-import { buildOptions } from './buildings';
+import { buildBlockedBy, canBuild, partMoves } from './parts';
+import { checkConstellations, dealFactions } from './factions';
 import { startCharacterEffect } from './characters';
+import { getWorker } from './board';
+import { seniorityToPower } from './effectKit';
 import { chooseEffect, professionEffect } from './placement';
-import { combatAftermath, combatOutcome, revealCombat, startCombat, startSpyMoves } from './combat';
+import {
+  canBribe,
+  combatAftermath,
+  combatManeuvers,
+  combatOutcome,
+  revealCombat,
+  startCombat,
+  startSpyMoves,
+  swapOptions,
+} from './combat';
 import { characterDeck, resolveConfig, type GameConfigInput } from './config';
+import { startTransfers } from './transfer';
 import type { Ctx } from './context';
 import { assertInvariants } from './invariants';
 import { autoResolves, legalFor, resolve } from './decisions';
@@ -28,6 +42,7 @@ import type {
   LocationState,
   Observation,
   PlayerId,
+  RulerState,
   Task,
 } from './types';
 
@@ -40,6 +55,10 @@ const TASKS: { [K in Task['t']]: (c: Ctx, task: Extract<Task, { t: K }>) => void
     const w = c.draft.workers.find((x) => x.id === task.context.workerId);
     if (w?.position.kind !== 'slot') return;
     c.draft.pending = { kind: 'locationAction', player: task.player, context: task.context };
+  },
+  transfers: (c) => startTransfers(c),
+  askTransfer: (c, task) => {
+    c.draft.pending = { kind: 'transfer', player: task.player, workerId: task.workerId };
   },
   spyMoves: (c) => startSpyMoves(c),
   askSpyMove: (c, task) => {
@@ -59,11 +78,20 @@ const TASKS: { [K in Task['t']]: (c: Ctx, task: Extract<Task, { t: K }>) => void
   combatOutcome: (c, task) => combatOutcome(c, task.region),
   combatAftermath: (c, task) => combatAftermath(c, task.region),
   characterEffect: (c, task) => startCharacterEffect(c, task.player, task.workerId),
+  seniorityPower: (c, task) => seniorityToPower(c, getWorker(c.draft, task.workerId), task.region),
   chooseEffect: (c, task) => chooseEffect(c, task),
   professionEffect: (c, task) => professionEffect(c, task.player, task.workerId, task.directSlot1),
   askBuild: (c, task) => {
-    // Строить нечего — право сгорает без решения.
-    if (buildOptions(c.draft, task.player, task.source).length === 0) return;
+    // Строить нечего — право сгорает без решения, но об этом пишется в журнал (п. 134).
+    if (!canBuild(c.draft, task.player, task.source)) {
+      c.events.push({
+        type: 'buildSkipped',
+        player: task.player,
+        source: task.source.kind,
+        ...(c.draft.config.rules.factions ? { reason: buildBlockedBy(c.draft, task.source) } : {}),
+      });
+      return;
+    }
     c.draft.pending = { kind: 'build', player: task.player, source: task.source };
   },
   askDraft: (c, task) => {
@@ -90,6 +118,32 @@ const TASKS: { [K in Task['t']]: (c: Ctx, task: Extract<Task, { t: K }>) => void
   askUpkeep: (c, task) => {
     c.draft.pending = { kind: 'upkeep', player: task.player, workerId: task.workerId };
   },
+  checkConstellations: (c, task) => checkConstellations(c, task.player),
+  askBattleReward: (c, task) => {
+    const { player, region, vp } = task;
+    c.draft.pending = { kind: 'battleReward', player, region, vp };
+  },
+  askOwnPeople: (c, { player, region }) => {
+    c.draft.pending = { kind: 'ownPeople', player, region };
+  },
+  askSwapToken: (c, task) => {
+    if (swapOptions(c.draft, task.player).length === 0) return;
+    c.draft.pending = { kind: 'swapToken', player: task.player, region: task.region };
+  },
+  askBribe: (c, task) => {
+    if (!canBribe(c.draft, task.player)) return;
+    c.draft.pending = { kind: 'bribe', player: task.player, region: task.region };
+  },
+  askMovePart: (c, { player }) => {
+    if (partMoves(c.draft, player).length > 0) c.draft.pending = { kind: 'movePart', player };
+  },
+  askPledge: (c, { player, plot }) => {
+    c.draft.pending = { kind: 'pledge', player, plot };
+  },
+  askBurn: (c, task) => {
+    c.draft.pending = { ...task.decision };
+  },
+  combatManeuvers: (c, task) => combatManeuvers(c, task.region),
   finishRound: (c) => finishRound(c),
   endGame: (c) => {
     c.draft.phase = 'gameOver';
@@ -145,9 +199,8 @@ export function createGameWithEvents(input: GameConfigInput, seed: number): Appl
       resources: {
         ...GAME.startResources,
       },
-      trackBoostsTaken: [],
       presenceVp: 0,
-      influence: { forest: 0, valley: 0, city: 0 },
+      bonusVp: 0,
       prestige: 0,
       passed: false,
       draftPick: { character: null, profession: null },
@@ -165,11 +218,11 @@ export function createGameWithEvents(input: GameConfigInput, seed: number): Appl
     ).flat(),
     locations,
     lair: { stash: 0, slot2Taken: false },
-    cityEntryRaisedRegions: [],
-    firstToMax: {},
+    prosperity: { forest: 0, valley: 0, city: 0 },
     powerTokens: [],
     commissariat: null,
     buildings: [],
+    sites: [],
     combat: null,
     combatWinners: {},
     cardStash: [],
@@ -195,6 +248,7 @@ export function createGameWithEvents(input: GameConfigInput, seed: number): Appl
     // Первый игрок в 1-м раунде — Игрок 1 (ответ автора, 22.11); случайно — переключатель.
     draft.firstPlayer = draft.config.rules.randomFirstPlayer ? randomInt(draft, n) : 0;
     shuffleInPlace(draft, draft.deck);
+    dealFactions({ draft, events });
     run({ draft, events });
     if (draft.config.checkInvariants) assertInvariants(draft);
   });
@@ -244,6 +298,11 @@ export function isTerminal(state: GameState): boolean {
   return state.phase === 'gameOver';
 }
 
+/** Остаток мешка Правителя скрыт: по нему сосчитали бы закрытые жетоны (п. 137). */
+function withoutBag({ bag: _bag, ...rest }: RulerState): RulerState {
+  return rest;
+}
+
 /**
  * Наблюдение игрока собирается из явного списка открытых полей: новое поле состояния
  * не попадёт сюда, пока его сознательно не объявят открытым. Скрытые сейчас: rng,
@@ -261,23 +320,28 @@ export function getObservation(state: GameState, player: PlayerId): Observation 
     workers: state.workers,
     locations: state.locations,
     lair: state.lair,
-    cityEntryRaisedRegions: state.cityEntryRaisedRegions,
-    firstToMax: state.firstToMax,
+    prosperity: state.prosperity,
     powerTokens: state.powerTokens,
     commissariat: state.commissariat,
     buildings: state.buildings,
+    // Чужой залог закрыт: видно только, что он есть (п. 148).
+    sites: state.sites.map((s) => (s.pledge && s.owner !== player ? { ...s, pledge: null } : s)),
     combat: state.combat && {
       region: state.combat.region,
       revealed: state.combat.revealed,
-      plays: state.combat.plays.map(({ player: p, token }) =>
-        state.combat?.revealed || p === player ? { player: p, token } : { player: p, token: null },
+      plays: state.combat.plays.map((play) =>
+        state.combat?.revealed || play.player === player
+          ? play
+          : { player: play.player, token: null },
       ),
       before: state.combat.before,
+      ...(state.combat.aside !== undefined ? { aside: state.combat.aside } : {}),
     },
     combatWinners: state.combatWinners,
     cardStash: state.cardStash,
     blocks: state.blocks,
     alchemy: state.alchemy,
+    ...(state.alchemyOre !== undefined ? { alchemyOre: state.alchemyOre } : {}),
     placementCurrent: state.placementCurrent,
     deckSize: state.deck.length,
     discard: state.discard,
@@ -285,7 +349,21 @@ export function getObservation(state: GameState, player: PlayerId): Observation 
     professionPool: state.professionPool,
     tasks: state.tasks,
     pending: state.pending,
-    ruler: state.ruler,
+    // Закрытые жетоны силы Правителя (п. 117) скрыты: известно только, что они есть; подсмотревший
+    // их Фонарщиком видит число (п. 139).
+    ruler: state.ruler && {
+      ...withoutBag(state.ruler),
+      ...(state.ruler.hidden && {
+        hidden: Object.fromEntries(
+          Object.entries(state.ruler.hidden).map(([r, v]) => [
+            r,
+            state.ruler?.peeked?.[r as RegionId]?.includes(player) ? v : null,
+          ]),
+        ),
+      }),
+      // Колода указов (п. 120): состав известен, порядок — нет.
+      ...(state.ruler.decreeDeck && { decreeDeck: [...state.ruler.decreeDeck].sort() }),
+    },
     // Квесты: своя рука; у соперников — только размер руки, колода и сброс скрыты.
   };
 }

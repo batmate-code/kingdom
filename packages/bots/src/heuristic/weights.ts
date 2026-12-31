@@ -1,3 +1,10 @@
+/** Цены в ПО: ресурсы, престиж, жетон силы и всё прочее (сразу в ПО). */
+export type EffectPrice = Readonly<
+  Record<'gold' | 'blood' | 'ore' | 'compromat' | 'prestige' | 'power' | 'vp', number>
+>;
+
+const FLAT = { reserve: Infinity, surplus: 1 } as const;
+
 /**
  * Веса оценки позиции эвристического бота. Все в «единицах ПО»: сколько победных очков стоит
  * единица чего-то. Это настройки бота, а не правила игры; правила бот берёт из ядра и data.
@@ -5,28 +12,30 @@
  */
 export const WEIGHTS = {
   /**
-   * Ценность ресурсов в «золоте».
-   * Руда 3 (было 4 — «не дешевле Рынка»): агенты охотно меняют руду на влияние в Ратуше,
-   * а бот при 4 копил её до конца партии. Турнир 22.11 (вместе с buildingChain): 41,4% побед
-   * при норме 33,3%, 900 партий (docs/stats/2026-11-22-bot-v6).
+   * Ценность ресурсов в «золоте», пока их есть на что тратить (31.12, docs/balance/resource-value.md).
+   * Руда 2 — детали стройки стоят поровну: фундамент 1 руда, корпус 2 золота, крыша 2 крови.
+   * Компромат 1,5 — обмен Канцелярии 1 → 3 за вычетом обычного дохода слота.
    */
-  // Автор 24.11: руда была переоценена втрое (Рынок меняет её 1:1 на золото/кровь, руды в избытке).
-  // Автор 24.11 (модель локаций, docs/balance/locations-model.md): руда 3 (Логово-1 = норма слота).
-  resource: { gold: 1, blood: 1, ore: 3 },
+  resource: { gold: 1, blood: 1, ore: 2, compromat: 1.5 },
+  /**
+   * Запас сверх reserve стоит дешевле в surplus раз: без этого бот копил руду и компромат, а не
+   * менял их на ПО (матчи 31.12: 38–43% первых мест против 20% у heuristic-v7). Для крови —
+   * bloodReserve и bloodSurplus.
+   */
+  stock: {
+    gold: { reserve: 8, surplus: 0.5 },
+    ore: { reserve: 2, surplus: 0.5 },
+    compromat: { reserve: 2, surplus: 0.5 },
+  },
+  /** Доля полной цены крови, по которой считается будущее содержание персонажей. */
+  upkeepBlood: 0.5,
   /** Сколько ПО стоит одно «золото» в начале партии. */
   goldToVp: 0.12,
   /** Доля ценности ресурсов, которая остаётся к концу партии (в 6-м раунде копить почти незачем). */
   resourceFloor: 0.15,
 
-  /**
-   * Автор 24.11: 1 влияние ≈ 7,5 золота ≈ 0,9 ПО. Отметки трека дают ≈ 0,33 ПО за влияние, остальное
-   * (первенство, бонусы) — эта надбавка за каждое влияние.
-   */
-  influenceExtraVp: 0.57,
-  /** Доля ПО за частичное продвижение к следующей отметке трека (влияние, престиж). */
+  /** Доля ПО за частичное продвижение к следующей отметке трека престижа. */
   markPartial: 1,
-  /** Лидер гонки за жетоном первенства: доля ПО за путь к максимуму трека. */
-  firstTokenChase: 0.5,
   /** Вероятность, что персонаж доживёт до конца игры (престиж за персонажа). */
   keepCharacter: 0.7,
 
@@ -38,6 +47,19 @@ export const WEIGHTS = {
    */
   characterByEffect: true,
   /**
+   * Цена одного срабатывания карты колоды со стажем: что она даёт (SENIORITY_GAIN) по измеренным
+   * ценам в ПО (docs/balance/resource-value.md). null — прежняя таблица «на глаз» (CHARACTER_EFFECT_VP).
+   */
+  effectPrice: {
+    gold: 0.047,
+    blood: 0.045,
+    ore: 0.14,
+    compromat: 0.09,
+    prestige: 0.15,
+    power: 0.1,
+    vp: 1,
+  } as EffectPrice | null,
+  /**
    * Надбавка за каждую кровь содержания: «дорогие персонажи сильнее». Турнир 2 × 100 партий
    * с надбавкой 0.12 (heuristic-v3): бот брал персонажей с содержанием 3 в 92–95% выкладок и
    * выигрывал реже (~28% при норме 33%), поэтому по умолчанию 0.
@@ -47,8 +69,11 @@ export const WEIGHTS = {
   professionPerRound: 0.1,
   spyPerRound: 0.2,
 
-  /** Влияние, которое даёт победа в бою (с наградой), в ПО. */
-  combatWinValue: 1.8, // автор 24.11: ~2 влияния по 0,9 ПО (было 0,8)
+  /**
+   * Шанс занять 2-е место, если не взял 1-е, при двух и больше соперниках (с Правителем); при одном
+   * сопернике проигравший — всегда 2-й.
+   */
+  secondPlaceShare: 0.5,
   /** Крутизна вероятности победы по разнице сил. */
   combatSharpness: 1.2,
   /** Вероятность победы без соперников. */
@@ -111,6 +136,7 @@ export const WEIGHTS = {
     // Манёвр — один жетон: его ценность записана на Подкрепление.
     retreat: 0,
     reinforce: 2,
+    banner: 0,
   },
   /** Вероятность, что Щит соперника поймает Подкрепление (если у кого-то он в руке). */
   reinforceAmbushRisk: 0.3,
@@ -118,6 +144,38 @@ export const WEIGHTS = {
   plus2CancelRisk: 0.3,
   /** Вероятность, что Натиск погаснет от чужого Щита (если у кого-то он в руке). */
   thrustShieldRisk: 0.3,
+
+  /** Вариант `factions` (п. 137). Право стройки из награды за бой. */
+  buildRight: 0.35,
+  /** Стройка теряет смысл, когда впереди меньше 1 / buildHorizon партии. */
+  buildHorizon: 4,
+  /** Недостройка — доля престижа будущего здания; с деталью соперника на участке — ещё меньше. */
+  siteShare: 0.55,
+  siteContested: 0.6,
+  /** «Залог» (п. 148): бесплатная вторая деталь и участок без гонки, ПО. */
+  sitePledged: 0.4,
+  /** Апгрейды: сколько ПО приносит апгрейд, открытый в начале партии. */
+  upgrade: {
+    lineage: 3.5,
+    status: 1.5,
+    fastSeniority: 1.5,
+    gold: 1.5,
+    swap: 0.7,
+    sale: 0.7,
+    ownPeople: 2.5,
+    treasury: 3,
+    veto: 0.7,
+  },
+  /** Начатое созвездие: доля ценности апгрейда при всех взятых клетках. */
+  upgradeProgress: 0.7,
+  /** Жетон стажа у Знати: станет жетоном силы в нужном бою. */
+  seniorityToken: 0.1,
+  /** Неиспользованный жетон «раз в раунд», пока есть кого выставлять. */
+  factionToken: 0.1,
+  /** Доля риска Щита, которая остаётся у Торговцев: от пойманного Манёвра можно откупиться. */
+  bribedRisk: 0.4,
+  /** «Право вето»: ничьи в свою пользу — в единицах силы. */
+  vetoStrength: 0.4,
 
   /** Оценка относительно соперников: вес сильнейшего и среднего соперника. */
   versusBest: 0.5,
@@ -128,23 +186,32 @@ export const WEIGHTS = {
 
 export type Weights = typeof WEIGHTS;
 
+/** Седьмая версия (до 31.12): руда 3 и компромат 2 при любом запасе, цены карт «на глаз». */
+export const WEIGHTS_V7: Weights = {
+  ...WEIGHTS,
+  resource: { gold: 1, blood: 1, ore: 3, compromat: 2 },
+  stock: { gold: FLAT, ore: FLAT, compromat: FLAT },
+  effectPrice: null,
+  upkeepBlood: 1,
+};
+
 /** Пятая версия (до 22.11): руда 4, без цепочек зданий — база для сравнения в турнирах. */
 export const WEIGHTS_PREV: Weights = {
-  ...WEIGHTS,
-  resource: { ...WEIGHTS.resource, ore: 4 },
+  ...WEIGHTS_V7,
+  resource: { ...WEIGHTS_V7.resource, ore: 4 },
   buildingChain: 0,
 };
 
 /** Шестая версия: без планирования жетонов боя, рука — плоская ценность (до 11.12). */
 export const WEIGHTS_V6: Weights = {
-  ...WEIGHTS,
+  ...WEIGHTS_V7,
   tokenPlanner: false,
   combatTokenStrength: 0.05,
-  tokenHoldUnits: { decoy: 0, thrust: 3, plus2: 2, shield: 1, retreat: 0, reinforce: 0 },
+  tokenHoldUnits: { decoy: 0, thrust: 3, plus2: 2, shield: 1, retreat: 0, reinforce: 0, banner: 0 },
 };
 
 /** Эксперимент: Аристократ ценится по цене входа в Город (слабее, см. aristocratEntryShare). */
-export const WEIGHTS_ARISTO: Weights = { ...WEIGHTS, aristocratEntryShare: 0.6 };
+export const WEIGHTS_ARISTO: Weights = { ...WEIGHTS_V7, aristocratEntryShare: 0.6 };
 
 /** Эксперимент: нехватка крови = ценность сбрасываемых персонажей (слабее, см. shortageByCharacter). */
 export const WEIGHTS_V5: Weights = { ...WEIGHTS_PREV, shortageByCharacter: true };
@@ -155,9 +222,8 @@ export const WEIGHTS_V4: Weights = { ...WEIGHTS_PREV, characterByEffect: false }
 /** Вторая версия: влияние со скидкой вдвое, руда 2,5 (для турниров). */
 export const WEIGHTS_V2: Weights = {
   ...WEIGHTS_PREV,
-  resource: { gold: 1, blood: 1, ore: 2.5 },
+  resource: { ...WEIGHTS_V7.resource, ore: 2.5 },
   markPartial: 0.5,
-  firstTokenChase: 0,
   characterByEffect: false,
 };
 

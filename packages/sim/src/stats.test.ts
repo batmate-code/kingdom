@@ -47,3 +47,25 @@ describe('Статистика симулятора', () => {
     expect(md).toContain('Летописец');
   });
 });
+
+describe('Статистика варианта factions (п. 137)', () => {
+  it('Права, детали и здания фракций сходятся с итогом партии', () => {
+    const { stats, summary } = runSimulation({
+      games: 6,
+      bots: ['random', 'random', 'random'],
+      baseSeed: 1,
+      rules: { factions: true },
+      collectStats: true,
+    });
+    expect(summary.errors).toBe(0);
+    const f = stats!.factions;
+    const lines = Object.values(f.lines);
+    expect(lines.map((l) => l.games)).toEqual([6, 6, 6]);
+    for (const l of lines) {
+      expect(l.rights.used).toBe(l.parts);
+      expect(l.parts).toBe(l.buildings * 2 + l.unfinished + l.burned);
+    }
+    expect(lines.reduce((s, l) => s + l.buildings, 0)).toBe(f.builtPlots);
+    expect(renderReport(stats!, 'т')).toContain('## Фракции');
+  });
+});

@@ -1,12 +1,4 @@
-import type {
-  LocationDef,
-  LocationId,
-  PlotDef,
-  RegionDef,
-  RegionId,
-  Resources,
-  TrackDef,
-} from './types';
+import type { LocationDef, LocationId, PlotDef, RegionDef, RegionId, Resources } from './types';
 import { LOCATION_PARAMS } from './effects';
 
 /** Регионы в порядке боёв: Лес → Долина → Город. */
@@ -25,7 +17,7 @@ export const LOCATIONS: Readonly<Record<LocationId, LocationDef>> = {
     region: 'forest',
     slots: [
       { kind: 'gain', gain: { gold: 3 } },
-      { kind: 'gain', gain: { gold: 2 } },
+      { kind: 'gain', gain: { gold: 2 } }, // п. 131: снова 2 золота (п. 121 — была 1 руда)
     ],
   },
   witchCircle: {
@@ -53,7 +45,7 @@ export const LOCATIONS: Readonly<Record<LocationId, LocationDef>> = {
     region: 'valley',
     slots: [
       // Автор 23.11: один обмен 2 → 5 и один обмен 1 → 2, в любую сторону (золото ↔ кровь).
-      { kind: 'mass', unit: 2, rate: 6, maxTimes: 1 }, // автор 24.11: 2 → 6 (было 5)
+      { kind: 'mass', unit: 2, rate: 5, maxTimes: 1 }, // п. 121: 2 → 5 (24.11 было 6)
       // Автор 24.11: второй слот — 1 руда → 2 жетона силы в любой регион (было 1 жетон бесплатно).
       { kind: 'powerToken', count: 2, cost: { ore: 1 } },
     ],
@@ -65,7 +57,7 @@ export const LOCATIONS: Readonly<Record<LocationId, LocationDef>> = {
     slots: [
       // Автор 23.11: 2 руды за 2 (или 3) золота/крови в любом соотношении, продажи руды нет.
       { kind: 'market', ore: 2, buyCost: 2, sellGain: null },
-      { kind: 'gain', gain: { gold: LOCATION_PARAMS.marketGold } }, // OQ-65
+      { kind: 'gain', gain: { compromat: LOCATION_PARAMS.marketCompromat } }, // п. 122
     ],
   },
   tavern: {
@@ -79,16 +71,13 @@ export const LOCATIONS: Readonly<Record<LocationId, LocationDef>> = {
     name: 'Канцелярия',
     region: 'city',
     slots: [
-      // OQ-65: до 2 действий по 2 золота — 4 крови, 1 руда + 1 золото или право стройки
-      // (OQ-47: обмены повторяются, право стройки один раз); 2-й слот — право стройки бесплатно.
+      // П. 126: до 2 обменов (повторять можно); 2-й слот — право стройки за компромат.
       {
         kind: 'chancery',
         maxActions: LOCATION_PARAMS.chanceryActions,
-        goldCost: LOCATION_PARAMS.chanceryActionGold,
-        blood: LOCATION_PARAMS.chanceryBlood,
-        oreGain: LOCATION_PARAMS.chanceryOreGain,
+        exchanges: LOCATION_PARAMS.chanceryExchanges,
       },
-      { kind: 'chanceryBuild', goldCost: 0 },
+      { kind: 'chanceryBuild', cost: LOCATION_PARAMS.chanceryBuildCost },
     ],
   },
   underground: {
@@ -97,42 +86,28 @@ export const LOCATIONS: Readonly<Record<LocationId, LocationDef>> = {
     region: 'city',
     slots: [
       // Автор 23.11: копирование бесплатно (было 1 золото).
-      // Автор 24.11: первый слот копирует только Лес и Долину; второй — золото → влияние (OQ-65).
+      // Автор 24.11: первый слот копирует только Лес и Долину; второй — компромат → ПО (п. 126).
       { kind: 'copy', goldCost: 0, scope: ['forest', 'valley'] },
-      {
-        kind: 'cityHall',
-        offers: LOCATION_PARAMS.undergroundOffers.map(([gold, influence]) => ({
-          cost: { gold },
-          influence,
-        })),
-      },
+      { kind: 'buyVp', ...LOCATION_PARAMS.undergroundVp },
     ],
   },
   commissariat: {
     id: 'commissariat',
     name: 'Комиссариат',
     region: 'city',
-    slots: [{ kind: 'commissariatToken' }, { kind: 'revive', cost: {} }], // автор 29.11: бесплатно
+    slots: [
+      { kind: 'commissariatToken' },
+      { kind: 'buyVp', ...LOCATION_PARAMS.commissariatVp }, // п. 132 (было — возврат из госпиталя, п. 121)
+    ],
   },
   cityHall: {
     id: 'cityHall',
     name: 'Ратуша',
     region: 'city',
     slots: [
-      {
-        kind: 'cityHall',
-        offers: [
-          { cost: { ore: 1 }, influence: 1 },
-          { cost: { ore: 3 }, influence: 2 },
-        ],
-      },
-      {
-        kind: 'cityHall',
-        offers: [
-          { cost: { ore: 2 }, influence: 1 },
-          { cost: { ore: 4 }, influence: 2 },
-        ],
-      },
+      // П. 136: возврат сброшенных жетонов боя; переход после пасов.
+      { kind: 'recallTokens', max: LOCATION_PARAMS.recallTokens },
+      { kind: 'transfer' },
     ],
   },
 };
@@ -151,36 +126,11 @@ export const LOCATION_ORDER: readonly LocationId[] = [
   'cityHall',
 ];
 
-export const TRACKS: Readonly<Record<RegionId, TrackDef>> = {
-  forest: { region: 'forest', max: 6, vpMarks: [3, 6], cityEntryRaiseAt: 5 },
-  valley: { region: 'valley', max: 6, vpMarks: [3, 6], cityEntryRaiseAt: 5 },
-  city: { region: 'city', max: 8, vpMarks: [3, 5, 8], cityEntryRaiseAt: null },
-};
+/** Вход в Город: цена (п. 126 — треков влияния и подорожаний по ним больше нет). */
+export const CITY_ENTRY = { base: 1 } as const;
 
-/** Вход в Город: базовая цена в золоте, +raiseStep за каждый сработавший рубеж, не больше max. */
-export const CITY_ENTRY = { base: 1, raiseStep: 1, max: 3 } as const;
-
-/**
- * Вход в Город (правило автора, cityEntryResource=mixed): базовая цена платится кровью,
- * а каждое подорожание по рубежам треков — золотом (к концу партии 1 кровь + 2 золота).
- */
+/** Вход в Город (cityEntryResource=mixed): база платится кровью, надбавка указа — золотом. */
 export const CITY_ENTRY_MIXED = { base: 'blood', raise: 'gold' } as const;
-
-/**
- * Эксперимент автора (23.11): бонус за первое достижение позиции трека влияния (trackBoosts).
- * Каждый игрок получает бонус позиции один раз за партию, даже если потом потерял и вернул влияние.
- */
-export const TRACK_BOOSTS: Readonly<
-  Record<RegionId, readonly { at: number; gain: Partial<Resources> }[]>
-> = {
-  forest: [{ at: 2, gain: { gold: 2 } }],
-  valley: [{ at: 2, gain: { blood: 2 } }],
-  city: [
-    { at: 2, gain: { ore: 1 } },
-    { at: 4, gain: { ore: 1 } },
-    { at: 7, gain: { ore: 1 } },
-  ],
-};
 
 /** Престиж: трек до max, по 1 ПО на каждой отметке. */
 // Автор 24.11: трек до 58 (максимум за партию).

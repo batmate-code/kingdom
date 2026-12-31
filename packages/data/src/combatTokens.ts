@@ -1,7 +1,43 @@
-import type { BuildingId, CombatTokenDef, CombatTokenId } from './types';
+import type { BuildingId, CombatTokenDef, CombatTokenId, RegionId } from './types';
 
-/** Награда победителю боя: базовое влияние и дополнительное влияние, если не выбрана стройка. */
-export const COMBAT_REWARD = { influence: 1, bonusInfluence: 1 } as const;
+/**
+ * Процветание региона (п. 126): общий трек, только растёт. Поднимают стройка и вытеснение в регионе
+ * (OQ-77: на сколько делений). Уровень 1, 2, 3 начинается с отметки levels[0], [1], [2] (OQ-78).
+ */
+export const PROSPERITY = {
+  perBuilding: 1,
+  perDisplacement: 1,
+  levels: [0, 5, 10], // пп. 127, 135 (в п. 134 пробовали 0, 6, 12)
+} as const;
+
+/** Награда за место в бою (п. 133): ПО и ресурс региона (BATTLE_REWARD.resource). */
+export interface BattleReward {
+  vp: number;
+  amount: number;
+}
+
+/**
+ * Автор 14.12, п. 133: награды за бой по уровню Процветания региона (индекс — уровень − 1) — лесенка:
+ * ПО и ресурсы растут с уровнем, 2-е место слабее. Ресурс — по региону боя. Ничья за 1-е место — всем 2-е.
+ * Было: п. 128 (ПО и «стройка или ресурсы»), п. 129 (без стройки), п. 130 (1-е место 1/2/3 ПО).
+ */
+export const BATTLE_REWARD: {
+  readonly resource: Readonly<Record<RegionId, 'blood' | 'gold' | 'compromat'>>;
+  readonly first: readonly BattleReward[];
+  readonly second: readonly BattleReward[];
+} = {
+  resource: { forest: 'blood', valley: 'gold', city: 'compromat' },
+  first: [
+    { vp: 0, amount: 2 },
+    { vp: 1, amount: 3 },
+    { vp: 2, amount: 3 } /* п. 134: было 4 */,
+  ],
+  second: [
+    { vp: 0, amount: 1 },
+    { vp: 0, amount: 2 },
+    { vp: 0, amount: 3 },
+  ],
+};
 
 /** Сила жетонов (тексты берут числа отсюда же). */
 const THRUST_STRENGTH = 3;
@@ -62,6 +98,15 @@ export const COMBAT_TOKENS: Readonly<Record<CombatTokenId, CombatTokenDef>> = {
     sharesWith: 'retreat',
     text: 'Все свои рабочие из других регионов приходят в этот бой. Щит ловит: они уходят с поля до конца раунда',
   },
+  // Режим Манёвра Власти (п. 137): своего жетона в наборе нет (count 0), тратится Манёвр.
+  banner: {
+    id: 'banner',
+    name: 'Манёвр: Знамя',
+    count: 0,
+    strength: 0,
+    sharesWith: 'retreat',
+    text: 'Вытянуть два жетона из мешка Правителя и получить их силу. Щит ловит: рабочие региона уходят с поля до конца раунда',
+  },
 };
 
 /**
@@ -75,19 +120,23 @@ export const COMBAT_TOKEN_ORDER: readonly CombatTokenId[] = [
   'shield',
   'retreat',
   'reinforce',
+  'banner',
 ];
 
 /**
  * Эксперимент «Арсенал» (12.12): перезарядка жетонов за золото в конце раунда (И1).
- * byDiscard — цена выкупа одного жетона по числу жетонов в сбросе: 1 → 3, 2 → 2, 3 → 1, 4 → 0
+ * byDiscard — цена выкупа одного жетона по числу жетонов в сбросе: 1 → 4, 2 → 3, 3 → 2, 4 → 1 (п. 134)
  * (индекс — размер сброса − 1); flat — постоянная цена по виду жетона.
  */
 export const REARM = {
-  byDiscard: [3, 2, 1, 0] as readonly number[],
-  flat: { decoy: 0, thrust: 2, plus2: 1, shield: 1, retreat: 1, reinforce: 1 },
+  byDiscard: [4, 3, 2, 1] as readonly number[],
+  flat: { decoy: 0, thrust: 2, plus2: 1, shield: 1, retreat: 1, reinforce: 1, banner: 1 },
   /** tokenGrant = 'half': после какого раунда весь сброс бесплатно возвращается в руку. */
   grantAfterRound: 3,
 } as const;
+
+/** «Знамя» Власти: столько жетонов тянут из мешка Правителя, их сила складывается (п. 147). */
+export const BANNER_TOKENS = 2;
 
 /** Укрепление (Т1): жетон боя, вложенный в здание, умножает эффект здания. */
 export const FORTIFY = {

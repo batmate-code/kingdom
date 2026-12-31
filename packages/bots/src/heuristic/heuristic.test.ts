@@ -8,10 +8,11 @@ import {
   type Action,
   type GameState,
 } from '@vampire/core';
+import { FACTIONS, PROSPERITY } from '@vampire/data';
 import { describe, expect, it } from 'vitest';
 import type { Bot } from '../index';
 import { createGroupedRandomBot } from '../random';
-import { evaluate, futureShare } from './evaluate';
+import { evaluate, futureShare, playerValue } from './evaluate';
 import { createHeuristicBot } from './index';
 
 function play(bots: Bot[], seed: number): GameState {
@@ -29,7 +30,7 @@ function play(bots: Bot[], seed: number): GameState {
 describe('Эвристический бот', () => {
   it('Доигрывает партию только допустимыми ходами и обыгрывает случайных ботов', () => {
     let wins = 0;
-    for (const seed of [1, 2, 3]) {
+    for (const seed of [1, 2, 3, 4]) {
       const state = play(
         [
           createHeuristicBot(seed),
@@ -40,8 +41,9 @@ describe('Эвристический бот', () => {
       );
       if (getScores(state).find((s) => s.player === 0)?.rank === 1) wins++;
     }
-    expect(wins).toBe(3);
-  }, 60_000);
+    // Сид 2 — победа Правителя, проигрывают все (п. 129: на 12 сидах бот берёт 11).
+    expect(wins).toBeGreaterThanOrEqual(3);
+  }, 90_000);
 
   it('Детерминирован: тот же seed — та же партия', () => {
     const run = () =>
@@ -73,7 +75,12 @@ describe('Эвристический бот', () => {
 
   it('Правитель (OQ-67): сильный Правитель в регионе снижает оценку боя, победа Правителя — проигрыш', () => {
     const base = createGame({ rules: { royalDecree: false, rulerPresence: false } }, 1);
-    let s: GameState = { ...base, phase: 'combat' };
+    // Уровень 2: за 1-е место 2 ПО, за 2-е — ресурсы.
+    let s: GameState = {
+      ...base,
+      phase: 'combat',
+      prosperity: { ...base.prosperity, forest: PROSPERITY.levels[1] ?? 0 },
+    };
     s = {
       ...s,
       workers: s.workers.map((w) =>
@@ -106,6 +113,8 @@ describe('Эвристический бот', () => {
     };
     return {
       ...base,
+      // Уровень 2: за 1-е место 2 ПО, за 2-е — ресурсы.
+      prosperity: { ...base.prosperity, city: PROSPERITY.levels[1] ?? 0 },
       round,
       phase: 'combat' as const,
       combatWinners: { forest: null, valley: null },
@@ -127,7 +136,7 @@ describe('Эвристический бот', () => {
                   shield: 0,
                   retreat: 0,
                   reinforce: 0,
-                  ambush: 0,
+                  banner: 0,
                   ...hand,
                 },
                 discard: p.combatTokens.discard,
@@ -144,7 +153,7 @@ describe('Эвристический бот', () => {
                   shield: 0,
                   retreat: 0,
                   reinforce: 0,
-                  ambush: 0,
+                  banner: 0,
                 },
                 discard: p.combatTokens.discard,
               },
@@ -169,5 +178,74 @@ describe('Эвристический бот', () => {
     // Раунд 2 — конец цикла: +2 в руке после последнего боя ничего не стоит.
     expect(evaluate(noBattles(2, 1), 0)).toBeCloseTo(evaluate(noBattles(2, 0), 0));
     expect(evaluate(noBattles(1, 1), 0)).toBeGreaterThan(evaluate(noBattles(1, 0), 0));
+  });
+});
+
+describe('Вариант factions (п. 137): оценка', () => {
+  const start = createGame({ rules: { factions: true } }, 3);
+  const deck139 = createGame({ rules: { factions: true, seniorityDeck: true } }, 3);
+
+  it('Недостройка и открытый апгрейд повышают оценку', () => {
+    const base = playerValue(start, 0);
+    const site: GameState = {
+      ...start,
+      sites: [{ plot: 'forest-mine', region: 'forest', owner: 0, part: 'roof' }],
+    };
+    expect(playerValue(site, 0)).toBeGreaterThan(base);
+    const upgraded: GameState = {
+      ...start,
+      players: start.players.map((p, i) =>
+        i === 0 && p.faction
+          ? {
+              ...p,
+              faction: {
+                ...p.faction,
+                upgrades: [{ id: FACTIONS[p.faction.id].upgrades[0]!.id, cells: [] }],
+              },
+            }
+          : p,
+      ),
+    };
+    expect(playerValue(upgraded, 0)).toBeGreaterThan(base);
+  });
+
+  it('Колода со стажем (п. 139): стаж на карте чего-то стоит, но не в последнем раунде', () => {
+    // Не Знать и не Торговцы: у них у стажа есть и другие применения.
+    const me = deck139.players.findIndex((p) => p.faction?.id === 'power');
+    const at = (seniority: number, round: number): GameState => ({
+      ...deck139,
+      round,
+      workers: deck139.workers.map((x) =>
+        x.id === `p${me}w0`
+          ? { ...x, character: 'oreMiner2' as const, profession: 'guard' as const, seniority }
+          : x,
+      ),
+    });
+    expect(playerValue(at(2, 1), me)).toBeGreaterThan(playerValue(at(0, 1), me));
+    const last = deck139.config.rounds;
+    expect(playerValue(at(2, last), me)).toBeCloseTo(playerValue(at(0, last), me));
+  });
+
+  it('Колода со стажем (п. 139): в последнем раунде сбрасывает стаж ради руды', () => {
+    const s: GameState = {
+      ...deck139,
+      round: deck139.config.rounds,
+      phase: 'placement',
+      tasks: [{ t: 'placementTurn', first: false }],
+      pending: { kind: 'character', player: 0, workerId: 'p0w0' },
+      workers: deck139.workers.map((x) =>
+        x.id === 'p0w0'
+          ? {
+              ...x,
+              character: 'extortionist' as const,
+              profession: 'guard' as const,
+              seniority: 3,
+              position: { kind: 'slot' as const, location: 'mine' as const, slot: 1 as const },
+            }
+          : x,
+      ),
+    };
+    const a = createHeuristicBot(1).chooseAction(getObservation(s, 0), getLegalActions(s));
+    expect(a).toEqual({ type: 'character', choice: { kind: 'seniority', burn: 3 } });
   });
 });

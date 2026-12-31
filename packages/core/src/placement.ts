@@ -1,8 +1,10 @@
 import {
   DISPLACEMENT,
+  PROSPERITY,
   LOCATIONS,
   LOCATION_ORDER,
   PROFESSIONS,
+  SENIORITY_PARAMS,
   SLOT_CAPACITY,
   type LocationId,
   type Resources,
@@ -13,7 +15,17 @@ import { onDisplaced, onVisit } from './buildings';
 import { onCharacterDisplaced } from './characters';
 import type { Ctx } from './context';
 import { canAfford, changeResources, cityEntryPrice, pay } from './economy';
-import { curfew, presenceToll, witchHuntClosed } from './ruler';
+import { burnSeniority, changeProfession, newProfessions } from './effectKit';
+import {
+  dealOwner,
+  hasFaction,
+  loseSeniority,
+  tokenPlacementUseful,
+  toTreasury,
+  useFactionToken,
+} from './factions';
+import { raiseProsperity } from './prosperity';
+import { presenceToll } from './ruler';
 import type { Action, EffectStep, GameState, PlayerId, Task, Worker } from './types';
 
 // Циклический импорт placement ↔ characters безопасен: на верхнем уровне модулей нет вызовов.
@@ -34,12 +46,11 @@ function entryPrice(
   location: LocationId,
   freeEntry: boolean,
 ): Partial<Resources> {
+  if (freeEntry) return {};
   const region = LOCATIONS[location].region;
   const price: Partial<Resources> =
-    !freeEntry && region === 'city' && paysCityEntry(worker)
-      ? { ...cityEntryPrice(state, worker.owner) }
-      : {};
-  for (const [r, v] of Object.entries(presenceToll(state, region, worker.owner) ?? {}) as [
+    region === 'city' && paysCityEntry(worker) ? { ...cityEntryPrice(state) } : {};
+  for (const [r, v] of Object.entries(presenceToll(state, region) ?? {}) as [
     keyof Resources,
     number,
   ][]) {
@@ -55,10 +66,13 @@ function canDisplace(
   worker: Worker,
   occupants: readonly Worker[],
   location: LocationId,
+  anyProfession: boolean,
 ): boolean {
-  if (occupants.length === 0 || curfew(state)) return false;
+  if (occupants.length === 0) return false;
   const tokens = state.locations[location].professionTokens;
-  if (worker.profession === null || !tokens.includes(worker.profession)) return false;
+  if (!anyProfession && (worker.profession === null || !tokens.includes(worker.profession))) {
+    return false;
+  }
   const busy = busyWorkerIds(state);
   return (
     occupants.every((o) => !busy.has(o.id)) &&
@@ -71,19 +85,21 @@ function canDisplace(
 }
 
 export function isBlocked(state: GameState, location: LocationId): boolean {
-  return witchHuntClosed(state, location) || state.blocks.some((b) => b.location === location);
+  return state.blocks.some((b) => b.location === location);
 }
 
 /**
  * Варианты размещения рабочих `workers`. Лазутчик может встать в занятый первый слот (вторым),
  * Ночной охотник — в закрытый второй слот; локации Интригана закрыты для всех.
- * `freeEntry` — без платы за вход в Город.
+ * `freeEntry` — без платы за вход в Город и пошлины; `anyProfession` — вытеснение без совпадения
+ * профессии (Костоправ, п. 139).
  */
 export function placementsFor(
   state: GameState,
   player: PlayerId,
   workers: readonly Worker[],
   freeEntry = false,
+  anyProfession = false,
 ): Placement[] {
   const out: Placement[] = [];
   for (const worker of distinctWorkers(workers)) {
@@ -104,7 +120,7 @@ export function placementsFor(
         !state.locations[location].slot2Locked || worker.character === 'nightHunter';
       if (slot2.length < SLOT_CAPACITY.second && slot2Open) {
         out.push({ ...base, slot: 2, displace: false });
-        if (canDisplace(state, player, worker, slot1, location)) {
+        if (canDisplace(state, player, worker, slot1, location, anyProfession)) {
           out.push({ ...base, slot: 2, displace: true });
         }
       }
@@ -115,10 +131,75 @@ export function placementsFor(
 
 /** Все варианты размещения для хода игрока (без паса). */
 export function placementActions(state: GameState, player: PlayerId): PlaceAction[] {
-  return placementsFor(state, player, reserveWorkers(state, player)).map((p) => ({
-    type: 'place',
-    ...p,
-  }));
+  const reserve = reserveWorkers(state, player);
+  const plain = placementsFor(state, player, reserve);
+  return [
+    ...plain,
+    ...hypocritePlacements(state, player, reserve, plain),
+    ...tokenPlacements(state, player, reserve, plain),
+  ].map((p) => ({ type: 'place', ...p }));
+}
+
+/**
+ * Лицемер со стажем (п. 139): сменить профессию до выставления. Предлагается только там, где это
+ * что-то даёт: вытеснение по новой профессии или бесплатный вход; остальное делает бесплатная смена
+ * после выставления.
+ */
+function hypocritePlacements(
+  state: GameState,
+  player: PlayerId,
+  reserve: readonly Worker[],
+  plain: readonly Placement[],
+): Placement[] {
+  return reserve
+    .filter(
+      (w) => w.character === 'hypocrite2' && (w.seniority ?? 0) >= SENIORITY_PARAMS.hypocrite2.burn,
+    )
+    .flatMap((w) =>
+      newProfessions(state, w).flatMap((profession) => {
+        const changed = { ...w, profession };
+        const savesEntry = paysCityEntry(w) && !paysCityEntry(changed);
+        return placementsFor(state, player, [changed])
+          .filter(
+            (p) =>
+              (savesEntry && LOCATIONS[p.location].region === 'city') ||
+              (p.displace &&
+                !plain.some((x) => x.workerId === w.id && x.location === p.location && x.displace)),
+          )
+          .map((p) => ({ ...p, profession }));
+      }),
+    );
+}
+
+/** Размещения с жетоном фракции «раз в раунд» (п. 137). */
+function tokenPlacements(
+  state: GameState,
+  player: PlayerId,
+  reserve: readonly Worker[],
+  plain: readonly Placement[],
+): Placement[] {
+  if (state.players[player]?.faction?.tokenUsed !== false) return [];
+  if (!hasFaction(state, player, 'merchants')) {
+    return plain
+      .filter((p) =>
+        tokenPlacementUseful(state, getWorker(state, p.workerId), LOCATIONS[p.location].region),
+      )
+      .map((p) => ({ ...p, token: true }));
+  }
+  const out: Placement[] = [];
+  for (const worker of distinctWorkers(reserve)) {
+    for (const location of LOCATION_ORDER) {
+      if (isBlocked(state, location)) continue;
+      const price = entryPrice(state, worker, location, false);
+      price.gold = (price.gold ?? 0) + state.config.factionSettings.dealGold;
+      if (!canAfford(state, player, price)) continue;
+      for (const slot of [1, 2] as const) {
+        if (dealOwner(state, player, location, slot) === null) continue;
+        out.push({ workerId: worker.id, location, slot, displace: false, token: true });
+      }
+    }
+  }
+  return out;
 }
 
 /** Вытеснить рабочего в госпиталь: компенсация владельцу и хуки (Аббатство, Доносчик, Мародёр). */
@@ -130,13 +211,14 @@ export function displaceWorker(
   method: 'slot2' | 'executioner',
 ): void {
   victim.position = { kind: 'hospital' };
+  loseSeniority(c, victim);
   const compensation =
     method === 'executioner' ? DISPLACEMENT.executionerCompensation : DISPLACEMENT.compensation;
   changeResources(
     c,
     victim.owner,
-    { gold: compensation },
-    method === 'slot2' ? 'displaced' : 'executioner',
+    { compromat: compensation },
+    method === 'executioner' ? 'executioner' : 'displaced',
   );
   c.events.push({
     type: 'workerDisplaced',
@@ -146,9 +228,37 @@ export function displaceWorker(
     location,
     method,
   });
+  // П. 126: вытеснение (и Палачом) поднимает Процветание региона.
+  raiseProsperity(c, LOCATIONS[location].region, PROSPERITY.perDisplacement, 'displacement');
   // OQ-33 (автор): Аббатство платит за каждого вытесненного рабочего (пара — +4).
   onDisplaced(c, location);
   onCharacterDisplaced(c, by, victim);
+}
+
+/**
+ * Встать в слот: вытеснение, замок, право перехода из Ратуши-2 (п. 136). `by` — вытесняющий для
+ * эффектов (при переходе — без персонажа). Возвращает слот, действие которого выполняется.
+ */
+export function occupySlot(
+  c: Ctx,
+  worker: Worker,
+  a: { location: LocationId; slot: SlotIndex; displace: boolean },
+  by: Worker,
+): SlotIndex {
+  const d = c.draft;
+  // Копилка Логова не растёт, если кто-то занял его второй слот (ответ автора, 22.11).
+  if (a.location === 'lair' && a.slot === 2) d.lair.slot2Taken = true;
+  if (a.displace) {
+    for (const victim of workersAt(d, a.location, 1)) {
+      displaceWorker(c, by, victim, a.location, 'slot2');
+    }
+    // Вытесняющий выполняет действие второго слота, но встаёт в первый; второй слот закрывается.
+    d.locations[a.location].slot2Locked = true;
+  }
+  worker.position = { kind: 'slot', location: a.location, slot: a.displace ? 1 : a.slot };
+  if (LOCATIONS[a.location].slots[a.slot - 1]?.kind === 'transfer') worker.transfer = true;
+  else delete worker.transfer;
+  return a.slot;
 }
 
 /**
@@ -166,30 +276,36 @@ export function applyPlace(
   const worker = getWorker(d, a.workerId);
   const def = LOCATIONS[a.location];
 
+  if (a.profession) {
+    if (worker.character !== 'hypocrite2') throw new Error('Профессию меняет только Лицемер');
+    burnSeniority(c, worker, SENIORITY_PARAMS.hypocrite2.burn);
+    changeProfession(c, player, worker, a.profession);
+  }
+
   // Вход в Город платят и при размещении Комиссаром (автор 24.11).
   if (def.region === 'city' && paysCityEntry(worker)) {
-    const price = cityEntryPrice(d, player);
+    const price = cityEntryPrice(d);
     pay(c, player, price, 'cityEntry');
     c.events.push({ type: 'cityEntryPaid', player, price });
+    toTreasury(c, player, price);
   }
   // Пошлина за рабочего в регионе присутствия Правителя (п. 105).
-  const toll = presenceToll(d, def.region, player);
-  if (toll) pay(c, player, toll, 'presenceToll');
-  // Копилка Логова не растёт, если кто-то занял его второй слот (ответ автора, 22.11).
-  if (a.location === 'lair' && a.slot === 2) d.lair.slot2Taken = true;
-
-  let actionSlot: SlotIndex = a.slot;
-  if (a.displace) {
-    for (const victim of workersAt(d, a.location, 1)) {
-      displaceWorker(c, worker, victim, a.location, 'slot2');
-    }
-    // Вытесняющий выполняет действие второго слота, но встаёт в первый; второй слот закрывается.
-    worker.position = { kind: 'slot', location: a.location, slot: 1 };
-    d.locations[a.location].slot2Locked = true;
-    actionSlot = 2;
-  } else {
-    worker.position = { kind: 'slot', location: a.location, slot: a.slot };
+  const toll = presenceToll(d, def.region);
+  if (toll) {
+    pay(c, player, toll, 'presenceToll');
+    toTreasury(c, player, toll);
   }
+  if (a.token) {
+    const host = dealOwner(d, player, a.location, a.slot);
+    if (host !== null) {
+      const gold = d.config.factionSettings.dealGold;
+      pay(c, player, { gold }, 'deal');
+      changeResources(c, host, { gold }, 'deal');
+    }
+    useFactionToken(c, player, def.region);
+  }
+  const toPower = a.token && hasFaction(d, player, 'nobility');
+  const actionSlot = occupySlot(c, worker, a, worker);
   c.events.push({
     type: 'workerPlaced',
     player,
@@ -217,10 +333,14 @@ export function applyPlace(
             context,
             directSlot1,
             character: worker.character,
+            ...(toPower ? { toPower: def.region } : {}),
           },
         ]
       : [
           { t: 'characterEffect', player, workerId: worker.id },
+          ...(toPower
+            ? [{ t: 'seniorityPower' as const, workerId: worker.id, region: def.region }]
+            : []),
           { t: 'askLocationAction', player, context },
           { t: 'professionEffect', player, workerId: worker.id, directSlot1 },
         ];
@@ -241,8 +361,10 @@ function effectSteps(worker: Worker, directSlot1: boolean): EffectStep[] {
   if (
     worker.profession === 'architect' ||
     (worker.profession === 'executioner' && directSlot1) ||
-    // Лицемер может сменить себе профессию на Архитектора или Палача.
-    worker.character === 'hypocrite'
+    // Лицемер (и Перевёртыш его эффектом) может сменить себе профессию на Архитектора или Палача.
+    worker.character === 'hypocrite' ||
+    worker.character === 'hypocrite2' ||
+    worker.character === 'shapeshifter2'
   ) {
     steps.push('profession');
   }
@@ -283,6 +405,7 @@ export function applyEffectOrder(c: Ctx, workerId: string, step: EffectStep): vo
     if (worker.character === task.character) {
       now.push({ t: 'characterEffect', player: task.player, workerId });
     }
+    if (task.toPower) now.push({ t: 'seniorityPower', workerId, region: task.toPower });
   } else if (step === 'location') {
     now.push({ t: 'askLocationAction', player: task.player, context: task.context });
   } else {

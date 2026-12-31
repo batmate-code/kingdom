@@ -1,5 +1,12 @@
 /** Помощники для тестов ядра. В публичный API не входят. */
-import type { LocationId, Resources, SlotIndex } from '@vampire/data';
+import {
+  BATTLE_REWARD,
+  PROSPERITY,
+  type LocationId,
+  type RegionId,
+  type Resources,
+  type SlotIndex,
+} from '@vampire/data';
 import { produce } from 'immer';
 import type { GameConfigInput } from './config';
 import { applyAction, createGame, getLegalActions } from './engine';
@@ -24,7 +31,6 @@ export function newGame(
       rules: {
         randomFirstPlayer: true,
         cityEntryResource: 'gold',
-        trackBoosts: false,
         plotSurcharge: 'base',
         massBloodToGold: 'base',
         disabledCharacters: false,
@@ -78,6 +84,22 @@ export function turnTo(state: GameState, player: PlayerId): GameState {
   return edit(state, (d) => {
     d.placementCurrent = player;
     d.pending = { kind: 'placement', player };
+  });
+}
+
+/** ПО за 1-е место в бою на уровне Процветания `level` (п. 128). */
+export function firstPlaceVp(level: number): number {
+  return BATTLE_REWARD.first[level - 1]?.vp ?? 0;
+}
+
+/** Процветание региона на уровне 2 (по умолчанию): 1-е место в бою даёт ПО (п. 126, OQ-78). */
+export function setProsperity(
+  state: GameState,
+  region: RegionId,
+  value: number = PROSPERITY.levels[1],
+): GameState {
+  return edit(state, (d) => {
+    d.prosperity[region] = value;
   });
 }
 

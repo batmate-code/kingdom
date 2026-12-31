@@ -2,17 +2,21 @@ import type { Action, Observation } from '@vampire/core';
 import {
   CHARACTERS,
   CHARACTER_ORDER,
+  SENIORITY_ORDER,
   PROFESSIONS,
   PROFESSION_ORDER,
   type CharacterId,
   type ProfessionId,
 } from '@vampire/data';
+import { characterText } from './cards';
 import { CharacterCard } from './CharacterCard';
 import { profStyle } from './colors';
 import styles from './Draft.module.css';
 import { playerName } from './labels';
 
 type DraftAction = Extract<Action, { type: 'draftPick' }>;
+
+const CARD_ORDER: readonly CharacterId[] = [...CHARACTER_ORDER, ...SENIORITY_ORDER];
 
 interface Slot<T> {
   id: T;
@@ -47,7 +51,7 @@ export function Draft({
     });
   }
   // Постоянный порядок, чтобы карты не прыгали, когда их берут.
-  chars.sort((a, b) => CHARACTER_ORDER.indexOf(a.id) - CHARACTER_ORDER.indexOf(b.id));
+  chars.sort((a, b) => CARD_ORDER.indexOf(a.id) - CARD_ORDER.indexOf(b.id));
   profs.sort((a, b) => PROFESSION_ORDER.indexOf(a.id) - PROFESSION_ORDER.indexOf(b.id));
   if (chars.length + profs.length === 0) return null;
 
@@ -66,7 +70,7 @@ export function Draft({
         className={`${styles.card} ${action ? styles.pickable : ''} ${takenBy !== null ? styles.taken : ''}`}
         disabled={!action}
         onClick={() => action && onPick(action)}
-        title={`${c.name}: ${c.text} (содержание ${c.upkeep})${takenBy !== null ? ` — взял ${playerName(takenBy)}` : ''}`}
+        title={`${c.name}: ${characterText(id)} (содержание ${c.upkeep})${takenBy !== null ? ` — взял ${playerName(takenBy)}` : ''}`}
       >
         <CharacterCard id={id} size="lg" />
         {takenBy !== null && <span className={styles.takenBy}>{playerName(takenBy)}</span>}

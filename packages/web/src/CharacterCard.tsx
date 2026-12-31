@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react';
 import { artUrl } from './cards';
 import styles from './CharacterCard.module.css';
 import { Icon, RichText } from './Icon';
+import { SeniorityLines, SeniorityTokens } from './Seniority';
 
 /**
  * Насколько подробно: lg — драфт и лупа (с подписями), md — окно улучшения,
@@ -13,7 +14,7 @@ export type CardSize = 'lg' | 'md' | 'sm';
 /** Сколько букв названия помещается в строку без уменьшения шрифта. */
 const NAME_FIT: Record<CardSize, number> = { lg: 12, md: 12, sm: 8 };
 
-const RES_ICON = { gold: 'gold', blood: 'blood', ore: 'ore' } as const;
+const RES_ICON = { gold: 'gold', blood: 'blood', ore: 'ore', compromat: 'compromat' } as const;
 
 function Severance({ value }: { value: Partial<Resources> }) {
   const parts = Object.entries(value).filter(([, n]) => (n ?? 0) > 0) as [
@@ -38,7 +39,16 @@ function Severance({ value }: { value: Partial<Resources> }) {
  * свойства, содержание, отступные и престиж берутся из @vampire/data — после правки чисел правил
  * карта обновится сама. Картинка — только арт автора. Ширина — по контейнеру.
  */
-export function CharacterCard({ id, size = 'lg' }: { id: CharacterId; size?: CardSize }) {
+export function CharacterCard({
+  id,
+  size = 'lg',
+  seniority,
+}: {
+  id: CharacterId;
+  size?: CardSize;
+  /** Стаж рабочего с этой картой: жетоны поверх арта, доступные эффекты стажа подсвечены. */
+  seniority?: number | undefined;
+}) {
   const c = CHARACTERS[id];
   const tier = UPKEEP_TIERS.find((t) => t.upkeep === c.upkeep);
   const art = artUrl(id);
@@ -58,6 +68,7 @@ export function CharacterCard({ id, size = 'lg' }: { id: CharacterId; size?: Car
             Array.from({ length: c.upkeep }, (_, i) => <Icon key={i} name="blood" />)
           )}
         </div>
+        <SeniorityTokens id={id} count={seniority ?? 0} />
         {/* Длинное название уменьшается, чтобы влезть в строку. */}
         <div
           className={styles.name}
@@ -66,10 +77,11 @@ export function CharacterCard({ id, size = 'lg' }: { id: CharacterId; size?: Car
           {c.name}
         </div>
         {size !== 'sm' && (
-          <div className={styles.text}>
+          <div className={`${styles.text} ${c.seniority ? styles.withSeniority : ''}`}>
             {/* Обёртка: иначе куски текста и значки стали бы отдельными колонками flex. */}
             <span>
               <RichText text={c.text} />
+              {c.seniority && <SeniorityLines lines={c.seniority} have={seniority} />}
             </span>
           </div>
         )}

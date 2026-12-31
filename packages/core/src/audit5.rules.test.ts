@@ -68,7 +68,7 @@ describe('Аудит этапа 5: размещение и вытеснение'
       { type: 'place', workerId: 'p0w0', location: 'mine', slot: 2, displace: false },
     ]);
     s = place(s, 'mine', 2, { workerId: 'p0w0' });
-    expect(res(s, 0).gold).toBe(4); // +2 золота второго слота Рудника
+    expect(res(s, 0).gold).toBe(start().players[0]!.resources.gold + 2); // второй слот Рудника (п. 131)
   });
 
   it('Палач + Мародёр + Аббатство: вытеснение Палачом считается вытеснением, замок не ставится (ответ автора, «Палач»)', () => {
@@ -79,13 +79,12 @@ describe('Аудит этапа 5: размещение и вытеснение'
     s = place(s, 'witchCircle', 1, { workerId: 'p1w0' });
     s = give(turnTo(s, 0), 'p0w0', 'marauder', 'executioner');
     s = place(s, 'mine', 1, { workerId: 'p0w0' });
-    const gold1 = res(s, 1).gold;
+    const comp1 = res(s, 1).compromat;
     s = act(s, { type: 'executioner', target: 'p1w0' });
     expect(worker(s, 'p1w0')?.position.kind).toBe('hospital');
-    expect(res(s, 1).gold).toBe(gold1 + DISPLACEMENT.executionerCompensation); // OQ-65
-    expect(res(s, 0).gold).toBe(
-      2 + 3 + CHARACTER_PARAMS.marauder.goldPerDisplaced + DISPLACEMENT.executionerReward,
-    ); // Рудник + Мародёр
+    expect(res(s, 1).compromat).toBe(comp1 + DISPLACEMENT.executionerCompensation); // п. 122
+    expect(res(s, 0).gold).toBe(2 + 3 + CHARACTER_PARAMS.marauder.goldPerDisplaced); // Рудник + Мародёр
+    expect(res(s, 0).compromat).toBe(DISPLACEMENT.executionerReward);
     expect(res(s, 2).blood).toBe(2); // Аббатство
     expect(s.locations.witchCircle.slot2Locked).toBe(false);
   });
@@ -108,8 +107,8 @@ describe('Аудит этапа 5: эффекты персонажей и эко
     expect(res(s, 0)).toMatchObject({ gold: 0, ore: 0 });
   });
 
-  it('Алхимик + Канцелярия: второй слот: право стройки можно оплатить заменой руды золотом', () => {
-    let s = give(start({ gold: 4 }), 'p0w0', 'alchemist', 'aristocrat');
+  it('Алхимик + Канцелярия: право стройки можно оплатить заменой руды золотом', () => {
+    let s = give(start({ gold: 4, compromat: 2 }), 'p0w0', 'alchemist', 'aristocrat');
     s = place(s, 'chancery', 2, { workerId: 'p0w0' });
     s = act(s, { type: 'locationAction', choice: { kind: 'buildRight' } });
     expect(buildChoices(s).some((c) => c.building === 'shop' && c.alchemy === true)).toBe(true);

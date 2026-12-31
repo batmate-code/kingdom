@@ -5,6 +5,7 @@ import {
   DECREE_EFFECT,
   LOCATIONS,
   MAX_BUILDINGS_PER_TYPE,
+  PROSPERITY,
   PLOTS,
   PLOT_SURCHARGE_CHOICES,
   PLOT_SURCHARGE_VARIANTS,
@@ -16,9 +17,9 @@ import {
 } from '@vampire/data';
 import { getWorker } from './board';
 import type { Ctx } from './context';
-import { changeResources, payMaybeAlchemy, paymentVariants } from './economy';
-import { suspicionExtra } from './ruler';
+import { alchemyField, changeResources, payMaybeAlchemy, paymentVariants } from './economy';
 import { addPrestige } from './prestige';
+import { raiseProsperity } from './prosperity';
 import { buildingMultiplier, fortifyTokens, investToken } from './arsenal';
 import type { BuildChoice, BuildSource, GameState, PlayerId } from './types';
 
@@ -38,17 +39,11 @@ export function plotSurcharge(
 export function buildCost(
   state: Pick<GameState, 'config' | 'ruler'>,
   choice: BuildChoice,
-  who?: { player: PlayerId; source: BuildSource },
 ): Partial<Resources> {
   const cost: Partial<Resources> = { ...BUILDINGS[choice.building].cost };
-  // Указ «Налог на стройку» — все здания дороже золотом, право из награды за бой — ещё (OQ-68).
+  // Указ «Налог на стройку» — все здания дороже золотом (п. 120).
   if (state.ruler?.decree === 'buildTax') {
     cost.gold = (cost.gold ?? 0) + DECREE_EFFECT.buildTaxGold;
-    if (who?.source.kind === 'reward') cost.gold += DECREE_EFFECT.buildTaxRewardGold;
-  }
-  // «Подозрение»: лидер по ПО платит за здания больше (OQ-68).
-  if (who && suspicionExtra(state, who.player) > 0) {
-    cost.gold = (cost.gold ?? 0) + suspicionExtra(state, who.player);
   }
   for (const [r, v] of Object.entries(choice.surcharge ?? plotSurcharge(state, choice.plot)) as [
     keyof Resources,
@@ -64,12 +59,19 @@ function ownedOfType(state: GameState, player: PlayerId, type: BuildingId): numb
 }
 
 /** Где строит источник: регионы и (для Архитектора) участки рядом с его локацией. */
-function sourceScope(
+export function sourceScope(
   state: GameState,
   source: BuildSource,
 ): { regions: readonly RegionId[]; nearLocation: LocationId | null } {
-  if (source.kind === 'chancery') return { regions: REGION_ORDER, nearLocation: null };
-  if (source.kind === 'reward' || source.kind === 'renegade' || source.kind === 'contractor') {
+  if (
+    source.kind === 'chancery' ||
+    source.kind === 'finish' ||
+    source.kind === 'extraPart' ||
+    source.kind === 'stargazer'
+  ) {
+    return { regions: REGION_ORDER, nearLocation: null };
+  }
+  if (source.kind !== 'architect') {
     return { regions: [source.region], nearLocation: null };
   }
   const w = getWorker(state, source.workerId);
@@ -109,12 +111,8 @@ export function buildOptions(
       for (const choice of candidates) {
         // Т1: постройку можно укрепить жетоном из руки.
         const fortify = fortifyTokens(state, player, building);
-        for (const v of paymentVariants(
-          state,
-          player,
-          buildCost(state, choice, { player, source }),
-        )) {
-          const base: BuildChoice = v.alchemy ? { ...choice, alchemy: true } : choice;
+        for (const v of paymentVariants(state, player, buildCost(state, choice))) {
+          const base: BuildChoice = { ...choice, ...alchemyField(v.alchemy) };
           out.push(base);
           for (const t of fortify) out.push({ ...base, fortify: t });
         }
@@ -124,9 +122,11 @@ export function buildOptions(
   return out;
 }
 
-/** Лимит зданий у игрока: не больше MAX_BUILDINGS_PER_TYPE каждого типа. */
+/** Лимит зданий у игрока: не больше MAX_BUILDINGS_PER_TYPE каждого типа; с `factions` лимита нет (п. 152). */
 export function atBuildingLimit(state: GameState, player: PlayerId, building: BuildingId): boolean {
-  return ownedOfType(state, player, building) >= MAX_BUILDINGS_PER_TYPE;
+  return (
+    !state.config.rules.factions && ownedOfType(state, player, building) >= MAX_BUILDINGS_PER_TYPE
+  );
 }
 
 /** Построить: оплата, здание на участке, престиж по номеру здания типа. */
@@ -137,7 +137,7 @@ export function applyBuild(
   source: BuildSource,
 ): void {
   const number = ownedOfType(c.draft, player, choice.building);
-  const cost = buildCost(c.draft, choice, { player, source });
+  const cost = buildCost(c.draft, choice);
   payMaybeAlchemy(c, player, cost, choice.alchemy, 'build');
   if (choice.fortify) investToken(c, player, choice.fortify);
   c.draft.buildings.push({
@@ -148,7 +148,8 @@ export function applyBuild(
     ...(choice.fortify ? { fortified: choice.fortify } : {}),
   });
   const { alchemy: _alchemy, ...built } = choice;
-  c.events.push({ type: 'buildingBuilt', player, ...built });
+  c.events.push({ type: 'buildingBuilt', player, source: source.kind, ...built });
+  raiseProsperity(c, choice.region, PROSPERITY.perBuilding, 'build'); // п. 126
   addPrestige(c, player, BUILDINGS[choice.building].prestige[number] ?? 0, 'building');
 }
 

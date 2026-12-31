@@ -1,9 +1,12 @@
 import {
   CHARACTER_ORDER,
   CHARACTERS_DISABLED,
-  DRAFT_BY_PLAYERS,
+  FACTION_DEFAULTS,
+  FACTION_ORDER,
   GAME,
+  SENIORITY_ORDER,
   type CharacterId,
+  type FactionSettings,
 } from '@vampire/data';
 
 /**
@@ -16,8 +19,6 @@ export interface RuleToggles {
   locationActionOptional: boolean;
   /** OQ-2 (закрыт, автор: да): можно вытеснить своего рабочего. */
   allowDisplaceOwnWorker: boolean;
-  /** OQ-5 (закрыт, автор: да): в Ратуше можно платить руду за влияние на полном треке. */
-  cityHallAllowsFullTrack: boolean;
   /** OQ-6 (закрыт, автор: да): в Подполье можно оплатить копию, которую потом нечем выполнить. */
   copyAllowsUselessTarget: boolean;
   /** OQ-15 (закрыт, автор: нет): Палач может вытеснить рабочего и из второго слота. */
@@ -58,8 +59,6 @@ export interface RuleToggles {
    * прогоны docs/stats/2026-11-22-mixed); 'blood' — целиком кровью; 'gold' — целиком золотом (прежние).
    */
   cityEntryResource: 'gold' | 'blood' | 'mixed';
-  /** Бонусы за позиции треков влияния (TRACK_BOOSTS): правило автора с 23.11; false — прежнее. */
-  trackBoosts: boolean;
   /**
    * Жетоны профессий локаций раскладываются один раз в начале партии (правило автора с 23.11);
    * false — заново каждый раунд (прежнее).
@@ -92,6 +91,11 @@ export interface RuleToggles {
   royalDecree: boolean;
   /** Присутствие Правителя: штраф указа в регионе и +ПО за 1-е место там (пп. 105–106). OQ-67. */
   rulerPresence: boolean;
+  /**
+   * Автор 13.12, п. 123: 'presence' — Правитель тянет жетоны и бьётся только в регионе своей фигурки;
+   * 'all' — во всех регионах (как раньше). Без присутствия Правитель бьётся везде (OQ-75).
+   */
+  rulerRegions: 'presence' | 'all';
   /** Эксперимент «Арсенал», И2: 'winner' — в сброс уходит только жетон победителя (Манёвр — всегда). */
   tokenLoss: 'all' | 'winner';
   /** И1: 'cycle' — рука возвращается раз в 2 раунда; 'buy' — перезарядка за золото в конце раунда. */
@@ -112,6 +116,18 @@ export interface RuleToggles {
   fortifyMode: 'remove' | 'discard';
   /** Т1: 'any' — любой жетон в любое здание; 'match' — только «свой» (FORTIFY.match). */
   fortifyTokens: 'any' | 'match';
+  /**
+   * П. 137 (автор 26–27.12): фракции и стройка из деталей. Не решённые автором числа —
+   * GameConfig.factionSettings.
+   */
+  factions: boolean;
+  /** П. 139 (автор 31.12): колода из 30 карт со стажем; только вместе с factions. */
+  seniorityDeck: boolean;
+  /**
+   * П. 148 (автор 31.12) «Залог»: под первую деталь можно закрыто положить жетон боя — участок закрыт
+   * для соперников, вторая деталь бесплатно; после достройки жетон в сбросе. Только вместе с factions.
+   */
+  pledge: boolean;
 }
 
 export interface GameConfig {
@@ -127,6 +143,8 @@ export interface GameConfig {
   characterPool: CharacterId[] | null;
   /** Имена игроков (автор 30.11): задаются перед партией; пустое — «Игрок N». */
   playerNames: string[];
+  /** Не решённые автором числа варианта `factions` (OQ-84, OQ-85). */
+  factionSettings: FactionSettings;
 }
 
 export interface GameConfigInput {
@@ -136,6 +154,7 @@ export interface GameConfigInput {
   rules?: Partial<RuleToggles>;
   characterPool?: readonly CharacterId[] | null;
   playerNames?: readonly string[];
+  factionSettings?: Partial<FactionSettings>;
 }
 
 /** Допустимые значения строковых переключателей (для проверки ввода в симуляторе и интерфейсе). */
@@ -158,7 +177,6 @@ export const RULE_CHOICES: Partial<Record<keyof RuleToggles, readonly string[]>>
 export const DEFAULT_RULES: RuleToggles = {
   locationActionOptional: true,
   allowDisplaceOwnWorker: true,
-  cityHallAllowsFullTrack: true,
   copyAllowsUselessTarget: true,
   // Автор 23.11: Палач выбивает и из второго слота.
   executionerTargetsSecondSlot: true,
@@ -173,8 +191,7 @@ export const DEFAULT_RULES: RuleToggles = {
   plotSurcharge: 'ore',
   // Автор 23.11: Месса симметрична (2 → 5 и 1 → 1), ослабление крови → золота не нужно.
   massBloodToGold: 'base',
-  cityEntryResource: 'mixed',
-  trackBoosts: true,
+  cityEntryResource: 'gold', // п. 131: вход 1 золото (было mixed — база кровью)
   professionTokensOnce: true,
   professionTokensReroll: true,
   professionPairs: true,
@@ -185,6 +202,7 @@ export const DEFAULT_RULES: RuleToggles = {
   ruler: true, // OQ-67
   royalDecree: true, // OQ-67
   rulerPresence: true, // OQ-67
+  rulerRegions: 'presence', // п. 123, OQ-75
   tokenLoss: 'all',
   tokenRefresh: 'cycle',
   rearmPrice: 'perToken',
@@ -193,15 +211,28 @@ export const DEFAULT_RULES: RuleToggles = {
   tokenGrant: 'none',
   fortifyMode: 'remove',
   fortifyTokens: 'any',
+  factions: false,
+  seniorityDeck: false,
+  pledge: false,
 };
 
-/** Пакет «Арсенал» (12.12): сбрасывает победитель, выкуп жетонов за золото, укрепление зданий. */
+/**
+ * Пакет «Арсенал» (12.12): выкуп жетонов за золото, укрепление зданий.
+ * п. 134: сыгранные жетоны сбрасывают все участники боя, кроме Пустышки (было — только победитель).
+ */
 export const ARSENAL_RULES: Partial<RuleToggles> = {
-  tokenLoss: 'winner',
+  tokenLoss: 'all',
   tokenRefresh: 'buy',
   fortify: true,
   fortifyMode: 'discard',
   fortifyTokens: 'match',
+};
+
+/** Новые правила одной кнопкой: фракции и стройка из деталей, колода со стажем, «Залог» (до 3 игроков). */
+export const NEW_RULES: Partial<RuleToggles> = {
+  factions: true,
+  seniorityDeck: true,
+  pledge: true,
 };
 
 /**
@@ -210,16 +241,17 @@ export const ARSENAL_RULES: Partial<RuleToggles> = {
  */
 export function characterDeck(config: Pick<GameConfig, 'characterPool' | 'rules'>): CharacterId[] {
   // Временно убранные автором персонажи (CHARACTERS_DISABLED) не попадают в колоду.
+  const order: readonly CharacterId[] = config.rules.seniorityDeck
+    ? SENIORITY_ORDER
+    : CHARACTER_ORDER;
   const base =
-    config.characterPool && config.characterPool.length > 0
-      ? config.characterPool
-      : CHARACTER_ORDER;
+    config.characterPool && config.characterPool.length > 0 ? config.characterPool : order;
   const pool = config.rules.disabledCharacters
     ? base.filter((id) => !CHARACTERS_DISABLED.includes(id))
     : base;
   if (pool.length === 0) throw new Error('В колоде персонажей не осталось карт');
   // Повторяем карты по кругу до размера полной колоды: на все раунды драфта хватит.
-  return CHARACTER_ORDER.map((_, i) => pool[i % pool.length] as CharacterId);
+  return order.map((_, i) => pool[i % pool.length] as CharacterId);
 }
 
 export function resolveConfig(input: GameConfigInput = {}): GameConfig {
@@ -231,6 +263,15 @@ export function resolveConfig(input: GameConfigInput = {}): GameConfig {
   ) {
     throw new Error(`Число игроков должно быть от ${GAME.minPlayers} до ${GAME.maxPlayers}`);
   }
+  if (input.rules?.factions && playerCount > FACTION_ORDER.length) {
+    throw new Error(`Фракций ${FACTION_ORDER.length}: игроков не может быть больше`);
+  }
+  if (input.rules?.seniorityDeck && !input.rules.factions) {
+    throw new Error('Колода со стажем играется только вместе с вариантом factions');
+  }
+  if (input.rules?.pledge && !input.rules.factions) {
+    throw new Error('«Залог» играется только вместе с вариантом factions');
+  }
   return {
     playerCount,
     rounds: input.rounds ?? GAME.rounds,
@@ -238,58 +279,6 @@ export function resolveConfig(input: GameConfigInput = {}): GameConfig {
     rules: { ...DEFAULT_RULES, ...input.rules },
     characterPool: input.characterPool ? [...input.characterPool] : null,
     playerNames: (input.playerNames ?? []).map((n) => n.trim()).slice(0, playerCount),
+    factionSettings: { ...FACTION_DEFAULTS, ...input.factionSettings },
   };
 }
-
-/** Вариант правила для экрана настройки: значение переключателя и подпись чекбокса. */
-export interface RuleOption {
-  value: string | boolean;
-  label: string;
-}
-
-/**
- * Какие варианты правил экран настройки предлагает чекбоксами (отличные от DEFAULT_RULES).
- * Таблица исчерпывающая: новый переключатель не скомпилируется, пока не решено, показывать ли его
- * (пустой список — решённое правило, только для симулятора `--rule`).
- */
-export const RULE_OPTIONS: Readonly<Record<keyof RuleToggles, readonly RuleOption[]>> = {
-  locationActionOptional: [],
-  allowDisplaceOwnWorker: [],
-  cityHallAllowsFullTrack: [],
-  copyAllowsUselessTarget: [],
-  executionerTargetsSecondSlot: [],
-  executionerOnDisplacement: [],
-  combatTokensWithoutOpponents: [],
-  commissariatWithoutWorkers: [],
-  cryptCountsSecondSlot: [],
-  buildRightWithoutOptions: [],
-  effectOrder: [],
-  randomFirstPlayer: [],
-  plotSurcharge: [{ value: 'base', label: 'Двойные участки по картону: Лес и Долина — 2 золота' }],
-  massBloodToGold: [],
-  cityEntryResource: [],
-  trackBoosts: [],
-  professionTokensOnce: [],
-  professionTokensReroll: [],
-  professionPairs: [{ value: false, label: 'Одна профессия на локацию (без пар)' }],
-  draftStart: [],
-  draftSize: [
-    {
-      value: 'players',
-      label: `Драфт: игроков + ${DRAFT_BY_PLAYERS.extra} персонажей и случайных профессий`,
-    },
-  ],
-  disabledCharacters: [{ value: false, label: 'Все персонажи (с Манипулятором и Меценатом)' }],
-  executionerAnySlot: [],
-  ruler: [{ value: false, label: 'Без Правителя' }],
-  royalDecree: [{ value: false, label: 'Без королевских указов' }],
-  rulerPresence: [{ value: false, label: 'Без присутствия Правителя' }],
-  tokenLoss: [],
-  tokenRefresh: [],
-  rearmPrice: [],
-  fortify: [],
-  startTokens: [],
-  tokenGrant: [],
-  fortifyMode: [],
-  fortifyTokens: [],
-};

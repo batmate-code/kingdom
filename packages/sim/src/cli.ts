@@ -9,6 +9,7 @@
  *   --players N --bot X N одинаковых ботов (вместо --bots)
  *   --seed S            seed первой партии; партия i получает S + i (по умолчанию 1)
  *   --rule key=value    переключатель правил (можно несколько): effectOrder=free, …
+ *   --set key=value     число варианта factions (можно несколько): dealGold=3, …
  *   --out file.csv      результаты по партиям в CSV
  *   --json file.json    результаты по партиям в JSON
  *   --errors file.json  записи партий с ошибкой (по умолчанию sim-errors.json, если ошибки есть)
@@ -20,7 +21,12 @@
  */
 import { writeFileSync } from 'node:fs';
 import { BOT_FACTORIES } from '@vampire/bots';
-import { CHARACTERS, type CharacterId } from '@vampire/data';
+import {
+  CHARACTERS,
+  FACTION_DEFAULTS,
+  type CharacterId,
+  type FactionSettings,
+} from '@vampire/data';
 import { DEFAULT_RULES, RULE_CHOICES, resolveConfig, type RuleToggles } from '@vampire/core';
 import { runSimulation, toCsv, type GameResult } from './index';
 import { renderReport } from './report';
@@ -30,6 +36,7 @@ interface Args {
   bots: string[];
   seed: number;
   rules: Partial<RuleToggles>;
+  factionSettings: Partial<FactionSettings>;
   out: string | null;
   json: string | null;
   errors: string;
@@ -93,12 +100,25 @@ function parseRule(raw: string, rules: Partial<RuleToggles>): void {
   (rules as Record<string, unknown>)[key] = value;
 }
 
+function parseSetting(raw: string, settings: Partial<FactionSettings>): void {
+  const [key, value] = raw.split('=');
+  if (!key || value === undefined || !(key in FACTION_DEFAULTS)) {
+    throw new Error(`Неизвестное число: ${raw}. Есть: ${Object.keys(FACTION_DEFAULTS).join(', ')}`);
+  }
+  const text = typeof FACTION_DEFAULTS[key as keyof FactionSettings] === 'string';
+  if (text ? !['gold', 'blood', 'ore', 'compromat'].includes(value) : !/^\d+$/.test(value)) {
+    throw new Error(`${key}: недопустимое значение ${value}`);
+  }
+  (settings as Record<string, unknown>)[key] = text ? value : Number(value);
+}
+
 function parseArgs(argv: readonly string[]): Args {
   const args: Args = {
     games: 100,
     bots: [],
     seed: 1,
     rules: {},
+    factionSettings: {},
     out: null,
     json: null,
     errors: 'sim-errors.json',
@@ -135,6 +155,9 @@ function parseArgs(argv: readonly string[]): Args {
         break;
       case '--rule':
         parseRule(next(), args.rules);
+        break;
+      case '--set':
+        parseSetting(next(), args.factionSettings);
         break;
       case '--out':
         args.out = next();
@@ -174,7 +197,7 @@ function parseArgs(argv: readonly string[]): Args {
     throw new Error('--check-every: нужно целое число не меньше 0');
   }
   // Число игроков проверяет ядро — до запуска, одной понятной ошибкой.
-  resolveConfig({ playerCount: args.bots.length });
+  resolveConfig({ playerCount: args.bots.length, rules: args.rules });
   for (const b of args.bots) {
     if (!BOT_FACTORIES[b])
       throw new Error(`Неизвестный бот: ${b}. Есть: ${Object.keys(BOT_FACTORIES).join(', ')}`);
@@ -190,6 +213,7 @@ const { results, summary, stats } = runSimulation({
   bots: args.bots,
   baseSeed: args.seed,
   rules: args.rules,
+  factionSettings: args.factionSettings,
   characterPool: args.characters,
   checkEveryAction: args.checkAll,
   checkEvery: args.checkEvery,

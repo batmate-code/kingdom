@@ -1,5 +1,6 @@
 /** Этап 5: эффекты персонажей — каждый со своим тестом (rules.md, «Персонажи»; ответы автора). */
 import {
+  CHARACTERS_DISABLED,
   DISPLACEMENT,
   CHARACTER_PARAMS as P,
   type CharacterId,
@@ -8,7 +9,7 @@ import {
 } from '@vampire/data';
 import { describe, expect, it } from 'vitest';
 import { upkeepTier } from './draft';
-import { getLegalActions } from './engine';
+import { createGame, getLegalActions } from './engine';
 import type { Action, CharacterChoice, GameEvent, GameState } from './types';
 import {
   act,
@@ -49,11 +50,9 @@ const worker = (s: GameState, id: string) => s.workers.find((w) => w.id === id);
 function finishRound(s: GameState, log?: GameEvent[]): GameState {
   const round = s.round;
   while (s.round === round && s.pending) {
-    s = act(
-      s,
-      s.pending.kind === 'placement' ? { type: 'pass' } : (getLegalActions(s)[0] as Action),
-      log,
-    );
+    const legal = getLegalActions(s);
+    const pick = legal[0];
+    s = act(s, s.pending.kind === 'placement' ? { type: 'pass' } : (pick as Action), log);
   }
   return s;
 }
@@ -95,7 +94,7 @@ describe('Персонажи, содержание 0', () => {
     });
     s = give(s, 'p0w0', 'marauder', 'spy');
     s = place(s, 'mine', 2, { workerId: 'p0w0', displace: true });
-    expect(res(s, 0).gold).toBe(2 + 2 + P.marauder.goldPerDisplaced); // старт + второй слот Рудника + Мародёр
+    expect(res(s, 0).gold).toBe(2 + 2 + P.marauder.goldPerDisplaced); // старт + Рудник-2 (п. 131) + Мародёр
   });
 
   it('Мародёр: за вытеснение своего рабочего ничего', () => {
@@ -105,7 +104,8 @@ describe('Персонажи, содержание 0', () => {
     });
     s = give(s, 'p0w0', 'marauder', 'spy');
     s = place(s, 'mine', 2, { workerId: 'p0w0', displace: true });
-    expect(res(s, 0).gold).toBe(2 + 2 + DISPLACEMENT.compensation);
+    expect(res(s, 0).gold).toBe(2 + 2); // старт + Рудник-2, Мародёр не платит
+    expect(res(s, 0).compromat).toBe(DISPLACEMENT.compensation);
   });
 
   it('Летописец (автор 24.11): +3 престижа', () => {
@@ -122,16 +122,15 @@ describe('Персонажи, содержание 1', () => {
     expect(s.powerTokens).toEqual([{ owner: 0, region: 'valley', count: 1 }]);
   });
 
-  it('Алхимик: в этом действии 1 руду можно заменить 1 золотом (Ратуша: 1 золото → 1 влияние)', () => {
-    let s = give(start({ gold: 3, blood: 1, ore: 0 }), 'p0w0', 'alchemist');
-    s = place(s, 'cityHall', 1, { workerId: 'p0w0' });
-    const choice = { kind: 'cityHall', offer: 0, region: 'forest', alchemy: true } as const;
-    expect(getLegalActions(s)).toContainEqual({ type: 'locationAction', choice });
-    const gold = res(s, 0).gold;
-    s = act(s, { type: 'locationAction', choice });
-    expect(res(s, 0)).toMatchObject({ gold: gold - 1, ore: 0 });
-    expect(s.players[0]?.influence.forest).toBe(1);
-    // Действует только в своём размещении.
+  it('Алхимик: в этом размещении 1 руду можно заменить 1 золотом (стройка Архитектора)', () => {
+    let s = give(start({ gold: 9, blood: 1, ore: 0 }), 'p0w0', 'alchemist', 'architect');
+    s = place(s, 'lair', 1, { workerId: 'p0w0' }); // +1 руда, её не хватит на стройку без замены
+    const choice = getLegalActions(s).flatMap((a) =>
+      a.type === 'build' && a.choice?.alchemy ? [a.choice] : [],
+    )[0];
+    expect(choice).toBeDefined();
+    s = act(s, { type: 'build', choice: choice! });
+    // Действует один раз и только в своём размещении.
     expect(s.alchemy).toBeNull();
   });
 
@@ -195,25 +194,7 @@ describe('Персонажи, содержание 1', () => {
     t = act(t, { type: 'locationAction', choice: { kind: 'mass', from: 'gold', times: 1 } });
     expect(t.pending?.kind).toBe('locationAction');
     t = act(t, { type: 'locationAction', choice: { kind: 'mass', from: 'gold', times: 1 } });
-    expect(res(t, 0)).toMatchObject({ gold: 0, blood: 12 });
-  });
-
-  it('Манипулятор (автор 24.11): −1 влияние здесь, +1 в другом регионе', () => {
-    let s = give(start(), 'p0w0', 'manipulator');
-    s = edit(s, (d) => {
-      d.players[0]!.influence.forest = 1;
-    });
-    s = place(s, 'lair', 1, { workerId: 'p0w0' });
-    expect(characterChoices(s)).toEqual([
-      { kind: 'manipulator', to: 'valley' },
-      { kind: 'manipulator', to: 'city' },
-    ]);
-    s = pick(s, { kind: 'manipulator', to: 'city' });
-    expect(s.players[0]?.influence).toEqual({
-      forest: 0,
-      valley: 0,
-      city: P.manipulator.influenceGain,
-    });
+    expect(res(t, 0)).toMatchObject({ gold: 0, blood: 10 });
   });
 
   it('Манипулятор: при 0 влияния здесь не срабатывает', () => {
@@ -243,18 +224,6 @@ describe('Персонажи, содержание 1', () => {
     s = place(s, 'lair', 1, { workerId: 'p0w0' });
     expect(s.players.map((p) => p.resources.gold)).toEqual([3, 1, 2]);
   });
-
-  it('Ренегат (автор 24.11): −1 влияние → 3 руды; при 0 влияния не срабатывает', () => {
-    let s = give(start(), 'p0w0', 'renegade');
-    s = edit(s, (d) => {
-      d.players[0]!.influence.forest = 1;
-    });
-    s = place(s, 'witchCircle', 1, { workerId: 'p0w0' });
-    expect(res(s, 0).ore).toBe(P.renegade.ore); // автор 24.11: 3 руды, единственный вариант
-    let t = give(start(), 'p0w0', 'renegade');
-    t = place(t, 'witchCircle', 1, { workerId: 'p0w0' });
-    expect(t.pending?.kind).toBe('placement');
-  });
 });
 
 describe('Персонажи, содержание 2', () => {
@@ -269,7 +238,7 @@ describe('Персонажи, содержание 2', () => {
     const gold = res(s, 0).gold;
     s = place(s, 'mine', 2, { workerId: 'p0w0' });
     s = pick(s, { kind: 'madman', location: null });
-    expect(res(s, 0).gold).toBe(gold + 2); // Рудник, второй слот
+    expect(res(s, 0).gold).toBe(gold + 2); // Рудник, второй слот (п. 131)
   });
 
   it('Безумец: вместо своей локации — первый слот другой локации региона', () => {
@@ -318,16 +287,6 @@ describe('Персонажи, содержание 2', () => {
   it('Обычный рабочий в занятый первый слот не встаёт', () => {
     const s = moveWorker(give(start(), 'p0w0', 'bloodsucker'), 'p1w0', at('mine'));
     expect(placeActions(s).some((a) => a.location === 'mine' && a.slot === 1)).toBe(false);
-  });
-
-  it('Дипломат (автор 24.11): +1 влияние, если в регионе стоит рабочий соперника', () => {
-    let s = give(start(), 'p0w0', 'diplomat');
-    s = place(s, 'mass', 2, { workerId: 'p0w0' });
-    expect(s.players[0]?.influence.valley).toBe(0);
-    let t = moveWorker(start(), 'p1w0', at('market'));
-    t = give(t, 'p0w0', 'diplomat');
-    t = place(t, 'mass', 2, { workerId: 'p0w0' });
-    expect(t.players[0]?.influence.valley).toBe(P.diplomat.influence);
   });
 
   it('Рудокоп: +1 руда', () => {
@@ -398,42 +357,6 @@ describe('Персонажи, содержание 2', () => {
       source: { kind: 'architect', workerId: 'p0w0' },
     });
   });
-
-  it('Шантажист (OQ-66): 4 золота → забрать 1 влияние у соперника в регионе (не у того, у кого 0)', () => {
-    let s = give(start({ gold: P.blackmailer.goldCost }), 'p0w0', 'blackmailer');
-    s = edit(s, (d) => {
-      d.players[1]!.influence.forest = 2;
-    });
-    s = edit(s, (d) => {
-      d.players[2]!.influence.forest = 1;
-    });
-    s = place(s, 'lair', 1, { workerId: 'p0w0' });
-    expect(characterChoices(s)).toEqual([
-      { kind: 'blackmailer', target: 1 },
-      { kind: 'blackmailer', target: 2 },
-    ]);
-    s = pick(s, { kind: 'blackmailer', target: 1 });
-    expect(s.players.map((p) => p.influence.forest)).toEqual([1, 1, 1]);
-    expect(res(s, 0).gold).toBe(0);
-  });
-
-  it('Шантажист: единственная цель выбирается сама', () => {
-    let s = give(start({ gold: P.blackmailer.goldCost }), 'p0w0', 'blackmailer');
-    s = edit(s, (d) => {
-      d.players[1]!.influence.forest = 2;
-    });
-    s = place(s, 'lair', 1, { workerId: 'p0w0' });
-    expect(s.players.map((p) => p.influence.forest)).toEqual([1, 1, 0]);
-  });
-
-  it('Шантажист: без 4 золота не срабатывает', () => {
-    let s = give(start({ gold: P.blackmailer.goldCost - 1 }), 'p0w0', 'blackmailer');
-    s = edit(s, (d) => {
-      d.players[1]!.influence.forest = 2;
-    });
-    s = place(s, 'lair', 1, { workerId: 'p0w0' });
-    expect(s.pending?.kind).toBe('placement');
-  });
 });
 
 describe('Персонажи, содержание 3', () => {
@@ -494,23 +417,6 @@ describe('Персонажи, содержание 3', () => {
     ]);
   });
 
-  it('Меценат (автор 24.11): +1 влияние, если у тебя в регионе 2+ здания', () => {
-    let s = give(start(), 'p0w0', 'patron');
-    s = edit(s, (d) => {
-      d.buildings.push({ type: 'crypt', owner: 0, region: 'forest', plot: 'forest-mine' });
-    });
-    s = place(s, 'lair', 1, { workerId: 'p0w0' });
-    expect(s.players[0]?.influence.forest).toBe(0);
-    let t = give(start(), 'p0w0', 'patron');
-    t = edit(t, (d) => {
-      for (const plot of ['forest-mine', 'forest-lair', 'forest-witchCircle']) {
-        d.buildings.push({ type: 'crypt', owner: 0, region: 'forest', plot });
-      }
-    });
-    t = place(t, 'lair', 1, { workerId: 'p0w0' });
-    expect(t.players[0]?.influence.forest).toBe(P.patron.influence);
-  });
-
   it('Рудный барон (автор 24.11): 2 руды на карту; получи их, если остался в регионе', () => {
     let s = give(start({ blood: 5 }), 'p0w0', 'oreBaron');
     s = place(s, 'mine', 1, { workerId: 'p0w0' });
@@ -562,11 +468,11 @@ describe('Персонажи, содержание 3', () => {
 
 describe('Общие правила эффектов', () => {
   it('Эффект персонажа срабатывает до действия локации', () => {
-    let s = give(start(), 'p0w0', 'informant');
-    s = place(s, 'chancery', 1, { workerId: 'p0w0' });
-    // Золото Информатора уже можно тратить в Канцелярии.
+    let s = give(start({ gold: 0, blood: 0 }), 'p0w0', 'informant');
+    s = place(s, 'market', 1, { workerId: 'p0w0' });
+    // Золото Информатора уже можно тратить на Рынке.
     expect(
-      getLegalActions(s).some((a) => a.type === 'locationAction' && a.choice.kind === 'chancery'),
+      getLegalActions(s).some((a) => a.type === 'locationAction' && a.choice.kind === 'marketBuy'),
     ).toBe(true);
   });
 
@@ -677,13 +583,16 @@ describe('Крайние случаи персонажей (ревью)', () => 
     s = place(s, 'mine', 2, { workerId: 'p0w0' });
     expect(worker(s, 'p0w0')?.position).toEqual(at('mine', 2));
     expect(s.locations.mine.slot2Locked).toBe(true);
-    expect(res(s, 0).gold).toBe(4);
+    expect(res(s, 0).gold).toBe(start().players[0]!.resources.gold + 2);
   });
 });
 
 describe('Найдено симулятором', () => {
   it('Ночной охотник в закрытом слоте, сброшенный на содержании, не нарушает инварианты', () => {
+    // В бою Леса p0 (сила 1) — третий после p1 и p2: без крови за бой (п. 133).
     let s = moveWorker(start({ blood: 0 }), 'p1w0', at('mine'));
+    s = moveWorker(s, 'p1w1', at('lair'));
+    s = setWorker(moveWorker(s, 'p2w0', at('witchCircle')), 'p2w0', { profession: 'spy' });
     s = edit(s, (d) => {
       d.locations.mine.slot2Locked = true;
     });
@@ -696,19 +605,15 @@ describe('Найдено симулятором', () => {
   });
 });
 
-describe('Найдено в игре', () => {
-  it('Алхимик: замена руды на золото — один раз за размещение (ответ автора, 22.11)', () => {
-    // Алхимик-Архитектор в Ратуше: влияние за «руду» (1 золото), потом стройка — уже без замены.
-    let s = give(start({ gold: 6, blood: 1, ore: 0 }), 'p0w0', 'alchemist', 'architect');
-    s = place(s, 'cityHall', 1, { workerId: 'p0w0' });
-    s = act(s, {
-      type: 'locationAction',
-      choice: { kind: 'cityHall', offer: 0, region: 'forest', alchemy: true },
-    });
-    const builds = getLegalActions(s).flatMap((a) =>
-      a.type === 'build' && a.choice ? [a.choice] : [],
-    );
-    expect(builds.some((b) => b.alchemy)).toBe(false);
-    expect(builds.some((b) => b.building === 'shop')).toBe(false);
+describe('OQ-81: персонажи с влиянием отключены (п. 126)', () => {
+  it('Манипулятор, Меценат, Дипломат, Ренегат и Шантажист не в игре и ничего не делают', () => {
+    const off = ['manipulator', 'patron', 'diplomat', 'renegade', 'blackmailer'] as const;
+    for (const id of off) expect(CHARACTERS_DISABLED).toContain(id);
+    const s = createGame({}, 1); // в тестах (newGame) отключённые персонажи оставлены
+    expect(s.deck.some((c) => (off as readonly string[]).includes(c))).toBe(false);
+    for (const id of off) {
+      const t = place(give(start({ gold: 9 }), 'p0w0', id), 'lair', 1, { workerId: 'p0w0' });
+      expect(t.pending?.kind).toBe('placement');
+    }
   });
 });

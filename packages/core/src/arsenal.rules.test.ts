@@ -95,19 +95,19 @@ describe('Арсенал И1: цена перезарядки', () => {
     ...DEFAULT_RULES,
     rearmPrice,
   });
-  it('perToken: цена каждого жетона по размеру сброса 1 → 3, 2 → 2, 3 → 1, 4 → 0', () => {
-    expect(rearmCost(rules('perToken'), 1, ['thrust'])).toBe(3);
-    expect(rearmCost(rules('perToken'), 2, ['thrust', 'shield'])).toBe(4);
-    expect(rearmCost(rules('perToken'), 2, ['thrust'])).toBe(2);
-    expect(rearmCost(rules('perToken'), 3, ['thrust', 'shield', 'plus2'])).toBe(3);
-    expect(rearmCost(rules('perToken'), 4, ['thrust', 'shield', 'plus2', 'retreat'])).toBe(0);
+  it('perToken (п. 134): цена каждого жетона по размеру сброса 1 → 4, 2 → 3, 3 → 2, 4 → 1', () => {
+    expect(rearmCost(rules('perToken'), 1, ['thrust'])).toBe(4);
+    expect(rearmCost(rules('perToken'), 2, ['thrust', 'shield'])).toBe(6);
+    expect(rearmCost(rules('perToken'), 2, ['thrust'])).toBe(3);
+    expect(rearmCost(rules('perToken'), 3, ['thrust', 'shield', 'plus2'])).toBe(6);
+    expect(rearmCost(rules('perToken'), 4, ['thrust', 'shield', 'plus2', 'retreat'])).toBe(4);
   });
   it('stepwise: цена пересчитывается после каждого жетона', () => {
-    expect(rearmCost(rules('stepwise'), 4, ['thrust', 'shield', 'plus2', 'retreat'])).toBe(6);
-    expect(rearmCost(rules('stepwise'), 2, ['thrust', 'shield'])).toBe(5);
+    expect(rearmCost(rules('stepwise'), 4, ['thrust', 'shield', 'plus2', 'retreat'])).toBe(10);
+    expect(rearmCost(rules('stepwise'), 2, ['thrust', 'shield'])).toBe(7);
   });
   it('bundle: только весь сброс разом', () => {
-    expect(rearmCost(rules('bundle'), 3, ['thrust', 'shield', 'plus2'])).toBe(1);
+    expect(rearmCost(rules('bundle'), 3, ['thrust', 'shield', 'plus2'])).toBe(2);
     expect(rearmCost(rules('bundle'), 3, ['thrust'])).toBeNull();
   });
   it('flat: Натиск 2, остальные 1', () => {
@@ -117,8 +117,10 @@ describe('Арсенал И1: цена перезарядки', () => {
 
 describe('Арсенал И1: перезарядка в конце раунда', () => {
   it('В режиме buy после боя — решение перезарядки; выкуп платится золотом', () => {
-    // У p0 5 золота, у p1 2: сброс из одного жетона стоит 3, поэтому решать будет только p0.
-    let s = setResources(duel({ tokenRefresh: 'buy' }), 0, { gold: 5 });
+    // У p0 5 золота, у p1 0 (2-е место в Лесу — кровь): сброс из одного жетона стоит 4 — решает только p0.
+    let s = setResources(setResources(duel({ tokenRefresh: 'buy' }), 0, { gold: 5 }), 1, {
+      gold: 0,
+    });
     s = fight(s, { '0:forest': 'thrust', '1:forest': 'plus2' });
     expect(s.pending).toMatchObject({ kind: 'rearm', player: 0 });
     expect(getLegalActions(s)).toEqual([
@@ -127,7 +129,7 @@ describe('Арсенал И1: перезарядка в конце раунда'
     ]);
     s = act(s, { type: 'rearm', tokens: ['thrust'] });
     expect(hand(s, 0)?.thrust).toBe(1);
-    expect(s.players[0]?.resources.gold).toBe(2);
+    expect(s.players[0]?.resources.gold).toBe(5 - 4);
   });
   it('Без золота выкупить можно только бесплатное', () => {
     let s = fight(duel({ tokenRefresh: 'buy' }), { '0:forest': 'thrust' });
