@@ -356,7 +356,11 @@ export function ChoiceModal({
         )}
         <div className={styles.options}>
           {buttons.map((o) => {
-            const effect = o.action ? previewEffect(state, o.action, viewer) : null;
+            // «Кого поставить» — без итога хода: эффект уже написан на карте (автор 02.01).
+            const effect =
+              o.action && pending?.kind !== 'placement'
+                ? previewEffect(state, o.action, viewer)
+                : null;
             // «Залог» (п. 148): какой жетон отдать, решают по его эффекту.
             const pledged = o.action?.type === 'pledge' ? o.action.token : undefined;
             const face: Face | undefined = pledged ? { kind: 'token', id: pledged } : o.face;
