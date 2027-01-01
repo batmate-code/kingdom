@@ -6,7 +6,7 @@ import {
   type GameState,
 } from '@vampire/core';
 import type { CombatTokenId } from '@vampire/data';
-import { useEffect, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { TokenCard } from './ChoiceModal';
 import styles from './ChoiceModal.module.css';
 import { Icon } from './Icon';
@@ -28,7 +28,7 @@ export function RearmModal({
   onPick(a: Action): void;
 }) {
   const [picked, setPicked] = useState<CombatTokenId[]>([]);
-  useEffect(() => setPicked([]), [actions]);
+  useLayoutEffect(() => setPicked([]), [actions]);
   const player = state.pending?.kind === 'rearm' ? state.pending.player : null;
   const p = player === null ? undefined : state.players[player];
   if (!p) return null;

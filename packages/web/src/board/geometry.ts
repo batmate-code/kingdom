@@ -180,6 +180,13 @@ export const STARS: Record<RegionId, Pt> = mapPt({
   valley: dn([1394, 1118]),
 });
 
+/** Регионы на арте поля: по ним кликают, когда выбирают регион целиком. */
+export const REGION_AREAS: Record<RegionId, readonly Pt[]> = {
+  city: REGION_SHAPES.city,
+  forest: REGION_SHAPES.forest,
+  valley: REGION_SHAPES.valley,
+};
+
 /** Треки регионов: левый верхний угол и ширина колонки. */
 export const TRACK_BOXES: Record<RegionId, { x: number; y: number; w: number }> = {
   // Обе правые колонки — одна под другой; верх ниже кнопки панели игроков.

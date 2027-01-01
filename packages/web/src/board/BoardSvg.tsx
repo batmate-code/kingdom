@@ -83,6 +83,7 @@ import {
   LOCATION_CENTERS,
   PLOT_CENTERS,
   PRESTIGE_BOX,
+  REGION_AREAS,
   REGION_SHAPES,
   STAR_R,
   STARS,
@@ -92,6 +93,7 @@ import {
   hexPoints,
   points,
 } from './geometry';
+import type { Spot, StepOption } from '../choiceSteps';
 import { PlotGround } from './plotArt';
 import { PrestigePennant, PrestigeScroll } from './prestigeScroll';
 import { RulerFills, RulerPlate, RulerSeat, TrackCoin } from './rulerSeat';
@@ -113,15 +115,20 @@ const TRACK_FILL: Record<RegionId, [string, string]> = {
 };
 
 /**
- * Цели хода на поле (блок Ж): гнёзда слотов (`локация:слот`) и участки (id участка) с допустимыми ходами. Клик отдаёт ходы цели наружу: один — сделать сразу,
- * несколько — выбрать в строке решения.
+ * Цели хода на поле (блок Ж): гнёзда слотов (`локация:слот`) и участки (id участка) с допустимыми
+ * ходами: один — сделать сразу, несколько — выбрать в окошке рядом. `spots` — варианты вложенного
+ * выбора, у которых есть своё место: регион, локация, слот, рабочий (автор 01.01).
  */
 export interface BoardTargets {
   slots: Record<string, Action[]>;
   plots: Record<string, Action[]>;
+  spots: Partial<Record<Spot, StepOption>>;
+  /** Места, выбранные на прошлых шагах. */
+  picked: readonly Spot[];
   /** Подсказка при наведении: что даст ход (предпросмотр). */
   hint(actions: Action[]): string;
   onPick(actions: Action[]): void;
+  onStep(option: StepOption): void;
 }
 
 /** Последний ход соперника на поле — обводка цветом игрока. */
@@ -156,13 +163,22 @@ interface BoardCtx {
 
 const Ctx = createContext<BoardCtx>({});
 
+/** Ход вытесняет того, кто здесь стоит. */
+const isPush = (actions: readonly Action[]) =>
+  actions.every(
+    (a) =>
+      (a.type === 'place' && a.displace) ||
+      (a.type === 'executioner' && a.target !== null) ||
+      (a.type === 'transfer' && a.to?.displace),
+  );
+
 /** Подсветка цели: пульсирующее кольцо, клик — ход, наведение — подсказка. */
 function TargetMark({ shape, actions }: { shape: ReactNode; actions: Action[] }) {
   const { targets } = useContext(Ctx);
   if (!targets) return null;
   return (
     <g
-      className={styles.target}
+      className={`${styles.target} ${isPush(actions) ? styles.push : ''}`}
       onClick={(e) => {
         e.stopPropagation();
         targets.onPick(actions);
@@ -170,6 +186,29 @@ function TargetMark({ shape, actions }: { shape: ReactNode; actions: Action[] })
     >
       <title>{targets.hint(actions)}</title>
       {shape}
+    </g>
+  );
+}
+
+/** Место шага: подсвечено, пока его можно выбрать; выбранное раньше — белым. */
+function SpotMark({ spot, shape }: { spot: Spot; shape: (className: string) => ReactNode }) {
+  const { targets } = useContext(Ctx);
+  const option = targets?.spots[spot];
+  const picked = targets?.picked.includes(spot);
+  if (!targets || (!option && !picked)) return null;
+  return (
+    <g
+      className={option ? styles.target : undefined}
+      onClick={
+        option &&
+        ((e) => {
+          e.stopPropagation();
+          targets.onStep(option);
+        })
+      }
+    >
+      <title>{option?.action ? targets.hint([option.action]) : option?.label}</title>
+      {shape(`${styles.targetRing} ${picked ? styles.picked : ''}`)}
     </g>
   );
 }
@@ -241,6 +280,10 @@ export function Token({ w, cx, cy, r = 30 }: { w: Worker; cx: number; cy: number
       >
         {num}
       </text>
+      <SpotMark
+        spot={`worker:${w.id}`}
+        shape={(cls) => <circle cx={cx} cy={cy} r={r + 12} className={cls} fill="transparent" />}
+      />
     </g>
   );
 }
@@ -295,6 +338,7 @@ function LocationCard({
   const loc = obs.locations[id];
   const tokens = loc.professionTokens;
   const title = locTitle(id, obs);
+  const panel = panelPath(title, x, y, CARD.width, CARD.height);
   const def = LOCATIONS[id];
   // Центры гнёзд слотов внутри карточки (совпадают с вёрсткой .slot в CSS).
   const sockets: [[number, number], [number, number]] = [
@@ -316,7 +360,7 @@ function LocationCard({
         </title>
       )}
       <path
-        d={panelPath(title, x, y, CARD.width, CARD.height)}
+        d={panel}
         fill="url(#cardFill)"
         fillOpacity={glass ? 0.6 : 1}
         filter="url(#cardShadow)"
@@ -371,6 +415,13 @@ function LocationCard({
           return <Token key={w.id} w={w} cx={sx + i * 6} cy={sy} />;
         })}
       <SocketMarks id={id} sockets={sockets} />
+      {/* Увеличенная карточка при наведении (без onHover) — только для чтения. */}
+      {onHover && (
+        <SpotMark
+          spot={`location:${id}`}
+          shape={(cls) => <path d={panel} className={`${cls} ${styles.wholeCard}`} />}
+        />
+      )}
     </g>
   );
 }
@@ -402,16 +453,31 @@ function SocketMarks({ id, sockets }: { id: LocationId; sockets: [number, number
               <TargetMark
                 actions={actions}
                 shape={
-                  <circle
-                    cx={sx}
-                    cy={sy}
-                    r={49}
-                    className={styles.targetRing}
-                    fill="rgba(255,233,168,0.14)"
-                  />
+                  <>
+                    <circle
+                      cx={sx}
+                      cy={sy}
+                      r={49}
+                      className={styles.targetRing}
+                      fill="rgba(255,233,168,0.14)"
+                    />
+                    {/* Тот же знак, что в свитке региона: стоящий здесь уйдёт в госпиталь. */}
+                    {isPush(actions) && (
+                      <g transform={`translate(${sx + 34} ${sy - 34})`}>
+                        <circle r={19} fill="#c22f3b" stroke="#fff3df" strokeWidth={3.5} />
+                        <path d="M0 -10V10M-10 0H10" stroke="#fff3df" strokeWidth={6.5} />
+                      </g>
+                    )}
+                  </>
                 }
               />
             )}
+            <SpotMark
+              spot={`slot:${id}:${i + 1}`}
+              shape={(cls) => (
+                <circle cx={sx} cy={sy} r={49} className={cls} fill="rgba(255,233,168,0.14)" />
+              )}
+            />
           </g>
         );
       })}
@@ -445,7 +511,7 @@ function RegionStatus({
   if (rows.length === 0 && power.length === 0 && commissar === null) return null;
   return (
     <Html x={x} y={y} w={w} h={STATUS_H} className={styles.statusWrap}>
-      <div className={styles.status}>
+      <div className={styles.status} data-tour={`strength:${region}`}>
         {rows.map((r) => (
           <span
             key={`s${r.player}`}
@@ -910,6 +976,7 @@ function ProsperityTrack({ region, obs }: { region: RegionId; obs: Observation }
           <Html x={box.x} y={plateY} w={box.w} h={RULER_FLAG_H} className={styles.statusWrap}>
             <div
               className={styles.rulerFlag}
+              data-tour="ruler-plate"
               title={`Правитель стоит здесь в этом раунде. Жетоны силы в бою: ${rulerTokens(
                 obs,
                 region,
@@ -1364,6 +1431,18 @@ export function BoardSvg({
             </g>
 
             <PrestigeTrack obs={obs} />
+            {REGION_ORDER.map((r) => (
+              <SpotMark
+                key={`spot-${r}`}
+                spot={`region:${r}`}
+                shape={(cls) => (
+                  <polygon
+                    points={points(REGION_AREAS[r])}
+                    className={`${cls} ${styles.wholeRegion}`}
+                  />
+                )}
+              />
+            ))}
             {/* Приближенное поле читается и так — лупа карточки только мешает. */}
             {hovered && zoom.k < ZOOM_NO_MAGNIFIER && <Magnified hovered={hovered} obs={obs} />}
             <rect

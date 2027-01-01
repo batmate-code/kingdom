@@ -476,7 +476,7 @@ export function decisionTitle(s: View): string {
 export function decreeText(id: DecreeId): string {
   switch (id) {
     case 'cityToll':
-      return `вход в Город +${DECREE_EFFECT.cityTollExtra} до конца партии`;
+      return `вход в Город +${DECREE_EFFECT.cityTollExtra} зол до конца партии`;
     case 'buildTax':
       return `все здания +${DECREE_EFFECT.buildTaxGold} зол`;
     case 'garrison':
@@ -488,7 +488,7 @@ export function decreeText(id: DecreeId): string {
     case 'disarm':
       return `сила Стражей и Шпионов в бою — ${DECREE_EFFECT.disarmedStrength}`;
     case 'poorMines':
-      return `Рудник и Ведьмин круг дают на ${DECREE_EFFECT.poorMinesLess} меньше`;
+      return `Рудник даёт на ${DECREE_EFFECT.poorMinesLess} зол меньше, Ведьмин круг — на ${DECREE_EFFECT.poorMinesLess} кр`;
     case 'militia':
     case 'veterans':
       return `в мешок силы Правителя добавлены жетоны ${(DECREES[id].bagExtra ?? []).join(', ')}`;

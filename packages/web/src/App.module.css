@@ -116,6 +116,32 @@
   text-shadow: 0 3px 10px #000;
 }
 
+/* Первый экран: название и две крупные кнопки. */
+.home {
+  align-items: center;
+  gap: 16px;
+  margin-top: max(24px, 24vh);
+  padding-block: 28px 36px;
+}
+
+.home h1 {
+  margin-bottom: 20px;
+}
+
+.app .home button {
+  width: min(100%, 300px);
+  padding: 13px 20px;
+  font-family: var(--title);
+  font-size: 26px;
+  line-height: 1.2;
+}
+
+.app .back {
+  align-self: flex-start;
+  /* В одной строке с надписью «Новая партия». */
+  margin-bottom: -40px;
+}
+
 .setup p {
   margin: 0;
   text-align: center;
@@ -139,25 +165,6 @@
   text-transform: uppercase;
   letter-spacing: 0.16em;
   font-size: 12px;
-}
-
-.app .lesson {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 10px 14px;
-  text-align: left;
-}
-
-.lesson b {
-  color: #e9c87c;
-  font-size: 17px;
-}
-
-.lesson span {
-  color: #cfc4b3;
-  font-size: 14px;
-  font-weight: 400;
 }
 
 .count {

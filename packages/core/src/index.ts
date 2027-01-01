@@ -65,6 +65,8 @@ export { eventsFor, eventVisibility, previewHidesInfo } from './visibility';
 export type { Visibility } from './visibility';
 export { addBonusVp, prosperityLevel } from './prosperity';
 export { transferTargets } from './transfer';
+export { upkeepCost } from './upkeep';
+export { upkeepTier } from './draft';
 export { buildingOf, canBuild, partCost, partOptions } from './parts';
 export {
   constellationCells,

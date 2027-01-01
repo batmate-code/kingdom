@@ -69,6 +69,33 @@
   white-space: pre-line;
 }
 
+.professions {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.professions > div {
+  display: grid;
+  grid-template-columns: 98px 1fr;
+  gap: 9px;
+  align-items: start;
+}
+
+.professions dt {
+  padding: 2px 0;
+  border-radius: 5px;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.professions dd {
+  margin: 0;
+}
+
 .foot {
   display: flex;
   align-items: center;
@@ -107,6 +134,12 @@
   .text {
     font-size: 15px;
     line-height: 1.38;
+  }
+
+  .professions {
+    gap: 5px;
+    font-size: 14px;
+    line-height: 1.3;
   }
 
   :global(:has(> [role='dialog'])) {

@@ -80,7 +80,7 @@
   text-align: center;
 }
 
-.tokenOption img {
+.tokenOption > img {
   height: 64px;
 }
 
@@ -153,10 +153,226 @@
     text-align: left;
   }
 
-  .tokenOption img {
+  .tokenOption > img {
     grid-row: 1 / span 3;
     width: 48px;
     height: 48px;
     object-fit: contain;
+  }
+}
+
+/* Окошко у своей локации: поле видно и не затемнено. */
+.light {
+  background: none;
+  pointer-events: none;
+}
+
+.light .dialog {
+  min-width: 0;
+  width: max-content;
+  max-width: min(520px, 94%);
+  padding: 0 4px;
+  border-width: 14px;
+  pointer-events: auto;
+}
+
+.light .title::first-letter {
+  text-transform: uppercase;
+}
+
+.light .title {
+  margin-bottom: 6px;
+  font-size: 18px;
+}
+
+.footer:empty {
+  display: none;
+}
+
+.light .options {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.light .option {
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+/* Жетоны — по два в ряд, значок слева: так все помещаются без прокрутки. */
+.light .tokenOption {
+  display: grid;
+  flex: 1 1 45%;
+  grid-template-columns: 48px 1fr;
+  gap: 2px 12px;
+  align-content: center;
+  text-align: left;
+}
+
+.light .tokenOption > img {
+  grid-row: 1 / span 3;
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+}
+
+.light .wide {
+  flex: 1 0 100%;
+  padding: 4px 12px !important;
+  background: transparent !important;
+}
+
+/* Обмен крупными значками. */
+.trade {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 10px;
+  font-size: 24px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.trade img {
+  height: 30px;
+  vertical-align: -7px;
+}
+
+/* Карты персонажей: окно содержания, Таверна, Перевёртыш. */
+.cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 200px;
+  padding: 8px !important;
+  border-radius: var(--hand) !important;
+  background: var(--plate) !important;
+  box-shadow: inset 0 0 0 2px #6ab869;
+  cursor: pointer;
+}
+
+.leaves {
+  box-shadow: inset 0 0 0 2px #a8574c;
+}
+
+.leaves > :first-child {
+  filter: grayscale(1) brightness(0.7);
+}
+
+/* Итог виден, даже если карты не помещаются на экран. */
+.sticky {
+  position: sticky;
+  bottom: 0;
+  padding: 6px 0;
+  background: var(--window);
+}
+
+/* Главная кнопка окна содержания. */
+.footer .pay {
+  flex: 1;
+  padding: 10px 16px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.footer .pay:not(:disabled) {
+  box-shadow: inset 0 0 0 2px #6ab869;
+}
+
+.verdict {
+  font-size: 16px;
+}
+
+.light .cardOption {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: 176px;
+}
+
+/* Профессии — по две в ряд, название сверху. */
+.light .profOption {
+  flex: 1 1 40%;
+  justify-content: flex-start;
+}
+
+.prof {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.tokenOption > .portrait {
+  width: 84px;
+  height: 84px;
+  object-fit: cover;
+  border: 4px solid;
+  border-radius: 50%;
+}
+
+/* Рабочий без карты: та же фишка, что на поле. */
+.disc {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border: 5px solid #2a2430;
+  border-radius: 50%;
+  font-size: 30px;
+  font-weight: 800;
+  color: #140f12;
+}
+
+.chevrons {
+  display: flex;
+  gap: 4px;
+}
+
+.chevrons svg {
+  width: 26px;
+  height: 28px;
+}
+
+@media (max-width: 899px) {
+  .light {
+    align-items: flex-end;
+  }
+
+  .light .dialog {
+    max-width: 100%;
+    max-height: 70%;
+    border-width: 14px;
+  }
+
+  .light .tokenOption {
+    flex-basis: 100%;
+  }
+
+  .light .cardOption {
+    width: 140px;
+  }
+
+  .cards {
+    gap: 8px;
+  }
+
+  .card {
+    box-sizing: border-box;
+    width: calc(50% - 4px);
+    max-width: 180px;
   }
 }

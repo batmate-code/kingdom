@@ -70,7 +70,7 @@ export function SeniorityLines({
   have?: number | undefined;
 }) {
   return (
-    <ul className={styles.lines}>
+    <ul className={styles.lines} data-tour="seniority">
       {lines.map((l) => (
         <li
           key={`${l.kind}${l.count}`}

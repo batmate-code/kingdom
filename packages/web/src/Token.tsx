@@ -9,7 +9,7 @@ import { PLAYER_COLORS } from './players';
 import styles from './Token.module.css';
 
 /** Номер рабочего игрока на фишке (1–3). */
-function workerNumber(w: Worker): number {
+export function workerNumber(w: Worker): number {
   return Number(w.id.split('w')[1] ?? 0) + 1;
 }
 

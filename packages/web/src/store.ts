@@ -175,13 +175,20 @@ export function undoIndex(history: readonly Snapshot[], seat: number): number {
   for (let i = history.length - 1; i >= 0; i--) {
     const actor = history[i]!.actor;
     if (actor === undefined || actor === null) return -1;
-    if (actor === seat && !isPartCell(history[i]!)) return i;
+    if (actor === seat && !isFollowUp(history[i]!, history[i - 1])) return i;
   }
   return -1;
 }
 
-/** Деталь и её клетка — один клик (автор 01.01): отмена возвращает сразу к выбору детали. */
-const isPartCell = (snap: Snapshot) => snap.state.pending?.kind === 'takePart';
+/**
+ * Продолжение выбора, сделанного одним нажатием (автор 01.01): клетка детали, содержание следующей
+ * карты. Отмена возвращает сразу к началу такого выбора.
+ */
+const isFollowUp = ({ state: { pending } }: Snapshot, before: Snapshot | undefined) =>
+  pending?.kind === 'takePart' ||
+  (pending?.kind === 'upkeep' &&
+    before?.state.pending?.kind === 'upkeep' &&
+    before.state.pending.player === pending.player);
 
 export type { UndoVote } from './online/protocol';
 
@@ -519,7 +526,7 @@ export const useGame = create<GameStore>((set, get) => ({
     const history = [...get().history];
     while (history.length > 0) {
       const snap = history.pop()!;
-      if (snap.byHuman && !isPartCell(snap)) {
+      if (snap.byHuman && !isFollowUp(snap, history.at(-1))) {
         set({
           state: snap.state,
           log: snap.log,

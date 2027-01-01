@@ -31,7 +31,7 @@ export const PROFESSIONS: Readonly<Record<ProfessionId, ProfessionDef>> = {
   architect: {
     id: 'architect',
     name: 'Архитектор',
-    text: 'При размещении может построить здание на свободном участке у своей локации, оплатив полную цену.',
+    text: 'При размещении может строить на участке у своей локации, оплатив полную цену.',
     color: 'blue',
     combatStrength: 1,
     immuneToDisplacement: false,

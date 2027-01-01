@@ -6,7 +6,7 @@ import {
   type Phase,
   type RuleToggles,
 } from '@vampire/core';
-import type { RegionId } from '@vampire/data';
+import type { ProfessionId, RegionId } from '@vampire/data';
 
 /**
  * Пошаговый урок (автор 01.01). Урок — данные: сцены по порядку, в каждой реплики. Сцена начинается,
@@ -61,6 +61,8 @@ export interface Step {
   title: string;
   /** Слова ресурсов становятся значками, как во всей игре (RichText). */
   text: string | ((view: LessonView) => string);
+  /** Строки о профессиях под текстом: каждая — с плашкой своего цвета. */
+  professions?: Readonly<Partial<Record<ProfessionId, string>>>;
   /** Что подсветить: метка `data-tour` или CSS-селектор в скобках; из списка — первое, что есть. */
   show?: string | readonly string[] | ((view: LessonView) => string);
   /** Раскрыть свиток этого региона на время реплики. */
@@ -81,7 +83,6 @@ export interface Scene {
 export interface Lesson {
   id: string;
   name: string;
-  about: string;
   seats: readonly string[];
   rules: Partial<RuleToggles>;
   /** Раздача: с этого номера ищется первая, где верно `deal`. Поменялась колода — найдётся другая. */

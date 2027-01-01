@@ -42,7 +42,9 @@ const render = (state: GameState, actions: readonly Action[]) =>
     <ChoiceModal
       state={state}
       actions={actions}
+      options={[]}
       viewer={state.pending!.player}
+      onStep={() => undefined}
       onPick={() => undefined}
       onPart={() => undefined}
     />,

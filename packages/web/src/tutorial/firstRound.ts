@@ -3,7 +3,9 @@ import {
   cityEntryCost,
   combatStrengths,
   decreeText,
+  getObservation,
   NEW_RULES,
+  playerName,
   priceText,
   prosperityLevel,
   type Action,
@@ -17,6 +19,7 @@ import {
   DISPLACEMENT,
   FACTIONS,
   GAME,
+  LOCATIONS,
   PARTS,
   PARTS_BUILDING_PRESTIGE,
   PRESTIGE_TRACK,
@@ -24,6 +27,7 @@ import {
   PROSPERITY,
   RULER,
 } from '@vampire/data';
+import { rulerPower, rulerTokens } from '../labels';
 import type { Lesson, LessonView } from './lesson';
 
 /**
@@ -33,6 +37,7 @@ import type { Lesson, LessonView } from './lesson';
 
 const DIALOG = '[role="dialog"]';
 const PLOT = 'forest-mine';
+const CARD = '[data-tour="card:oreMiner2"]';
 
 const withPair = (a: Action, { state }: LessonView) =>
   a.type === 'place' &&
@@ -42,11 +47,15 @@ const isDisplace = (a: Action): a is Extract<Action, { type: 'place' }> =>
   a.type === 'place' && a.displace;
 
 const upkeep = CHARACTERS.oreMiner2.upkeep;
+/** Локации Леса, кроме Рудника: куда достал бы Палач. */
+const forestRest = Object.values(LOCATIONS)
+  .filter((l) => l.region === 'forest' && l.id !== 'mine')
+  .map((l) => `«${l.name}»`)
+  .join(' или ');
 
 export const firstRound: Lesson = {
   id: 'first-round',
   name: 'Первый раунд',
-  about: 'Драфт, рабочие, стройка и бой — с подсказками на каждом шаге',
   seats: ['human', 'heuristic', 'heuristic'],
   rules: NEW_RULES,
   seed: 97,
@@ -116,9 +125,24 @@ export const firstRound: Lesson = {
       when: { round: 1, pending: 'draftPick' },
       steps: [
         {
-          title: 'Карта персонажа',
-          text: 'Под именем — что делает персонаж. Это случается каждый раз, когда рабочий с этой картой встаёт в локацию. Строка с нашивкой — эффект за стаж: жетон стажа карта получает за каждый раунд, который проведёт у вас. Если нашивка перечёркнута, эти жетоны тратятся.',
-          show: 'card:oreMiner2',
+          title: 'Драфт',
+          text: `Так начинается каждый раунд: на стол выкладывают ${GAME.draftCharacters} персонажей и ${GAME.draftProfessions} профессий, и игроки по очереди их разбирают. Каждому нужна пара — один персонаж и одна профессия. Этой парой вы улучшите одного из своих рабочих.`,
+          show: DIALOG,
+        },
+        {
+          title: 'Кто выбирает первым',
+          text: 'За раз берут одну карту. Первым выбирает тот, кто ходит в раунде последним, а за второй картой идут в обратном порядке. Соперники уже взяли по персонажу: карты с их именами серые. Вы ходите первым, поэтому сейчас возьмёте две карты подряд. Что никто не взял, попадёт в Таверну на поле.',
+          show: ['card:bonesetter', DIALOG],
+        },
+        {
+          title: 'Что делает персонаж',
+          text: 'Сразу под именем — эффект персонажа. Он срабатывает каждый раз, когда рабочий с этой картой встаёт в локацию.',
+          show: `${CARD} [data-tour="effect"]`,
+        },
+        {
+          title: 'Эффект за стаж',
+          text: 'Строка с нашивками — добавка к основному эффекту. Жетон стажа карта получает за каждый раунд, который проведёт у вас. Сколько нашивок, столько жетонов нужно. Перечёркнутые нашивки — жетоны тратятся.',
+          show: `${CARD} [data-tour="seniority"]`,
         },
         {
           title: 'Сколько стоит персонаж',
@@ -127,18 +151,21 @@ export const firstRound: Lesson = {
         },
         {
           title: 'Профессии',
-          text: [
-            `${PROFESSIONS.guard.name} — сила ${PROFESSIONS.guard.combatStrength} вместо ${BASE_WORKER_STRENGTH}, его нельзя вытеснить.`,
-            `${PROFESSIONS.executioner.name} — вытесняет соперника из другой локации того же региона.`,
-            `${PROFESSIONS.architect.name} — строит рядом с локацией, куда встал.`,
-            `${PROFESSIONS.aristocrat.name} — не платит за вход в Город.`,
-            `${PROFESSIONS.spy.name} — сила ${PROFESSIONS.spy.combatStrength}, перед боями может перейти в другое место.`,
-          ].join('\n'),
+          text: 'Профессия — вторая карта рабочего. Вот что она даёт:',
+          professions: {
+            guard: `В бою даёт силу ${PROFESSIONS.guard.combatStrength}, обычный рабочий — ${BASE_WORKER_STRENGTH}. Соперник не может выгнать его с места.`,
+            executioner:
+              'Когда встаёт на поле, может выгнать чужого рабочего из другой локации того же региона.',
+            architect:
+              'Когда встаёт на поле, можно сразу купить деталь здания и положить её рядом.',
+            aristocrat: 'Встаёт в локации Города бесплатно. За остальных там платят золотом.',
+            spy: `В бою даёт силу ${PROFESSIONS.spy.combatStrength}. Перед боями может перейти на другое свободное место.`,
+          },
           show: ['professions', 'card:guard'],
         },
         {
           title: 'Персонаж',
-          text: `Каждый раунд вы берёте персонажа и профессию. Возьмите персонажа «${CHARACTERS.oreMiner2.name}»: он приносит руду каждый раз, когда выходит на поле.`,
+          text: `Возьмите персонажа «${CHARACTERS.oreMiner2.name}»: он приносит руду каждый раз, когда выходит на поле.`,
           show: 'card:oreMiner2',
           move: { type: 'draftPick', pick: { character: 'oreMiner2' } },
         },
@@ -195,8 +222,8 @@ export const firstRound: Lesson = {
           show: 'track:forest',
         },
         {
-          title: 'Как поднять регион',
-          text: `Здание и вытеснение поднимают регион на ${PROSPERITY.perBuilding}, приход Правителя — на ${PROSPERITY.perRuler}. Уровень общий для всех. Памятка — на свитке под треком, он открывается и закрывается нажатием на край.`,
+          title: 'Как растёт Процветание',
+          text: `Каждое здание и каждое вытеснение в регионе дают ему +${PROSPERITY.perBuilding} Процветания, приход Правителя — +${PROSPERITY.perRuler}. Уровень общий для всех. Памятка — на свитке под треком, он открывается и закрывается нажатием на край.`,
           show: 'track:forest',
           openScroll: 'forest',
         },
@@ -206,14 +233,24 @@ export const firstRound: Lesson = {
           show: 'ruler',
         },
         {
+          title: 'Сила Правителя',
+          text: ({ state }) => {
+            const seen = getObservation(state, 0);
+            const at = state.ruler?.presence ?? 'city';
+            const open = rulerTokens(seen, at)[0]?.text ?? '';
+            return `Ладья — это Правитель, табличка висит под регионом, где он стоит. ${open} — открытый жетон его силы, «?» — закрытый, его вскроют в бою. Вместе будет ${rulerPower(seen, at)}. Чтобы занять здесь первое место, нужно набрать больше.`;
+          },
+          show: 'ruler-plate',
+        },
+        {
           title: 'Вход в Город',
           text: ({ state }) =>
-            `За каждого рабочего в Городе платят, сейчас ${priceText({ gold: cityEntryCost(state) })}. Зато там меняют ресурсы на ПО и получают право стройки.`,
+            `Выставляя рабочего в Город, игрок платит за вход — сейчас ${priceText({ gold: cityEntryCost(state) })} за каждого рабочего. Зато там меняют ресурсы на ПО и получают право стройки.`,
           show: 'entry',
         },
         {
           title: 'Участки',
-          text: 'На шестиугольниках между локациями строят здания. Здание даёт престиж, поднимает регион и приносит бонус, когда что-то происходит в соседних локациях.',
+          text: 'На шестиугольниках между локациями строят здания. Здание даёт престиж, повышает Процветание региона и приносит бонус, когда что-то происходит в соседних локациях.',
           show: `plot:${PLOT}`,
         },
         {
@@ -269,15 +306,24 @@ export const firstRound: Lesson = {
       when: { round: 1, phase: 'placement' },
       steps: [
         {
+          title: 'Профессия в деле',
+          text: `Когда рабочий встаёт на место, всё срабатывает по порядку: персонаж, локация, профессия. Ваш «${CHARACTERS.oreMiner2.name}» принесёт руду, Рудник — золото, а потом сработает профессия:`,
+          professions: {
+            architect:
+              'Разрешает сразу положить деталь здания на участок рядом с локацией. За деталь вы платите.',
+          },
+          show: 'mine',
+        },
+        {
           title: 'Поставьте рабочего',
-          text: `Нажмите на подсвеченное место. «${CHARACTERS.oreMiner2.name}» принесёт руду, Рудник — золото.`,
+          text: 'Нажмите на подсвеченное верхнее место Рудника.',
           show: 'mine:1',
           move: (a, view) =>
             withPair(a, view) && a.type === 'place' && a.location === 'mine' && a.slot === 1,
         },
         {
           title: 'Положите фундамент',
-          text: `«${PROFESSIONS.architect.name}» даёт право на стройку. Здание собирают из двух деталей. Нажмите на участок, потом на фундамент в своей сетке. Он стоит ${priceText(PARTS.base.cost)}.`,
+          text: `Руда и золото уже у вас, очередь профессии: «${PROFESSIONS.architect.name}» разрешает стройку. Здание собирают из двух деталей. Нажмите на участок, потом на фундамент в своей сетке. Он стоит ${priceText(PARTS.base.cost)}.`,
           show: [DIALOG, `plot:${PLOT}`],
           move: { type: 'part', choice: { part: 'base', plot: PLOT } },
         },
@@ -288,6 +334,17 @@ export const firstRound: Lesson = {
           move: { type: 'pledge', token: null },
         },
         {
+          title: 'Остальные профессии',
+          text: `Памятка о них — внизу планшета. Вот что было бы, встань в Рудник не «${PROFESSIONS.architect.name}»:`,
+          professions: {
+            guard: `Дал бы в бою за Лес силу ${PROFESSIONS.guard.combatStrength} вместо ${BASE_WORKER_STRENGTH}. И до конца раунда его не вытеснить.`,
+            executioner: `Сразу мог бы отправить в госпиталь чужого рабочего из другой локации Леса: ${forestRest}.`,
+            aristocrat: 'В Руднике — ничего. Его ставят в Город: за вход он не платит.',
+            spy: `Дал бы силу ${PROFESSIONS.spy.combatStrength}, а перед боями мог бы уйти на любое свободное место поля. Действие там он не делает.`,
+          },
+          show: 'profession-legend',
+        },
+        {
           title: 'Ходят соперники',
           text: 'Игроки ставят рабочих по одному, по кругу. Посмотрите, куда встанут остальные.',
         },
@@ -296,6 +353,19 @@ export const firstRound: Lesson = {
           text: 'Кровью платят персонажам в конце раунда. Поставьте второго рабочего в Ведьмин круг. Это ещё и сила в бою за Лес.',
           show: 'witchCircle:1',
           move: { type: 'place', location: 'witchCircle', slot: 1 },
+        },
+        {
+          title: 'Кто сильнее в регионе',
+          text: ({ state }) =>
+            `Значки с мечами — сила рабочих в этом регионе, цвет показывает, чьих. Считаются только верхние места. В Лесу сейчас: ${combatStrengths(
+              state,
+              'forest',
+            )
+              .map(
+                (s) => `${s.player === 0 ? 'вы' : playerName(s.player)}\u00a0—\u00a0${s.strength}`,
+              )
+              .join(', ')}. Прибавки от жетонов силы и зданий появятся рядом, со знаком «+».`,
+          show: 'strength:forest',
         },
         {
           title: 'Третий рабочий',
@@ -328,7 +398,7 @@ export const firstRound: Lesson = {
         {
           title: 'Итоги боя',
           text: ({ state }) =>
-            `Награда растёт вместе с регионом. Сейчас за первое место: ${battleRewardTexts('forest', prosperityLevel(state, 'forest'), state.config.rules).first}.`,
+            `Награда растёт вместе с Процветанием региона. Сейчас за первое место: ${battleRewardTexts('forest', prosperityLevel(state, 'forest'), state.config.rules).first}.`,
           show: DIALOG,
         },
       ],
@@ -376,7 +446,7 @@ export const firstRound: Lesson = {
       steps: [
         {
           title: 'Содержание',
-          text: `В конце раунда персонажу платят кровью: «${CHARACTERS.oreMiner2.name}» просит ${upkeep}. Если не заплатить, карта уйдёт. Заплатите.`,
+          text: `В конце раунда персонажу платят кровью: «${CHARACTERS.oreMiner2.name}» просит ${upkeep}. Если не заплатить, карта уйдёт. Нажмите «Заплатить».`,
           show: DIALOG,
           move: { type: 'upkeep', choice: 'pay' },
         },
@@ -409,7 +479,7 @@ export const firstRound: Lesson = {
       steps: [
         {
           title: 'Стаж',
-          text: 'Персонаж, которого вы оставили, получил жетон стажа. За стаж карта делает больше: это написано в её нижней части.',
+          text: 'Персонаж, которого вы оставили, получил жетон стажа. Когда их наберётся достаточно, сработает и строка с нашивками на карте.',
           show: 'workers',
         },
       ],
@@ -420,7 +490,7 @@ export const firstRound: Lesson = {
       steps: [
         {
           title: 'Вытеснение',
-          text: 'Профессия вашего рабочего совпала с кольцом нижнего места, а верхнее занято. Сейчас вы можете вытеснить того, кто там стоит.',
+          text: 'Профессия вашего рабочего совпала с кольцом нижнего места, а верхнее занято. Сейчас вы можете вытеснить того, кто там стоит: такие места отмечены красным крестом. Вы встанете наверх, но действие получите нижнее.',
           show: ({ legal }) => legal.flatMap((a) => (isDisplace(a) ? a.location : []))[0] ?? 'mine',
         },
       ],
@@ -433,7 +503,8 @@ export const firstRound: Lesson = {
         {
           title: 'Жетон фракции',
           text: ({ state }) =>
-            `Раз в раунд торговцы могут встать даже в занятое место. Это «Сделка»: ${priceText({ gold: state.config.factionSettings.dealGold })} получит тот, кто там стоит.`,
+            `Раз в раунд торговцы могут встать даже в занятое место. Это «Сделка»: ${priceText({ gold: state.config.factionSettings.dealGold })} получит тот, кто там стоит. Нажмите «Сделка» внизу, потом место на поле.`,
+          show: 'faction-token',
         },
       ],
     },

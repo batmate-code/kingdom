@@ -80,7 +80,9 @@ export function CharacterCard({
           <div className={`${styles.text} ${c.seniority ? styles.withSeniority : ''}`}>
             {/* Обёртка: иначе куски текста и значки стали бы отдельными колонками flex. */}
             <span>
-              <RichText text={c.text} />
+              <span data-tour="effect">
+                <RichText text={c.text} />
+              </span>
               {c.seniority && <SeniorityLines lines={c.seniority} have={seniority} />}
             </span>
           </div>

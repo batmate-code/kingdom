@@ -18,11 +18,9 @@
   pointer-events: none;
 }
 
-/* Тач-экран: зажатие не выделяет текст и не открывает системное меню. */
+/* Тач-экран: зажатие не открывает системное меню. */
 @media (pointer: coarse) {
   :global(body) {
-    -webkit-user-select: none;
-    user-select: none;
     -webkit-touch-callout: none;
   }
 }

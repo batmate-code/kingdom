@@ -261,7 +261,7 @@
   text-align: left;
 }
 
-.scene img {
+.scene > img {
   width: 52%;
   box-sizing: border-box;
   aspect-ratio: 25 / 14;
@@ -324,7 +324,7 @@
     border-width: 13px;
   }
 
-  .scene img {
+  .scene > img {
     width: 100%;
   }
 }

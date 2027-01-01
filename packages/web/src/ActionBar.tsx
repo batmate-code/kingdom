@@ -11,6 +11,7 @@ import {
 import type { Resources } from '@vampire/data';
 import { useEffect, useMemo } from 'react';
 import styles from './ActionBar.module.css';
+import type { StepOption } from './choiceSteps';
 import { Icon, RichText, type IconName } from './Icon';
 
 /** События, после которых ход уже закончился (конец раунда, вскрытие жетонов). */
@@ -42,6 +43,13 @@ export function previewEffect(state: GameState, action: Action, player: PlayerId
   const effect: Effect = { resources: {}, vp: 0, prestige: 0 };
   for (const e of events) {
     if (STOP.has(e.type)) break;
+    // После эффекта персонажа сама срабатывает его локация — это уже не итог выбора.
+    if (
+      state.pending?.kind === 'character' &&
+      e.type === 'resourcesChanged' &&
+      (e.reason === 'location' || e.reason === 'lairStash')
+    )
+      break;
     if (!('player' in e) || e.player !== player) continue;
     if (e.type === 'resourcesChanged') {
       for (const r of RES) {
@@ -102,8 +110,8 @@ export function EffectLine({ effect }: { effect: Effect }) {
 }
 
 /** Отказ от действия — второстепенная кнопка. */
-function isDecline(label: string): boolean {
-  return /^(Пропустить|Не |Пас|Отказаться)/.test(label);
+export function isDecline(label: string): boolean {
+  return /^(Пропустить|Не |Никого|Пас|Отказаться)/.test(label);
 }
 
 interface Props {
@@ -114,26 +122,44 @@ interface Props {
   hint: string | null;
   error: string | null;
   onAct: (a: Action) => void;
+  /** Выбор идёт на поле: здесь только варианты, у которых там нет места (вместо `legal`). */
+  steps?: readonly StepOption[] | undefined;
+  onStep?: ((o: StepOption) => void) | undefined;
+  onBack?: (() => void) | undefined;
+  /** Жетон фракции: тратить ли его с этим выставлением. */
+  token?: { name: string; text: string; on: boolean; onToggle(): void } | undefined;
   /** Выбор среди вариантов цели на поле: кнопка «Отмена» возвращает обычные ходы. */
   onCancel?: (() => void) | undefined;
 }
 
 /** Панель решений внизу экрана: заголовок, подсказка и крупные карточки ходов. */
-export function ActionBar({ state, legal, botTurn, hint, error, onAct, onCancel }: Props) {
+export function ActionBar({
+  state,
+  legal,
+  botTurn,
+  hint,
+  error,
+  onAct,
+  steps,
+  onStep,
+  onBack,
+  token,
+  onCancel,
+}: Props) {
   const player = state.pending?.player ?? 0;
   const cards = useMemo(
     () =>
-      legal.map((a) => {
-        const label = actionLabel(state, a);
-        return {
-          action: a,
-          label,
-          decline: isDecline(label),
-          effect: previewEffect(state, a, player),
-        };
-      }),
-    [state, legal, player],
+      (steps ?? legal.map((a): StepOption => ({ label: actionLabel(state, a), action: a }))).map(
+        (option) => ({
+          option,
+          label: option.label,
+          decline: isDecline(option.label),
+          effect: option.action && previewEffect(state, option.action, player),
+        }),
+      ),
+    [state, legal, steps, player],
   );
+  const pick = (o: StepOption) => (steps ? onStep?.(o) : o.action && onAct(o.action));
   const main = cards.filter((c) => !c.decline);
   const declines = cards.filter((c) => c.decline);
 
@@ -148,12 +174,12 @@ export function ActionBar({ state, legal, botTurn, hint, error, onAct, onCancel 
       const card = n === 0 ? declines[0] : main[n - 1];
       if (card) {
         e.preventDefault();
-        onAct(card.action);
+        pick(card.option);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [botTurn, main, declines, onAct]);
+  });
 
   return (
     <section className={`${styles.bar} ${botTurn ? styles.waiting : ''}`}>
@@ -163,16 +189,33 @@ export function ActionBar({ state, legal, botTurn, hint, error, onAct, onCancel 
         {!botTurn && hint && <span className={styles.hint}>{hint}</span>}
         {error && <span className={styles.error}>{error}</span>}
       </div>
-      {!botTurn && cards.length > 0 && (
+      {!botTurn && (cards.length > 0 || token || onBack || onCancel) && (
         <div className={styles.cards}>
+          {token && (
+            <button
+              className={`${styles.card} ${token.on ? styles.on : ''}`}
+              aria-pressed={token.on}
+              data-tour="faction-token"
+              title={token.text}
+              onClick={token.onToggle}
+            >
+              <span className={styles.label}>«{token.name}»</span>
+              <span className={styles.note}>{token.on ? 'тратится ✓' : 'жетон фракции'}</span>
+            </button>
+          )}
           {main.map((c, i) => (
-            <button key={i} className={styles.card} onClick={() => onAct(c.action)}>
+            <button key={i} className={styles.card} onClick={() => pick(c.option)}>
               <span className={styles.label}>
                 <RichText text={c.label} />
               </span>
               {c.effect && <EffectLine effect={c.effect} />}
             </button>
           ))}
+          {onBack && (
+            <button className={`${styles.card} ${styles.decline}`} onClick={onBack}>
+              <span className={styles.label}>← Назад</span>
+            </button>
+          )}
           {onCancel && (
             <button className={`${styles.card} ${styles.decline}`} onClick={onCancel}>
               <span className={styles.label}>Отмена</span>
@@ -182,7 +225,7 @@ export function ActionBar({ state, legal, botTurn, hint, error, onAct, onCancel 
             <button
               key={`d${i}`}
               className={`${styles.card} ${styles.decline}`}
-              onClick={() => onAct(c.action)}
+              onClick={() => pick(c.option)}
             >
               <span className={styles.label}>
                 <RichText text={c.label} />

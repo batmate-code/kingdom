@@ -77,7 +77,7 @@ describe.skipIf(COUNT <= 0)('Прогон интерфейса случайны�
         while (!isTerminal(state)) {
           roundStart[state.round] ??= getScores(state);
           const player = state.pending!.player;
-          const view = screenView(state, SEATS, null, null);
+          const view = screenView(state, SEATS);
           // Иногда — как будто выбран рабочий или раскрыты варианты одной цели.
           const reserve = view.obs.workers.find(
             (w) => w.owner === player && w.position.kind === 'reserve',

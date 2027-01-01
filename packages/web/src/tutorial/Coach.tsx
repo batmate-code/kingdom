@@ -1,5 +1,8 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
+import { PROFESSION_ORDER, PROFESSIONS } from '@vampire/data';
+import { profStyle } from '../colors';
 import { RichText } from '../Icon';
+import { keepInside, placeNear } from '../placeNear';
 import { isNarrow } from '../view';
 import styles from './Coach.module.css';
 import { marks, type Lesson, type LessonProgress, type LessonView, type Step } from './lesson';
@@ -36,34 +39,14 @@ function spot(
   center: boolean,
   below: boolean,
 ): [number, number] {
-  const { innerWidth: W, innerHeight: H } = window;
-  const inside = ([x, y]: readonly [number, number]): [number, number] => [
-    Math.max(GAP, Math.min(x, W - w - GAP)),
-    Math.max(GAP, Math.min(y, H - h - GAP)),
-  ];
+  const frame = new DOMRect(0, 0, window.innerWidth, window.innerHeight);
+  const inside = (p: readonly [number, number]) => keepInside(p, w, h, frame);
   // Говорит обо всём поле — встаёт под ним.
-  if (!target) return inside([(W - w) / 2, center ? (H - h) / 2 : H]);
-  const midX = target.left + (target.width - w) / 2;
-  if (below) return inside([midX, target.bottom + GAP + RING]);
-  const midY = target.top + (target.height - h) / 2;
+  if (!target)
+    return inside([(frame.width - w) / 2, center ? (frame.height - h) / 2 : frame.height]);
   const gap = GAP + RING;
-  const covered = ([x, y]: readonly [number, number]) =>
-    Math.max(0, Math.min(x + w, target.right) - Math.max(x, target.left)) *
-    Math.max(0, Math.min(y + h, target.bottom) - Math.max(y, target.top));
-  return (
-    [
-      [target.right + gap, midY],
-      [target.left - w - gap, midY],
-      [midX, target.bottom + gap],
-      [midX, target.top - h - gap],
-      [W, H],
-      [0, H],
-      [W, 0],
-      [0, 0],
-    ] as const
-  )
-    .map(inside)
-    .reduce((best, p) => (covered(p) < covered(best) ? p : best));
+  if (below) return inside([target.left + (target.width - w) / 2, target.bottom + gap]);
+  return placeNear(target, w, h, frame, gap);
 }
 
 /** Реплика урока и кольцо вокруг места, о котором она говорит. */
@@ -185,6 +168,23 @@ export function Coach({
           <p className={styles.text}>
             <RichText named text={typeof step.text === 'string' ? step.text : step.text(view)} />
           </p>
+          {step.professions && (
+            <dl className={styles.professions}>
+              {PROFESSION_ORDER.map((id) => {
+                const text = step.professions?.[id];
+                return (
+                  text && (
+                    <div key={id}>
+                      <dt style={profStyle(id)}>{PROFESSIONS[id].name}</dt>
+                      <dd>
+                        <RichText named text={text} />
+                      </dd>
+                    </div>
+                  )
+                );
+              })}
+            </dl>
+          )}
           <div className={styles.foot}>
             <button type="button" className={styles.quit} onClick={onQuit}>
               Закончить урок

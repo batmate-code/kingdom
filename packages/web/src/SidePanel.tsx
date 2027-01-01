@@ -425,7 +425,9 @@ function RulerStrip({ obs }: { obs: Observation }) {
           <img className={styles.decreeArt} src={decreeArtUrl(ruler.decree)} alt="" />
           <span>
             <span className={styles.decreeName}>Указ «{DECREES[ruler.decree].name}»</span>
-            <span className={styles.decreeText}>{decreeText(ruler.decree)}</span>
+            <span className={styles.decreeText}>
+              <RichText text={decreeText(ruler.decree)} />
+            </span>
           </span>
         </div>
       ) : (
@@ -434,8 +436,9 @@ function RulerStrip({ obs }: { obs: Observation }) {
       {ruler.presence && (
         <div className={styles.presence}>
           Правитель стоит в регионе <b>{regionName(ruler.presence)}</b>
-          {penalty ? `: ${presenceText(penalty)}` : ''}
-          {vpLine(presenceWinVp(penalty))}
+          <RichText
+            text={`${penalty ? `: ${presenceText(penalty)}` : ''}${vpLine(presenceWinVp(penalty))}`}
+          />
         </div>
       )}
     </div>
@@ -511,7 +514,7 @@ export function PlayersPanel({
         pick={player === viewer ? pick : undefined}
       />
       {/* Справка по профессиям (автор 30.11): навести или зажать — эффект. */}
-      <div className={styles.profLegend}>
+      <div className={styles.profLegend} data-tour="profession-legend">
         <span className={styles.muted}>Профессии:</span>
         {PROFESSION_ORDER.map((p) => (
           <span

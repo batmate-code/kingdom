@@ -16,7 +16,10 @@ import { DraftModal } from './DraftModal';
 import { FactionModal, RoundModal } from './RoundModal';
 import { PlayersPanel } from './SidePanel';
 import { TurnToast } from './TurnToast';
-import { factionIntro, screenView, targetHint, type RemoteSeat } from './view';
+import { stepOptions } from './choiceSteps';
+import { ChoiceModal } from './ChoiceModal';
+import { UpkeepModal } from './UpkeepModal';
+import { factionIntro, screenView, targetHint, type RemoteSeat, type ScreenView } from './view';
 
 /**
  * Проверки экрана партии без браузера (для тестов): экран рисуется теми же компонентами, что
@@ -28,6 +31,29 @@ export const SEATS = ['human', 'human', 'human'] as const;
 
 export const actionKey = (a: Action) => JSON.stringify(a);
 
+/** Ходы, до которых можно дойти по шагам выбора: каждый шаг — картинка, кнопка или место на поле. */
+export function reachableBySteps(
+  state: GameState,
+  actions: readonly Action[],
+  path: readonly string[] = [],
+): Action[] {
+  return stepOptions(state, actions, path).flatMap((o) =>
+    o.action ? [o.action] : reachableBySteps(state, actions, [...path, o.label]),
+  );
+}
+
+/** Все ходы, которые сейчас можно сделать на экране. */
+function offered(state: GameState, view: ScreenView): Action[] {
+  const cells = [...Object.values(view.slots), ...Object.values(view.plots)];
+  return [
+    // У детали свой выбор — на сетке.
+    ...cells.flatMap((l) =>
+      l.length === 1 || l[0]?.type === 'part' ? l : reachableBySteps(state, l),
+    ),
+    ...(view.choices ? reachableBySteps(state, view.choices) : view.barLegal),
+  ];
+}
+
 /** Весь экран для состояния (как в Game), без браузера. */
 export function renderScreen(
   state: GameState,
@@ -37,13 +63,22 @@ export function renderScreen(
   previous: PlayerScore[] | null,
   remote: RemoteSeat | null = null,
 ): string {
-  const view = screenView(state, SEATS, selected, focus, remote);
-  const { viewer, obs, legal, slots, plots, barLegal, strengths, drafting } = view;
+  const view = screenView(state, SEATS, { selected, focus }, remote);
+  const { viewer, obs, legal, slots, plots, spots, options, barLegal, strengths, drafting } = view;
   const noop = () => undefined;
   const intro = factionIntro(state, viewer);
+  const onSpots = Object.keys(spots).length > 0;
   const targets =
-    Object.keys(slots).length + Object.keys(plots).length > 0
-      ? { slots, plots, hint: (a: Action[]) => targetHint(state, viewer, a), onPick: noop }
+    onSpots || Object.keys(slots).length + Object.keys(plots).length > 0
+      ? {
+          slots,
+          plots,
+          spots,
+          picked: [],
+          hint: (a: Action[]) => targetHint(state, viewer, a),
+          onPick: noop,
+          onStep: noop,
+        }
       : undefined;
   const html = renderToStaticMarkup(
     <div>
@@ -79,8 +114,23 @@ export function renderScreen(
         onClose={noop}
       />
       <PlayersPanel obs={obs} state={state} viewer={viewer} seats={SEATS} />
+      {view.choices && !onSpots && (
+        <ChoiceModal
+          state={state}
+          actions={view.choices}
+          path={view.path}
+          options={options}
+          viewer={viewer}
+          onStep={noop}
+          onPick={noop}
+          onPart={noop}
+        />
+      )}
+      {state.pending?.kind === 'upkeep' && <UpkeepModal state={state} onConfirm={noop} />}
       <ActionBar
         state={state}
+        steps={onSpots ? options : undefined}
+        token={view.token ? { name: '', text: '', on: view.token.on, onToggle: noop } : undefined}
         legal={barLegal}
         botTurn={false}
         hint={null}
@@ -93,10 +143,8 @@ export function renderScreen(
 
   // Каждый допустимый ход достижим из интерфейса.
   if (!focus && !selected) {
-    const reachable = new Set<string>();
-    for (const list of [...Object.values(slots), ...Object.values(plots), barLegal]) {
-      for (const a of list) reachable.add(actionKey(a));
-    }
+    const spend = screenView(state, SEATS, { token: true }, remote);
+    const reachable = new Set([view, spend].flatMap((v) => offered(state, v)).map(actionKey));
     for (const a of legal) {
       if (a.type === 'draftPick') {
         const ok =

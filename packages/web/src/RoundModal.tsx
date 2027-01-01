@@ -23,7 +23,7 @@ import { useEffect } from 'react';
 import { UpgradeList } from './FactionPanel';
 import { FactionTokens } from './FactionTokens';
 import { PLAYER_COLORS } from './players';
-import { Icon } from './Icon';
+import { Icon, RichText } from './Icon';
 import styles from './RoundModal.module.css';
 
 /** Enter / Esc закрывают окно. */
@@ -146,7 +146,9 @@ export function RoundModal({
               {state.ruler.decree && (
                 <>
                   <b className={styles.sceneName}>Указ «{DECREES[state.ruler.decree].name}»</b>
-                  <span className={styles.sceneLine}>{decreeText(state.ruler.decree)}</span>
+                  <span className={styles.sceneLine}>
+                    <RichText text={decreeText(state.ruler.decree)} />
+                  </span>
                 </>
               )}
               <b>
@@ -164,12 +166,13 @@ export function RoundModal({
               {state.ruler.presence && (
                 <span>
                   Стоит в регионе {regionName(state.ruler.presence)}
-                  {state.ruler.decree
-                    ? ` — ${presenceText(DECREES[state.ruler.decree].presence)}`
-                    : ''}
-                  {vpLine(
-                    presenceWinVp(state.ruler.decree ? DECREES[state.ruler.decree].presence : null),
-                  )}
+                  <RichText
+                    text={`${state.ruler.decree ? ` — ${presenceText(DECREES[state.ruler.decree].presence)}` : ''}${vpLine(
+                      presenceWinVp(
+                        state.ruler.decree ? DECREES[state.ruler.decree].presence : null,
+                      ),
+                    )}`}
+                  />
                 </span>
               )}
             </div>

@@ -7,12 +7,13 @@ import {
   upgradeOwner,
 } from '@vampire/core';
 import {
+  FACTIONS,
   FACTION_DEFAULTS,
   FACTION_ORDER,
   FACTION_SETTING_LABELS,
   type FactionSettings,
 } from '@vampire/data';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import styles from './App.module.css';
 import { ActionBar } from './ActionBar';
 import { EntryPrice } from './EntryPrice';
@@ -27,7 +28,9 @@ import { UndoVoteModal } from './UndoVoteModal';
 import { ResourceToasts } from './ResourceToasts';
 import { useMotionBusy } from './board/tokenMotion';
 import { ChoiceModal } from './ChoiceModal';
+import type { StepOption } from './choiceSteps';
 import { RearmModal } from './RearmModal';
+import { UpkeepModal, type UpkeepPlan } from './UpkeepModal';
 import { DraftModal } from './DraftModal';
 import { FactionModal, RoundModal } from './RoundModal';
 import { GameOverModal } from './GameOverModal';
@@ -67,9 +70,26 @@ const SEAT_NAME: Record<string, string> = {
 // В меню — только места из SEAT_NAME; служебные версии эвристики остаются для симулятора.
 const BOT_OPTIONS = Object.keys(SEAT_NAME);
 
-function Setup() {
-  const start = useGame((s) => s.start);
+/** Стартовый экран (автор 02.01): «Начать» ведёт к настройкам партии, «Обучение» — сразу в урок. */
+function Home() {
   const startLesson = useGame((s) => s.startLesson);
+  const [setup, setSetup] = useState(false);
+  if (setup) return <Setup onBack={() => setSetup(false)} />;
+  // shortcut: урок один и запускается сразу; появится второй — нужен выбор из LESSONS.
+  const [lesson] = LESSONS;
+  return (
+    <section className={`${styles.setup} ${styles.home}`}>
+      <h1>Bloodministration</h1>
+      <button className="primary" onClick={() => setSetup(true)}>
+        Начать
+      </button>
+      {lesson && <button onClick={() => startLesson(lesson)}>Обучение</button>}
+    </section>
+  );
+}
+
+function Setup({ onBack }: { onBack(): void }) {
+  const start = useGame((s) => s.start);
   const [seats, setSeats] = useState<Seat[]>(['human', 'heuristic', 'heuristic']);
   // Имена игроков (автор 30.11): пустое поле — «Игрок N».
   const [names, setNames] = useState<string[]>([]);
@@ -81,16 +101,11 @@ function Setup() {
   const modern = newRules && fits;
   return (
     <section className={styles.setup}>
+      <button className={styles.back} onClick={onBack}>
+        ◂ Назад
+      </button>
       <div className={styles.kicker}>Новая партия</div>
       <h1>Bloodministration</h1>
-
-      <div className={styles.sectionHead}>Обучение</div>
-      {LESSONS.map((l) => (
-        <button key={l.id} className={styles.lesson} onClick={() => startLesson(l)}>
-          <b>{l.name}</b>
-          <span>{l.about}</span>
-        </button>
-      ))}
 
       <div className={styles.sectionHead}>
         <span>Игроки</span>
@@ -254,6 +269,13 @@ function Game() {
   const [sideOpen, setSideOpen] = useState(() => !isNarrow());
   const [menuOpen, setMenuOpen] = useState(false);
   const [focus, setFocus] = useState<Action[] | null>(null);
+  // Пройденные шаги вложенного выбора и переключатель жетона фракции.
+  const [path, setPath] = useState<readonly StepOption[]>([]);
+  const [token, setToken] = useState(false);
+  const cancel = () => {
+    setFocus(null);
+    setPath([]);
+  };
   // Окно начала раунда: какой раунд уже показан; очки на начало каждого раунда — для «+N за раунд».
   const [roundShown, setRoundShown] = useState(0);
   // Экран фракции: кому уже показан (за одним экраном могут сидеть несколько людей).
@@ -278,10 +300,13 @@ function Game() {
   const pending = state?.pending ?? null;
   const botTurn = pending !== null && seats[pending.player] !== 'human';
 
-  // Новое состояние — сбросить выбор рабочего и варианты цели.
-  useEffect(() => {
+  // Новое состояние — сбросить выбор рабочего и варианты цели. До показа экрана: иначе сброс мог
+  // прийти уже после быстрого клика и отменить его.
+  useLayoutEffect(() => {
     setFocus(null);
     setSelected(null);
+    setPath([]);
+    setToken(false);
   }, [state]);
 
   // Стройка одним кликом: деталь уже положена — взять её с выбранной клетки. У гостя ответ хоста
@@ -293,6 +318,25 @@ function Game() {
     if (pending?.kind === 'takePart') act({ type: 'takePart', cell: wantedCell });
   }, [wantedCell, pending, act]);
 
+  // Содержание решено сразу за все карты: остальные ответы уходят, когда до карты дойдёт очередь.
+  const [upkeep, setUpkeep] = useState<UpkeepPlan | null>(null);
+  useEffect(() => {
+    if (!upkeep) return;
+    if (pending?.kind !== 'upkeep' || botTurn) {
+      setUpkeep(null);
+      return;
+    }
+    const { [pending.workerId]: choice, ...rest } = upkeep;
+    if (!choice) {
+      // Ответ за эту карту уже отправлен (гость ждёт хоста) — или платит уже следующий игрок.
+      const mine = state?.workers.some((w) => w.id in rest && w.owner === pending.player);
+      if (!mine) setUpkeep(null);
+      return;
+    }
+    setUpkeep(Object.keys(rest).length > 0 ? rest : null);
+    act({ type: 'upkeep', choice });
+  }, [upkeep, pending, botTurn, act, state]);
+
   // Ctrl+Z — отменить ход; Esc — отменить выбор.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -302,6 +346,7 @@ function Game() {
       }
       if (e.key === 'Escape') {
         setFocus(null);
+        setPath([]);
         setSelected(null);
       }
     };
@@ -342,13 +387,14 @@ function Game() {
   }, [log]);
 
   if (!state) return null;
-  const { viewer, obs, legal, slots, plots, barLegal, strengths, drafting } = screenView(
+  const view = screenView(
     state,
     seats,
-    selected,
-    focus,
+    { selected, focus, path, token },
     guest ? { viewer: guest.seat, legal: guest.legal } : null,
   );
+  const { viewer, obs, legal, slots, plots, choices, spots, options, barLegal } = view;
+  const { strengths, drafting } = view;
   const intro = introShown.includes(viewer) ? undefined : factionIntro(state, viewer);
   // Урок: реплика для этого момента; ход, которого она не просит, не делается.
   const openWindow: LessonWindow | null = intro
@@ -391,39 +437,41 @@ function Game() {
         return left.length > 0 ? [[k, left]] : [];
       }),
     );
-  const hasTargets = Object.keys(slots).length + Object.keys(plots).length > 0;
   const myScore = getScores(state).find((sc) => sc.player === viewer);
-  // Окно выбора: варианты одной цели на поле или решение без целей на поле, если вариантов ≥ 2.
+  const step = (o: StepOption) => {
+    if (o.action) play(o.action);
+    else setPath([...view.path, o]);
+  };
+  const back = path.length > 0 ? () => setPath(path.slice(0, -1)) : undefined;
+  const [spot] = Object.keys(spots);
+  // Телефон: в фишку рабочего трудно попасть пальцем — эти варианты есть и кнопками.
+  const barSteps =
+    isNarrow() && spot?.startsWith('worker:')
+      ? [...new Set([...Object.values(spots).flatMap((o) => o ?? []), ...options])]
+      : options;
+  // Окошко — только когда выбирать на поле нечего.
   const modalChoice =
-    focus ??
-    (!hasTargets &&
-    !botTurn &&
-    pending !== null &&
-    pending.kind !== 'placement' &&
-    pending.kind !== 'build' &&
-    // Драфт и улучшение решаются в своём окне драфта.
-    pending.kind !== 'draftPick' &&
-    pending.kind !== 'upgrade' &&
-    // Жетоны боя — в окне жетонов.
-    pending.kind !== 'combatToken' &&
-    // Выкуп жетонов — в окне арсенала.
-    pending.kind !== 'rearm' &&
-    !(pending.kind === 'takePart' && wantedCell !== null) &&
-    barLegal.length >= 2
-      ? barLegal
-      : null);
-  const targets: BoardTargets | undefined = hasTargets
-    ? {
-        slots: only(slots),
-        plots: only(plots),
-        hint: (actions) => targetHint(state, viewer, actions),
-        onPick: (actions) => {
-          // Деталь выбирают на сетке, даже если подходит только одна.
-          if (actions.length === 1 && actions[0]?.type !== 'part') play(actions[0]!);
-          else setFocus(actions);
-        },
-      }
-    : undefined;
+    !spot && !(pending?.kind === 'takePart' && wantedCell !== null) ? choices : null;
+  // Само окно ждёт, пока долетит фишка соперника; на клик по полю отвечает сразу.
+  const choiceWaits = motionBusy && !focus && path.length === 0;
+  const faction = obs.players[viewer]?.faction?.id;
+  const targets: BoardTargets | undefined =
+    spot || Object.keys(slots).length + Object.keys(plots).length > 0
+      ? {
+          slots: only(slots),
+          plots: only(plots),
+          spots,
+          picked: view.path.flatMap((o) => o.spot ?? []),
+          hint: (actions) => targetHint(state, viewer, actions),
+          onPick: (actions) => {
+            setPath([]);
+            // Деталь выбирают на сетке, даже если подходит только одна.
+            if (actions.length === 1 && actions[0]?.type !== 'part') play(actions[0]!);
+            else setFocus(actions);
+          },
+          onStep: step,
+        }
+      : undefined;
 
   return (
     <div className={`${styles.game} ${sideOpen ? '' : styles.sideClosed}`}>
@@ -574,18 +622,39 @@ function Game() {
         )}
         {/* Выборы игры — в окне над полем (автор 24.11); на поле остаются клики по целям. */}
         {/* Сначала итоги боя, потом следующий выбор (содержание и т. п.). */}
-        {modalChoice && !motionBusy && !combatResult && !roundOpen && !boardOnly && (
+        {modalChoice && !choiceWaits && !combatResult && !roundOpen && !boardOnly && (
           <ChoiceModal
             state={state}
             actions={modalChoice}
+            path={view.path}
+            options={options}
             viewer={viewer}
+            onStep={step}
             onPick={play}
             onPart={(a, cell) => {
               if (play(a)) setWantedCell(cell);
             }}
-            onCancel={focus ? () => setFocus(null) : undefined}
+            onBack={back}
+            onCancel={focus ? cancel : undefined}
           />
         )}
+        {pending?.kind === 'upkeep' &&
+          !botTurn &&
+          !upkeep &&
+          !motionBusy &&
+          !combatResult &&
+          !boardOnly &&
+          !roundOpen && (
+            <UpkeepModal
+              key={pending.workerId}
+              state={state}
+              onConfirm={(plan) => {
+                const { [pending.workerId]: choice, ...rest } = plan;
+                if (choice && play({ type: 'upkeep', choice }) && Object.keys(rest).length > 0)
+                  setUpkeep(rest);
+              }}
+            />
+          )}
         {pending?.kind === 'rearm' &&
           !botTurn &&
           barLegal.length > 0 &&
@@ -640,34 +709,60 @@ function Game() {
       <div className={styles.barArea}>
         <ActionBar
           state={state}
-          legal={modalChoice || combatResult || pending?.kind === 'rearm' ? [] : barLegal}
+          legal={
+            modalChoice || combatResult || pending?.kind === 'rearm' || pending?.kind === 'upkeep'
+              ? []
+              : barLegal
+          }
+          steps={spot && !combatResult ? barSteps : undefined}
+          onStep={step}
+          onBack={spot ? back : undefined}
+          token={
+            view.token && faction && !modalChoice
+              ? {
+                  ...FACTIONS[faction].token,
+                  on: view.token.on,
+                  onToggle: () => setToken(!token),
+                }
+              : undefined
+          }
           botTurn={botTurn}
           hint={
             combatResult
               ? 'Закройте итоги боя, чтобы продолжить'
-              : focus
-                ? 'Выберите вариант для этой цели'
-                : pending?.kind === 'placement'
-                  ? 'Выберите рабочего на планшете или сразу кликните подсвеченное гнездо'
-                  : pending?.kind === 'build'
-                    ? 'Кликните подсвеченный участок'
-                    : pending?.kind === 'executioner'
-                      ? 'Палач: кликните рабочего, которого вытеснить, или откажитесь'
-                      : pending?.kind === 'transfer'
-                        ? 'Ратуша: кликните слот, куда перейти, или оставьте рабочего на месте'
-                        : pending?.kind === 'spyMove'
-                          ? 'Шпион: кликните подсвеченный слот, куда перейти, или оставьте его на месте'
-                          : pending?.kind === 'draftPick'
-                            ? 'Выберите карту в окне драфта'
-                            : pending?.kind === 'combatToken'
-                              ? 'Выберите жетон боя в окне над полем'
-                              : pending?.kind === 'rearm'
-                                ? 'Отметьте жетоны боя, которые выкупаете'
-                                : null
+              : spot
+                ? path.length > 0
+                  ? 'Кликните ещё одну цель или закончите выбор'
+                  : `Кликните на поле ${SPOT_NAME[spot.split(':')[0] ?? ''] ?? 'место'}`
+                : focus
+                  ? 'Выберите вариант для этой цели'
+                  : view.token?.on && faction
+                    ? FACTIONS[faction].token.text
+                    : pending?.kind === 'placement'
+                      ? Object.values(slots).some((l) =>
+                          l.some((a) => a.type === 'place' && a.displace),
+                        )
+                        ? 'Кликните гнездо. Красный крест — вытеснить: встанете наверх, а действие получите нижнее'
+                        : 'Выберите рабочего на планшете или сразу кликните подсвеченное гнездо'
+                      : pending?.kind === 'build'
+                        ? 'Кликните подсвеченный участок'
+                        : pending?.kind === 'executioner'
+                          ? 'Палач: кликните рабочего, которого вытеснить, или откажитесь'
+                          : pending?.kind === 'transfer'
+                            ? 'Ратуша: кликните слот, куда перейти, или оставьте рабочего на месте'
+                            : pending?.kind === 'spyMove'
+                              ? 'Шпион: кликните подсвеченный слот, куда перейти, или оставьте его на месте'
+                              : pending?.kind === 'draftPick'
+                                ? 'Выберите карту в окне драфта'
+                                : pending?.kind === 'combatToken'
+                                  ? 'Выберите жетон боя в окне над полем'
+                                  : pending?.kind === 'rearm'
+                                    ? 'Отметьте жетоны боя, которые выкупаете'
+                                    : null
           }
           error={error}
           onAct={play}
-          onCancel={focus ? () => setFocus(null) : undefined}
+          onCancel={focus && !modalChoice ? cancel : undefined}
         />
       </div>
       {course && line && !motionBusy && (
@@ -687,6 +782,14 @@ function Game() {
     </div>
   );
 }
+
+/** Что кликают на поле — по виду места (Spot). */
+const SPOT_NAME: Record<string, string> = {
+  region: 'регион',
+  location: 'локацию',
+  slot: 'слот',
+  worker: 'рабочего',
+};
 
 /** ?autostart[=seed] — сразу начать партию «человек + 2 бота» (для проверки вида поля). */
 function autostartSeed(): number | null {
@@ -722,7 +825,7 @@ function Play() {
   }, []);
   return (
     <div className={styles.app} style={FRAME_VARS}>
-      {started ? <Game /> : invite ? <Joining /> : <Setup />}
+      {started ? <Game /> : invite ? <Joining /> : <Home />}
     </div>
   );
 }

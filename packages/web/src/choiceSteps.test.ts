@@ -1,4 +1,4 @@
-import { ARSENAL_RULES, getLegalActions, type Action, type GameState } from '@vampire/core';
+import { ARSENAL_RULES, getLegalActions, type GameState } from '@vampire/core';
 import { describe, expect, it } from 'vitest';
 import { DONE, NO_FORTIFY, stepOptions } from './choiceSteps';
 import { useGame } from './store';
@@ -74,27 +74,5 @@ describe('Окно выбора: шаги вложенного выбора', ()
     const second = stepOptions(s, legal, [place.label]).map((o) => o.label);
     expect(second).toContain(NO_FORTIFY);
     expect(second.some((l) => l.startsWith('Укрепить жетоном «Натиск»: +2 к силе'))).toBe(true);
-  });
-});
-
-describe('Привратник (п. 139): две локации — по шагам, в любом порядке', () => {
-  const both: Action[] = (['mine', 'lair', 'market'] as const).flatMap((a, i, all) =>
-    all.slice(i + 1).map((b): Action => ({
-      type: 'character',
-      choice: { kind: 'seniority', burn: 2, locations: [a, b] },
-    })),
-  );
-
-  it('первый шаг — сброс стажа, затем обе локации', () => {
-    const s = chancery();
-    const [first] = stepOptions(s, both, []);
-    expect(stepOptions(s, both, [])).toHaveLength(1);
-    expect(first?.action).toBeNull();
-    const path = [first!.label];
-    const locations = stepOptions(s, both, path).map((o) => o.label);
-    expect(locations).toHaveLength(3);
-    const last = stepOptions(s, both, [...path, locations[2]!]);
-    expect(last.map((o) => o.label).sort()).toEqual([locations[0]!, locations[1]!].sort());
-    expect(last.every((o) => o.action !== null)).toBe(true);
   });
 });

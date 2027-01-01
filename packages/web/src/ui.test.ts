@@ -89,7 +89,7 @@ describe('Сила под треком региона', () => {
     let mixed = 0;
     while (!isTerminal(state)) {
       if (!state.combat?.revealed) {
-        const { strengths } = screenView(state, SEATS, null, null);
+        const { strengths } = screenView(state, SEATS);
         for (const region of REGION_ORDER)
           for (const row of strengths?.[region] ?? []) {
             const tokens = state.powerTokens

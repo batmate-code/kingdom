@@ -18,6 +18,18 @@
         margin: 0;
         background: #1a1317;
       }
+      /* Текст игры не выделяется и не показывает черту ввода — она только в полях. */
+      body {
+        -webkit-user-select: none;
+        user-select: none;
+        caret-color: transparent;
+        cursor: default;
+      }
+      input {
+        -webkit-user-select: text;
+        user-select: text;
+        caret-color: auto;
+      }
     </style>
   </head>
   <body>
