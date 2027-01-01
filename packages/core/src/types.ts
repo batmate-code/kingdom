@@ -173,7 +173,7 @@ export interface CombatState {
   region: RegionId;
   plays: CombatPlay[];
   revealed: boolean;
-  /** Сила участников до вскрытия жетонов (для ничьей, п. 115). */
+  /** Сила участников до вскрытия жетонов. */
   before: { player: PlayerId; strength: number }[];
   /** «Свои люди» (п. 150): кто уступил Правителю; null — Власть решила драться, нет — не спрашивали. */
   aside?: PlayerId | null;
@@ -349,17 +349,22 @@ export type LocationChoice =
   | { kind: 'powerToken'; region: RegionId; alchemy?: AlchemyUse }
   | { kind: 'marketBuy'; pay: GoldBlood }
   | { kind: 'marketSell'; receive: GoldBlood; alchemy?: AlchemyUse }
-  /** Канцелярия: обмены за золото и, если buildRight, затем право стройки. */
+  /** Канцелярия, 1-й слот: обмены компромата. */
   | { kind: 'chancery'; conversions: ChanceryConversion[] }
   | { kind: 'copy'; location: LocationId; slot: SlotIndex }
   | { kind: 'commissariat'; region: RegionId }
-  /** Канцелярия: заплатить за право стройки. */
-  | { kind: 'buildRight' }
+  /** Канцелярия, 2-й слот: заплатить за право стройки. */
+  | { kind: 'buildRight'; alchemy?: AlchemyUse }
   /** Подполье-2: купить ПО (п. 126). */
   | { kind: 'buyVp'; alchemy?: AlchemyUse }
   /** Ратуша-1: вернуть в руку сброшенные жетоны боя (п. 126). */
   | { kind: 'recallTokens'; tokens: CombatTokenId[] }
-  | { kind: 'tavernSwap'; character: CharacterId; profession: ProfessionId };
+  | {
+      kind: 'tavernSwap';
+      character: CharacterId;
+      profession: ProfessionId;
+      alchemy?: AlchemyUse;
+    };
 
 /** Выбор в эффекте персонажа. */
 export type CharacterChoice =
@@ -550,7 +555,7 @@ export type GameEvent =
       region: RegionId;
       from: number;
       to: number;
-      reason: 'build' | 'displacement';
+      reason: 'build' | 'displacement' | 'ruler';
     }
   /** Прямые ПО (п. 126): награда за 1-е место по Процветанию или покупка в Подполье. */
   | {

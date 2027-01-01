@@ -24,6 +24,7 @@ import {
   PRESTIGE_TRACK,
   PROSPERITY,
   REGION_ORDER,
+  type BuildingId,
   type LocationId,
   type RegionId,
   type Resources,
@@ -43,7 +44,7 @@ import { slotLines } from '../slotLines';
 import { profColor, profStyle } from '../colors';
 import { EntryPrice } from '../EntryPrice';
 import { Icon, RichText } from '../Icon';
-import { hiddenMark, locName, playerName, regionName } from '../labels';
+import { locName, playerName, regionName, rulerPower, rulerTokens } from '../labels';
 import { useHoveredWorker } from '../hover';
 import { PartIcon } from '../PartIcon';
 import { forgetWorkers, markSeeded, useTokenMotion } from './tokenMotion';
@@ -51,17 +52,27 @@ import { useBoardZoom } from './zoom';
 import styles from './BoardSvg.module.css';
 
 /** Треки влияния крупнее остального поля (автор 24.11). */
-const TRACK_SCALE = 1.13;
-/** Трек влияния: правый край колонки чисел и начало значков отметок (автор 24.11: отступ). */
-const TRACK_NUM_RIGHT = 44;
-const TRACK_MARKS_X = 53;
-/** Строка силы в бою под треком влияния региона. */
-const STATUS_H = 76;
+const TRACK_SCALE = 1.15;
+/** Трек региона: отступ под рамку, ряд уровня с табличкой номера, клетки до следующего уровня. */
+const TRACK_TOP = 6;
+const TRACK_LEVEL_H = 54;
+const TRACK_TAB_W = 50;
+const TRACK_CELL_H = 46;
+/** Строка силы в бою под треком региона. */
+const STATUS_H = 64;
 /** Высота флажка «Правитель здесь» у колонки трека. */
 const RULER_FLAG_H = 56;
 import boardUrl from '../assets/board/board.webp';
 import glassUrl from '../assets/board/board-glass.webp';
-import { CardFrame, FRAME_TOP, PushArrow, Socket, TrackFrame } from './cardFrame';
+import {
+  CardFrame,
+  panelPath,
+  PushArrow,
+  signBox,
+  Socket,
+  TITLE_TOP,
+  TrackFrame,
+} from './cardFrame';
 import { INK, PALETTE } from './ink';
 import {
   CARD,
@@ -81,9 +92,10 @@ import {
   hexPoints,
   points,
 } from './geometry';
-import { BuildingArt, PlotGround } from './plotArt';
+import { PlotGround } from './plotArt';
 import { PrestigePennant, PrestigeScroll } from './prestigeScroll';
 import { RulerFills, RulerPlate, RulerSeat, TrackCoin } from './rulerSeat';
+import { SCROLL_H, SCROLL_LIFT, TrackSources, useScroll } from './trackSources';
 
 const GOLD = '#c9a24a';
 const REGION_FILL: Record<RegionId | 'hospital', [string, string]> = {
@@ -119,8 +131,18 @@ export interface BoardLastMove {
   plots: string[];
 }
 
-/** Сила игроков в регионе перед боем (Ж6). */
-export type BoardStrengths = Partial<Record<RegionId, { player: number; strength: number }[]>>;
+/**
+ * Сила игроков в регионе перед боем (Ж6): вся и по источникам — рабочие, Склепы, жетон
+ * Комиссариата; остальное — жетоны силы.
+ */
+export interface BoardStrength {
+  player: number;
+  strength: number;
+  workers: number;
+  crypts: number;
+  commissariat: number;
+}
+export type BoardStrengths = Partial<Record<RegionId, BoardStrength[]>>;
 
 interface BoardCtx {
   targets?: BoardTargets | undefined;
@@ -128,6 +150,8 @@ interface BoardCtx {
   strengths?: BoardStrengths | undefined;
   /** Рабочий, за которым сейчас решение (Шпион перед боем), — подсвечен на поле. */
   activeWorker?: string | null;
+  /** Урок просит раскрыть свиток этого региона. */
+  openScroll?: RegionId | undefined;
 }
 
 const Ctx = createContext<BoardCtx>({});
@@ -249,6 +273,10 @@ function PlayerMarker({
   );
 }
 
+/** Название локации на вывеске; замок — слоты закрыты. */
+const locTitle = (id: LocationId, obs: Observation) =>
+  locName(id) + (obs.blocks.some((b) => b.location === id) ? ' 🔒' : '');
+
 function LocationCard({
   id,
   obs,
@@ -266,15 +294,16 @@ function LocationCard({
   const y = cy - CARD.height / 2;
   const loc = obs.locations[id];
   const tokens = loc.professionTokens;
-  const blocked = obs.blocks.some((b) => b.location === id);
+  const title = locTitle(id, obs);
   const def = LOCATIONS[id];
   // Центры гнёзд слотов внутри карточки (совпадают с вёрсткой .slot в CSS).
   const sockets: [[number, number], [number, number]] = [
-    [x + 60, y + 107],
-    [x + 60, y + 222],
+    [x + 60, y + 66],
+    [x + 60, y + 174],
   ];
   return (
     <g
+      data-tour={id}
       onMouseEnter={() => onHover?.({ kind: 'location', id })}
       onMouseLeave={() => onHover?.(null)}
     >
@@ -286,22 +315,14 @@ function LocationCard({
 Профессии: ${obs.offer.professions.map((p) => PROFESSIONS[p].name).join(', ') || '—'}`}
         </title>
       )}
-      <rect
-        x={x}
-        y={y}
-        width={CARD.width}
-        height={CARD.height}
-        rx={14}
+      <path
+        d={panelPath(title, x, y, CARD.width, CARD.height)}
         fill="url(#cardFill)"
         fillOpacity={glass ? 0.6 : 1}
         filter="url(#cardShadow)"
       />
-      <CardFrame id={id} x={x} y={y} />
+      <CardFrame id={id} x={x} y={y} title={title} />
       <Html x={x} y={y} w={CARD.width} h={CARD.height} className={styles.card}>
-        <div className={styles.cardTitle}>
-          {locName(id)}
-          {blocked && <span className={styles.lock}>🔒</span>}
-        </div>
         {def.slots.map((action, i) => (
           <div key={i} className={styles.slot}>
             <div className={styles.socketSpace} />
@@ -322,7 +343,7 @@ function LocationCard({
       </Html>
       {/* Гнёзда слотов: второй — с цветом жетона профессии. */}
       {sockets.map(([sx, sy], i) => (
-        <g key={i}>
+        <g key={i} data-tour={`${id}:${i + 1}`}>
           {/* Пара профессий (автор 30.11): кольцо из двух половин — по цвету каждой. */}
           {i === 1 && tokens.length > 0 && (
             <title>{`Вытеснять во второй слот: ${tokens.map((p) => PROFESSIONS[p].name).join(' или ')}`}</title>
@@ -399,7 +420,8 @@ function SocketMarks({ id, sockets }: { id: LocationId; sockets: [number, number
 }
 
 /**
- * Сила игроков перед боем, жетоны силы и жетон Комиссариата — строкой внизу колонки трека
+ * Сила рабочих (⚔) и отдельно бонусы к ней (+): жетоны силы, Склепы, жетон Комиссариата
+ * (автор 01.01: раньше ⚔ был суммой, и жетоны читались дважды) — строкой внизу колонки трека
  * влияния региона (автор 24.11: над звездой плашка налезала на локации).
  */
 function RegionStatus({
@@ -429,9 +451,9 @@ function RegionStatus({
             key={`s${r.player}`}
             className={styles.statusPill}
             style={{ background: PLAYER_COLORS[r.player] }}
-            title={`Сила Игрока ${r.player + 1} в регионе`}
+            title={`Сила рабочих Игрока ${r.player + 1} в регионе. Вместе с бонусами — ${r.strength}`}
           >
-            ⚔ {r.strength}
+            ⚔ {r.workers}
           </span>
         ))}
         {power.map((t) => (
@@ -439,18 +461,34 @@ function RegionStatus({
             key={`p${t.owner}`}
             className={styles.statusPill}
             style={{ borderColor: PLAYER_COLORS[t.owner] }}
-            title={`Жетоны силы Игрока ${t.owner + 1}`}
+            title={`Жетоны силы Игрока ${t.owner + 1}: +${t.count} к силе его рабочих`}
           >
             +{t.count}
           </span>
         ))}
+        {rows
+          .filter((r) => r.crypts > 0)
+          .map((r) => (
+            <span
+              key={`c${r.player}`}
+              className={styles.statusPill}
+              style={{ borderColor: PLAYER_COLORS[r.player] }}
+              title={`Склепы Игрока ${r.player + 1}: +${r.crypts} за рабочих рядом`}
+            >
+              +{r.crypts}
+              <svg viewBox="-16 -22 32 40" aria-hidden>
+                <BuildingGlyph type="crypt" />
+              </svg>
+            </span>
+          ))}
         {commissar !== null && (
           <span
             className={styles.statusPill}
             style={{ borderColor: PLAYER_COLORS[commissar] }}
-            title={`Жетон Комиссариата у Игрока ${commissar + 1}: госпиталь бьётся здесь`}
+            title={`Жетон Комиссариата у Игрока ${commissar + 1}: сила за его рабочих в госпитале`}
           >
-            Комис.
+            +{rows.find((r) => r.player === commissar)?.commissariat ?? 0}
+            <b className={styles.hospitalMark}>✚</b>
           </span>
         )}
       </div>
@@ -490,45 +528,22 @@ function PlotMarks({ id, c, r }: { id: string; c: readonly [number, number]; r: 
   );
 }
 
-/** Силуэты зданий для построенных участков (В3). */
+/** Силуэты зданий (В3): крест, дверь и окно — прорези, сквозь них виден фон (автор 01.01). */
+const BUILDING_SHAPE: Record<BuildingId, string> = {
+  crypt: 'M-14 16V-6A14 14 0 0 1 14 -6V16Z M-2 -14H2V-9H7V-5H2V8H-2V-5H-7V-9H-2Z',
+  abbey: 'M-20 16V-2L-8 -12V-22L0 -30L8 -22V-12L20 -2V16Z M-4 16V8A4 4 0 0 1 4 8V16Z',
+  shop: 'M-22 -6L-16 -20H16L22 -6H18V16H-18V-6Z M-6 5A6 6 0 1 0 6 5A6 6 0 1 0 -6 5Z',
+};
+
 export function BuildingGlyph({
   type,
-  cx,
-  cy,
   ink = '#1b1418',
-  detail: light = 'rgba(255,255,255,.55)',
 }: {
-  type: string;
-  cx: number;
-  cy: number;
-  /** Цвет силуэта и деталей (на планшете — светлый силуэт, автор 24.11). */
+  type: BuildingId;
+  /** Цвет силуэта (на планшете — светлый, автор 24.11). */
   ink?: string;
-  detail?: string;
 }) {
-  if (type === 'crypt')
-    return (
-      <g transform={`translate(${cx} ${cy})`} fill={ink}>
-        <path d="M -14 16 L -14 -6 A 14 14 0 0 1 14 -6 L 14 16 Z" />
-        <path
-          d="M -2 -14 L 2 -14 L 2 -9 L 7 -9 L 7 -5 L 2 -5 L 2 8 L -2 8 L -2 -5 L -7 -5 L -7 -9 L -2 -9 Z"
-          fill={light}
-        />
-      </g>
-    );
-  if (type === 'abbey')
-    return (
-      <g transform={`translate(${cx} ${cy})`} fill={ink}>
-        <path d="M -20 16 L -20 -2 L -8 -12 L -8 -22 L 0 -30 L 8 -22 L 8 -12 L 20 -2 L 20 16 Z" />
-        <rect x={-4} y={4} width={8} height={12} rx={4} fill={light} />
-      </g>
-    );
-  return (
-    <g transform={`translate(${cx} ${cy})`} fill={ink}>
-      <path d="M -22 -6 L -16 -20 L 16 -20 L 22 -6 Z" />
-      <rect x={-18} y={-6} width={36} height={22} />
-      <circle cx={0} cy={5} r={6} fill={light} />
-    </g>
-  );
+  return <path d={BUILDING_SHAPE[type]} fill={ink} fillRule="evenodd" />;
 }
 
 function Plot({
@@ -565,7 +580,11 @@ function Plot({
     ? Object.values(PLOT_SURCHARGE_CHOICES[id][0]).reduce((a, b) => a + (b ?? 0), 0)
     : null;
   return (
-    <g onMouseEnter={() => onHover?.({ kind: 'plot', id })} onMouseLeave={() => onHover?.(null)}>
+    <g
+      data-tour={`plot:${id}`}
+      onMouseEnter={() => onHover?.({ kind: 'plot', id })}
+      onMouseLeave={() => onHover?.(null)}
+    >
       <PlotGround
         id={id}
         region={plot.region}
@@ -576,7 +595,9 @@ function Plot({
       {built ? (
         <>
           <title>{`${BUILDINGS[built.type].name}, ${playerName(built.owner)}`}</title>
-          <BuildingArt type={built.type} cx={c[0]} cy={c[1] + 2} />
+          <g transform={`translate(${c[0]} ${c[1] + 5}) scale(1.3)`}>
+            <BuildingGlyph type={built.type} />
+          </g>
           {built.fortified && (
             // «Арсенал» (Т1): укреплённое здание — жетон в углу шестиугольника, эффект ×2.
             <g>
@@ -707,7 +728,7 @@ function Star({ region, obs }: { region: RegionId; obs: Observation }) {
 
 /**
  * Правитель в шестиугольнике региона (бывшее место Цитадели, автор 12.12): сила в бою региона —
- * открытая часть и «+?», пока закрытый жетон не вскрыт; в регионе присутствия — фигурка ♜.
+ * «от–до», пока закрытые жетоны не вскрыты (автор 01.01); в регионе присутствия — фигурка ♜.
  */
 function RulerHex({ region, obs }: { region: RegionId; obs: Observation }) {
   const ruler = obs.ruler;
@@ -715,10 +736,10 @@ function RulerHex({ region, obs }: { region: RegionId; obs: Observation }) {
   const c = STARS[region];
   const r = STAR_R;
   const here = ruler.presence === region;
-  const mark = hiddenMark(ruler.hidden?.[region]);
+  const power = rulerPower(obs, region);
   const penalty = here && ruler.decree ? DECREES[ruler.decree].presence : null;
   const title = [
-    `Сила Правителя в бою региона: ${ruler.strength[region]}${mark ? ` и закрытый жетон (${mark === '+?' ? 'вскроется в бою' : `вы его подсмотрели: ${mark}`})` : ''}`,
+    `Сила Правителя в бою региона: ${power}${ruler.hidden?.[region] === null ? ` (открыто ${ruler.strength[region]}, остальное — закрытые жетоны из мешка, вскроются в бою)` : ''}`,
     here
       ? `Правитель здесь${penalty ? ` — ${presenceText(penalty)}` : ''}${presenceWinVp(penalty) > 0 ? `; 1-е место +${presenceWinVp(penalty)} ПО` : ''}`
       : '',
@@ -727,152 +748,186 @@ function RulerHex({ region, obs }: { region: RegionId; obs: Observation }) {
     .join('; ');
   return (
     <Html x={c[0] - r} y={c[1] - r} w={r * 2} h={r * 2} className={styles.statusWrap}>
-      <div className={`${styles.rulerHex} ${here ? styles.rulerHexHere : ''}`} title={title}>
+      <div
+        data-tour={here ? 'ruler' : undefined}
+        className={`${styles.rulerHex} ${here ? styles.rulerHexHere : ''}`}
+        title={title}
+      >
         {here && <span className={styles.rulerHexRook}>♜</span>}
-        <span className={styles.rulerHexPower}>
-          {ruler.strength[region]}
-          {mark && <small>{mark}</small>}
-        </span>
+        <span className={styles.rulerHexPower}>{power}</span>
       </div>
     </Html>
   );
 }
 
-/** Высота колонки в прежних клетках трека влияния: деления Процветания сжимаются в неё. */
-const TRACK_ROWS: Record<RegionId, number> = { forest: 7, valley: 7, city: 9 };
-
 /** Награда на треке — числа и значки без слов (автор 31.12): «1 ПО или право стройки» → «1 ПО/стройка». */
 const rewardIcons = (text: string) =>
   text.replace(/ или /g, '/').replace(/право стройки/g, 'стройка');
 
-/** Трек Процветания региона (п. 126): общий, только растёт; отметки уровней и ПО за 1-е место. */
+/**
+ * Трек Процветания региона (п. 126) по наброску автора 01.01: уровни с наградой за 1-е место, под
+ * ними — клетки до следующего уровня, ниже — свиток, чем трек поднять.
+ */
 function ProsperityTrack({ region, obs }: { region: RegionId; obs: Observation }) {
   const box = TRACK_BOXES[region];
-  // Рисуем до последнего порога уровня; выше трек растёт, метка встаёт наверх с числом.
-  const top = PROSPERITY.levels[PROSPERITY.levels.length - 1] ?? 0;
-  const levels = PROSPERITY.levels as readonly number[];
-  const rows = box.cell * TRACK_ROWS[region];
-  const cell = rows / (top + 1);
-  const values = Array.from({ length: top + 1 }, (_, i) => top - i);
-  const rowY = (v: number) => box.y + 44 + (top - v) * cell;
-  const bottom = box.y + 44 + rows;
-  const at = Math.min(obs.prosperity[region], top);
-  /** Метка Процветания: на правом крае рамки, напротив своего деления. */
-  const coin = [box.x + box.w - 4, rowY(at) + cell / 2] as const;
+  const [open, toggle] = useScroll(region, useContext(Ctx).openScroll === region);
   const value = obs.prosperity[region];
+  const level = prosperityLevel(obs, region);
+  const from = PROSPERITY.levels[level - 1] ?? 0;
+  const next = PROSPERITY.levels[level];
   const color = PALETTE[region];
-  const h = rows + 44 + STATUS_H;
-  // Табличка Правителя — над колонкой (в Городе — под ней, там сверху край поля).
-  const plateY = region === 'city' ? box.y + h + 14 : box.y - RULER_FLAG_H - FRAME_TOP;
+  const cellsY = box.y + TRACK_TOP + PROSPERITY.levels.length * TRACK_LEVEL_H;
+  const bottom = cellsY + TRACK_CELL_H;
+  const h = bottom + STATUS_H - box.y;
+  const scrollY = box.y + h + 8;
+  // Табличка Правителя — под свитком: он её толкает вниз, когда разворачивается (автор 01.01).
+  const plateY = scrollY + SCROLL_H + 12;
+  const cell = box.w / ((next ?? from + 1) - from);
+  const ink = { stroke: INK, strokeWidth: 3, strokeLinejoin: 'round' } as const;
   // Автор 24.11: треки крупнее (TRACK_SCALE) — масштаб от левого верхнего угла колонки.
   return (
     <g
+      data-tour={`track:${region}`}
       transform={`translate(${box.x} ${box.y}) scale(${TRACK_SCALE}) translate(${-box.x} ${-box.y})`}
     >
-      <rect
-        x={box.x}
-        y={box.y}
-        width={box.w}
-        height={h}
+      <TrackSources x={box.x + 3} y={scrollY} open={open} onToggle={toggle} />
+      <path
+        d={panelPath(regionName(region), box.x, box.y, box.w, h)}
         fill={`url(#track-${region})`}
         filter="url(#cardShadow)"
       />
-      {/* Пройденная часть трека залита цветом региона. */}
-      <rect
-        x={box.x}
-        y={rowY(at)}
-        width={box.w}
-        height={bottom - rowY(at)}
-        fill={color.fill}
-        fillOpacity={0.3}
-      />
-      <text x={box.x + box.w / 2} y={box.y + 32} textAnchor="middle" className={styles.trackTitle}>
-        {regionName(region)}
-      </text>
-      {values.map((v) => {
-        const y = rowY(v);
-        const level = levels.indexOf(v);
-        const marks: ReactNode[] = [];
-        if (level >= 0) {
-          const r = battleRewardTexts(region, level + 1, obs.config.rules);
-          marks.push(
-            <span
-              key="lvl"
-              className={styles.boost}
-              title={`Уровень ${level + 1}. Награда за бой: 1-е место — ${r.first}; 2-е место — ${r.second}`}
-            >
-              <RichText text={rewardIcons(r.first)} />
-            </span>,
+      {/* Фон названия — того же тона, что строки уровней. */}
+      <rect {...signBox(regionName(region), box.x, box.y, box.w)} fill={INK} fillOpacity={0.34} />
+      {/* Уровни сверху вниз, как на наброске; нынешний — золотой. */}
+      {PROSPERITY.levels
+        .map((_, i) => i + 1)
+        .reverse()
+        .map((n, row) => {
+          const y = box.y + TRACK_TOP + row * TRACK_LEVEL_H;
+          const now = n === level;
+          const r = battleRewardTexts(region, n, obs.config.rules);
+          return (
+            <g key={n} opacity={now ? 1 : 0.75}>
+              <rect
+                x={box.x}
+                y={y}
+                width={box.w}
+                height={TRACK_LEVEL_H}
+                fill={now ? color.fill : INK}
+                fillOpacity={now ? 0.55 : 0.45}
+                {...ink}
+              />
+              <rect
+                x={box.x + 3}
+                y={y + 3}
+                width={TRACK_TAB_W}
+                height={TRACK_LEVEL_H - 6}
+                rx={10}
+                fill={now ? '#f0cf7c' : '#3b3036'}
+                {...ink}
+              />
+              <text
+                x={box.x + 3 + TRACK_TAB_W / 2}
+                y={y + TRACK_LEVEL_H / 2 + 11}
+                textAnchor="middle"
+                className={styles.trackNum}
+                style={{ fill: now ? INK : '#efe4d2' }}
+              >
+                {n}
+              </text>
+              <Html
+                x={box.x + TRACK_TAB_W + 10}
+                y={y}
+                w={box.w - TRACK_TAB_W - 12}
+                h={TRACK_LEVEL_H}
+                className={styles.marks}
+              >
+                <span
+                  className={styles.boost}
+                  title={`Уровень ${n}. Награда за бой: 1-е место — ${r.first}; 2-е место — ${r.second}`}
+                >
+                  <RichText text={rewardIcons(r.first)} />
+                </span>
+              </Html>
+            </g>
           );
-        }
-        return (
-          <g key={v}>
-            {level >= 0 && (
-              <rect x={box.x} y={y} width={box.w} height={cell} fill={INK} fillOpacity={0.45} />
-            )}
-            <line
-              x1={box.x + 8}
-              x2={box.x + box.w - 8}
-              y1={y}
-              y2={y}
-              stroke={INK}
-              strokeWidth={2.5}
-              strokeLinecap="round"
+        })}
+      {/* Клетки до следующего уровня: дошли до конца — монета уходит на новый ряд. */}
+      <g>
+        <title>
+          {next === undefined
+            ? `Процветание ${regionName(region)}: ${value}, высший уровень`
+            : `Процветание ${regionName(region)}: ${value}, уровень ${level}. До следующего — ещё ${next - value}`}
+        </title>
+        {next === undefined ? (
+          <>
+            <rect
+              x={box.x}
+              y={cellsY}
+              width={box.w}
+              height={TRACK_CELL_H}
+              fill="#f0cf7c"
+              {...ink}
             />
-            {/* Число — в своей колонке (выравнено вправо), значки отметки — после отступа. */}
             <text
-              x={box.x + TRACK_NUM_RIGHT}
-              y={y + cell / 2 + 9}
-              textAnchor="end"
-              className={`${styles.trackNum} ${level >= 0 ? styles.trackLevel : ''}`}
+              x={box.x + box.w / 2}
+              y={cellsY + TRACK_CELL_H / 2 + 8}
+              textAnchor="middle"
+              className={styles.trackTitle}
+              style={{ fill: INK }}
             >
-              {v}
+              максимум
             </text>
-            <Html
-              x={box.x + TRACK_MARKS_X}
-              y={y + 2}
-              w={box.w - TRACK_MARKS_X - 8}
-              h={cell - 4}
-              className={styles.marks}
-            >
-              {marks}
-            </Html>
-          </g>
-        );
-      })}
-      {/* Строка силы в бою: тёмный блок, отделённый от трека линией (автор 24.11). */}
-      <rect x={box.x} y={bottom} width={box.w} height={STATUS_H} fill={INK} fillOpacity={0.8} />
-      <line
-        x1={box.x}
-        x2={box.x + box.w}
-        y1={bottom}
-        y2={bottom}
-        stroke={color.fill}
-        strokeWidth={5}
-      />
-      <TrackFrame region={region} x={box.x} y={box.y} w={box.w} h={h} />
-      <g filter="url(#tokenShadow)">
-        <title>{`Процветание ${regionName(region)}: ${value}, уровень ${prosperityLevel(obs, region)}`}</title>
-        <TrackCoin x={coin[0]} y={coin[1]} />
-        {value > top && (
-          <text x={coin[0]} y={coin[1] + 5} textAnchor="middle" fontSize={14} fill={INK}>
-            {value}
-          </text>
+          </>
+        ) : (
+          <>
+            {Array.from({ length: next - from }, (_, i) => (
+              <rect
+                key={i}
+                x={box.x + i * cell}
+                y={cellsY}
+                width={cell}
+                height={TRACK_CELL_H}
+                fill={i <= value - from ? color.fill : INK}
+                fillOpacity={i <= value - from ? 0.75 : 0.55}
+                {...ink}
+              />
+            ))}
+            <TrackCoin x={box.x + (value - from + 0.5) * cell} y={cellsY + TRACK_CELL_H / 2} />
+          </>
         )}
       </g>
+      {/* Строка силы в бою: тёмный блок под клетками (автор 24.11). */}
+      <rect x={box.x} y={bottom} width={box.w} height={STATUS_H} fill={INK} fillOpacity={0.8} />
+      <TrackFrame region={region} x={box.x} y={box.y} w={box.w} h={h} title={regionName(region)} />
       <RegionStatus region={region} obs={obs} x={box.x + 4} y={bottom} w={box.w - 8} />
       {obs.ruler?.presence === region && (
-        <>
+        <g
+          className={styles.scroll}
+          style={{ transform: `translateY(${open ? 0 : -SCROLL_LIFT}px)` }}
+        >
           <RulerPlate x={box.x} y={plateY} w={box.w} h={RULER_FLAG_H} />
           <Html x={box.x} y={plateY} w={box.w} h={RULER_FLAG_H} className={styles.statusWrap}>
             <div
               className={styles.rulerFlag}
-              title={`Правитель стоит здесь в этом раунде${obs.ruler.decree ? `: ${presenceText(DECREES[obs.ruler.decree].presence)}` : ''}; 1-е место +${presenceWinVp(obs.ruler.decree ? DECREES[obs.ruler.decree].presence : null)} ПО`}
+              title={`Правитель стоит здесь в этом раунде. Жетоны силы в бою: ${rulerTokens(
+                obs,
+                region,
+              )
+                .map((t) => (t.kind === 'bonus' ? `${t.text} от указа` : t.text))
+                .join(
+                  ', ',
+                )}. Знак «?» вскроется в бою${obs.ruler.decree ? `: ${presenceText(DECREES[obs.ruler.decree].presence)}` : ''}; 1-е место +${presenceWinVp(obs.ruler.decree ? DECREES[obs.ruler.decree].presence : null)} ПО`}
             >
-              ♜ Правитель
+              ♜
+              {rulerTokens(obs, region).map((t, i) => (
+                <span key={i} className={styles[`ruler_${t.kind}`]}>
+                  {t.text}
+                </span>
+              ))}
             </div>
           </Html>
-        </>
+        </g>
       )}
     </g>
   );
@@ -882,7 +937,7 @@ function PrestigeTrack({ obs }: { obs: Observation }) {
   const n = PRESTIGE_TRACK.max + 1;
   const cell = PRESTIGE_BOX.w / n;
   return (
-    <g>
+    <g data-tour="prestige">
       <PrestigeScroll />
       <Html x={PRESTIGE_BOX.x - 60} y={PRESTIGE_BOX.y + 24} w={52} h={52} className={styles.marks}>
         <Icon name="prestige" size={37} />
@@ -914,7 +969,13 @@ function PrestigeTrack({ obs }: { obs: Observation }) {
               {v}
             </text>
             {mark && here.length === 0 && (
-              <Html x={x} y={PRESTIGE_BOX.y + 46} w={cell} h={32} className={styles.marks}>
+              <Html
+                x={x}
+                y={PRESTIGE_BOX.y + 46}
+                w={cell}
+                h={32}
+                className={`${styles.marks} ${styles.pennant}`}
+              >
                 <Icon name="vp" size={24} />
               </Html>
             )}
@@ -948,7 +1009,7 @@ function Magnified({ hovered, obs }: { hovered: Hovered; obs: Observation }) {
   const [cx, cy] = center;
   const ownW = hovered.kind === 'location' ? CARD.width / 2 : HEX_R;
   const halfW = (hovered.kind === 'location' ? CARD.width / 2 : HEX_R) * k + 12;
-  const halfH = (hovered.kind === 'location' ? CARD.height / 2 + FRAME_TOP : HEX_R) * k + 12;
+  const halfH = (hovered.kind === 'location' ? CARD.height / 2 + TITLE_TOP : HEX_R) * k + 12;
   // Таверна: под увеличенной карточкой — пул (автор 30.11), его высота тоже должна поместиться.
   const pool = hovered.kind === 'location' && hovered.id === 'tavern';
   const below = pool ? (TAVERN_POOL_H + 10) * k : 0;
@@ -1014,12 +1075,17 @@ export function BoardSvg({
   targets,
   lastMove,
   strengths,
+  openScroll,
+  focus,
 }: {
   obs: Observation;
   landscape?: boolean;
   targets?: BoardTargets | undefined;
   lastMove?: BoardLastMove | null | undefined;
   strengths?: BoardStrengths | undefined;
+  openScroll?: RegionId | undefined;
+  /** Метка `data-tour`, к которой приблизить поле: на телефоне урок говорит о мелких местах. */
+  focus?: string | undefined;
 }) {
   const hospital = obs.workers.filter((w) => w.position.kind === 'hospital');
   // Фишки в запасе с поля пропадают: следующее появление — выход из запаса (правый край поля).
@@ -1027,7 +1093,14 @@ export function BoardSvg({
   useEffect(() => markSeeded(), []);
   const [hovered, setHovered] = useState<Hovered | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
-  const { zoom, handlers, controls } = useBoardZoom(svgRef);
+  const { zoom, handlers, controls, focusOn } = useBoardZoom(svgRef);
+  useEffect(() => {
+    const el = focus && svgRef.current?.querySelector(`[data-tour="${focus}"]`);
+    // Гнездо — вместе со всей его локацией.
+    focusOn(el ? (el.parentElement?.closest('[data-tour]') ?? el) : null);
+    // Только когда сменилась реплика: дальше ученик двигает поле сам.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus]);
   // На пейзаже — на острове под нарисованной часовней.
   const hc = landscape ? ([1443, 1605] as const) : ([995 * SX, 1470 + CITY_DY] as const);
   return (
@@ -1036,6 +1109,7 @@ export function BoardSvg({
         targets,
         lastMove,
         strengths,
+        openScroll,
         // Решение за этим рабочим: Шпион перед боем, Палач при размещении.
         activeWorker:
           obs.pending?.kind === 'spyMove' ||
@@ -1056,13 +1130,15 @@ export function BoardSvg({
         <defs>
           <clipPath id="glassCards">
             {LOCATION_ORDER.map((l) => (
-              <rect
+              <path
                 key={l}
-                x={LOCATION_CENTERS[l][0] - CARD.width / 2}
-                y={LOCATION_CENTERS[l][1] - CARD.height / 2}
-                width={CARD.width}
-                height={CARD.height}
-                rx={14}
+                d={panelPath(
+                  locTitle(l, obs),
+                  LOCATION_CENTERS[l][0] - CARD.width / 2,
+                  LOCATION_CENTERS[l][1] - CARD.height / 2,
+                  CARD.width,
+                  CARD.height,
+                )}
               />
             ))}
           </clipPath>
@@ -1222,66 +1298,70 @@ export function BoardSvg({
             ))}
 
             {/* Вход в Город. */}
-            <rect
-              x={CITY_ENTRY_BOX.x}
-              y={CITY_ENTRY_BOX.y}
-              width={CITY_ENTRY_BOX.w}
-              height={CITY_ENTRY_BOX.h}
-              fill="url(#cardFill)"
-              filter="url(#cardShadow)"
-            />
-            <TrackFrame region="city" {...CITY_ENTRY_BOX} />
-            <Html
-              x={CITY_ENTRY_BOX.x}
-              y={CITY_ENTRY_BOX.y}
-              w={CITY_ENTRY_BOX.w}
-              h={CITY_ENTRY_BOX.h}
-              className={styles.entry}
-            >
-              <span className={styles.entryLabel}>Вход</span>
-              <Icon name="cityEntry" size={42} /> <EntryPrice view={obs} size={30} />
-            </Html>
+            <g data-tour="entry">
+              <rect
+                x={CITY_ENTRY_BOX.x}
+                y={CITY_ENTRY_BOX.y}
+                width={CITY_ENTRY_BOX.w}
+                height={CITY_ENTRY_BOX.h}
+                fill="url(#cardFill)"
+                filter="url(#cardShadow)"
+              />
+              <TrackFrame region="city" {...CITY_ENTRY_BOX} />
+              <Html
+                x={CITY_ENTRY_BOX.x}
+                y={CITY_ENTRY_BOX.y}
+                w={CITY_ENTRY_BOX.w}
+                h={CITY_ENTRY_BOX.h}
+                className={styles.entry}
+              >
+                <span className={styles.entryLabel}>Вход</span>
+                <Icon name="cityEntry" size={42} /> <EntryPrice view={obs} size={30} />
+              </Html>
+            </g>
 
             {/* Госпиталь. */}
-            {landscape && (
-              <>
-                <rect
-                  x={hc[0] - 140}
-                  y={hc[1] - 146}
-                  width={280}
-                  height={98}
-                  fill="url(#cardFill)"
-                  filter="url(#cardShadow)"
+            <g data-tour="hospital">
+              {landscape && (
+                <>
+                  <rect
+                    x={hc[0] - 140}
+                    y={hc[1] - 146}
+                    width={280}
+                    height={98}
+                    fill="url(#cardFill)"
+                    filter="url(#cardShadow)"
+                  />
+                  <TrackFrame region="city" x={hc[0] - 140} y={hc[1] - 146} w={280} h={98} />
+                </>
+              )}
+              <text
+                x={hc[0]}
+                y={landscape ? hc[1] - 100 : 1330 + CITY_DY}
+                textAnchor="middle"
+                className={styles.regionLabel}
+              >
+                Госпиталь
+              </text>
+              <Html
+                x={hc[0] - 135}
+                y={landscape ? hc[1] - 94 : 1345 + CITY_DY}
+                w={270}
+                h={36}
+                className={styles.stash}
+              >
+                <RichText text="содержание −1 кр" />
+              </Html>
+              {hospital.map((w, i) => (
+                <Token
+                  key={w.id}
+                  w={w}
+                  // Рядами по пять: ниже острова уже трек престижа.
+                  cx={hc[0] + ((i % 5) - (Math.min(hospital.length, 5) - 1) / 2) * 60}
+                  cy={hc[1] + Math.floor(i / 5) * 50}
                 />
-                <TrackFrame region="city" x={hc[0] - 140} y={hc[1] - 146} w={280} h={98} />
-              </>
-            )}
-            <text
-              x={hc[0]}
-              y={landscape ? hc[1] - 100 : 1330 + CITY_DY}
-              textAnchor="middle"
-              className={styles.regionLabel}
-            >
-              Госпиталь
-            </text>
-            <Html
-              x={hc[0] - 135}
-              y={landscape ? hc[1] - 94 : 1345 + CITY_DY}
-              w={270}
-              h={36}
-              className={styles.stash}
-            >
-              <RichText text="содержание −1 кр" />
-            </Html>
-            {hospital.map((w, i) => (
-              <Token
-                key={w.id}
-                w={w}
-                // Рядами по пять: ниже острова уже трек престижа.
-                cx={hc[0] + ((i % 5) - (Math.min(hospital.length, 5) - 1) / 2) * 60}
-                cy={hc[1] + Math.floor(i / 5) * 50}
-              />
-            ))}
+              ))}
+            </g>
 
             <PrestigeTrack obs={obs} />
             {/* Приближенное поле читается и так — лупа карточки только мешает. */}
@@ -1299,12 +1379,16 @@ export function BoardSvg({
         <button type="button" onClick={controls.zoomIn} title="Приблизить (или щипок, колёсико)">
           +
         </button>
-        <button type="button" onClick={controls.zoomOut} title="Отдалить" disabled={zoom.k === 1}>
-          −
-        </button>
-        <button type="button" onClick={controls.reset} title="Всё поле" disabled={zoom.k === 1}>
-          ⤢
-        </button>
+        {zoom.k > 1 && (
+          <>
+            <button type="button" onClick={controls.zoomOut} title="Отдалить">
+              −
+            </button>
+            <button type="button" onClick={controls.reset} title="Всё поле">
+              ⤢
+            </button>
+          </>
+        )}
       </div>
     </Ctx.Provider>
   );

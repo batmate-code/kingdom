@@ -2,6 +2,7 @@ import {
   DECREE_EFFECT,
   DECREE_ORDER,
   DECREES,
+  PROSPERITY,
   PRESENCE,
   REGION_ORDER,
   RULER,
@@ -12,8 +13,9 @@ import {
   type Resources,
 } from '@vampire/data';
 import type { Ctx } from './context';
+import { raiseProsperity } from './prosperity';
 import { shuffleInPlace } from './rng';
-import type { CombatState, CombatStrength, GameState, PlayerId, RulerState } from './types';
+import type { GameState, PlayerId, RulerState } from './types';
 
 /** v3: Правитель и королевские указы (ответ автора 9.12, п. 112; OQ-67). */
 export function hasRuler(state: Pick<GameState, 'ruler'>): boolean {
@@ -31,6 +33,34 @@ export function newRuler(): RulerState {
 /** Мешок силы Правителя на раунд: базовый плюс жетоны указа (п. 118). */
 export function rulerBag(decree: DecreeId | undefined): number[] {
   return [...RULER.strengthBag, ...(decree ? (DECREES[decree].bagExtra ?? []) : [])];
+}
+
+/** Что ещё не открыто из мешка раунда: весь его состав без жетонов, вскрытых в этом раунде. */
+export function unseenRulerBag(ruler: GameState['ruler']): number[] {
+  const bag = rulerBag(ruler?.decree);
+  for (const t of ruler?.drawn ?? []) {
+    const i = bag.indexOf(t);
+    if (i >= 0) bag.splice(i, 1);
+  }
+  return bag;
+}
+
+/**
+ * Какой может оказаться сила Правителя в бою региона (автор 01.01): открытая часть плюс закрытые
+ * жетоны, которые ещё могли лежать в мешке. После вскрытия границы совпадают.
+ */
+export function rulerRange(
+  state: Pick<GameState, 'ruler'>,
+  region: RegionId,
+): { min: number; max: number } {
+  const ruler = state.ruler;
+  const open = ruler?.strength[region] ?? 0;
+  const hidden = ruler?.hidden?.[region];
+  if (hidden !== null) return { min: open + (hidden ?? 0), max: open + (hidden ?? 0) };
+  const bag = unseenRulerBag(ruler).sort((a, b) => a - b);
+  const n = hiddenPerRegion(ruler?.decree);
+  const sum = (tokens: number[]) => tokens.reduce((s, t) => s + t, open);
+  return { min: sum(bag.slice(0, n)), max: sum(bag.slice(-n)) };
 }
 
 /** Колода указов (п. 120): каждый указ в DECREES.copies копиях. */
@@ -52,6 +82,7 @@ export function dealRuler(c: Ctx): void {
   const d = c.draft;
   const ruler = d.ruler;
   if (!ruler) return;
+  const was = ruler.presence;
   delete ruler.decree;
   delete ruler.presence;
   if (d.config.rules.royalDecree) {
@@ -104,6 +135,9 @@ export function dealRuler(c: Ctx): void {
     presence: ruler.presence ?? null,
     strength: { ...ruler.strength },
   });
+  // Автор 01.01, пп. 165–166: процветает регион, куда Правитель пришёл; остался на месте — нет.
+  if (ruler.presence && ruler.presence !== was)
+    raiseProsperity(c, ruler.presence, PROSPERITY.perRuler, 'ruler');
 }
 
 /** Бьётся ли Правитель в регионе (п. 123): только там, где фигурка; без присутствия — везде (OQ-75). */
@@ -158,41 +192,20 @@ export function presenceWin(c: Ctx, region: RegionId, winner: PlayerId): void {
 }
 
 /**
- * Побеждает максимальная сила; при равенстве — кто был слабее до вскрытия жетонов (автор 11.12,
- * п. 115); иначе победителя нет.
+ * Места в бою (п. 119). 1-е — единственный сильнейший, 2-е — все, кто идёт следом с равной силой.
+ * Ничья за 1-е (автор 01.01, п. 164): первого нет, все равные — на 2-м месте. При равной силе
+ * `veto` («Право вето», п. 137) выше остальных.
  */
-/** Сила до вскрытия для каждого участника; без записи (жетонов не было) — нынешняя сила. */
-export function withBefore(strengths: readonly CombatStrength[], before: CombatState['before']) {
-  return strengths.map((s) => ({
-    ...s,
-    before: before.find((b) => b.player === s.player)?.strength ?? s.strength,
-  }));
-}
-
-export function topFighter<T extends { strength: number; before: number }>(
-  sides: readonly T[],
-): T | null {
-  const [top, second] = [...sides].sort((a, b) => b.strength - a.strength || a.before - b.before);
-  if (!top) return null;
-  if (second && second.strength === top.strength && second.before === top.before) return null;
-  return top;
-}
-
-/**
- * Места в бою (автор 12.12, п. 119). 1-е — единственный сильнейший (равенство решает сила до
- * вскрытия, как в topFighter); 2-е — все, кто идёт следом с равной силой. Ничья за 1-е: первого
- * нет, все сильнейшие — на 2-м месте.
- */
-export function combatPlaces<T extends { strength: number; before: number }>(
+export function combatPlaces<T extends { strength: number; veto?: boolean }>(
   sides: readonly T[],
 ): { first: T | null; second: T[] } {
-  const sorted = [...sides].sort((a, b) => b.strength - a.strength || a.before - b.before);
-  const same = (a: T, b: T) => a.strength === b.strength && a.before === b.before;
-  const [top, next] = sorted;
-  if (!top) return { first: null, second: [] };
-  const topGroup = sorted.filter((s) => same(s, top));
-  if (topGroup.length > 1) return { first: null, second: topGroup };
-  return { first: top, second: next ? sorted.filter((s) => same(s, next)) : [] };
+  // Силы целые: половинка ставит «Право вето» над равными, но не над более сильными.
+  const rank = (s: T) => s.strength + (s.veto ? 0.5 : 0);
+  const sorted = [...sides].sort((a, b) => rank(b) - rank(a));
+  const at = (s: T | undefined) => (s ? sorted.filter((x) => rank(x) === rank(s)) : []);
+  const top = at(sorted[0]);
+  if (top.length !== 1) return { first: null, second: top };
+  return { first: sorted[0] ?? null, second: at(sorted[1]) };
 }
 
 /**
@@ -223,22 +236,6 @@ export function revealRulerStrength(
     })(),
     ...(token !== undefined ? { token } : {}),
   };
-}
-
-/**
- * Победитель боя региона с Правителем как участником (OQ-67). Его сила до вскрытия — открытая
- * часть (п. 117: закрытый жетон вскрывается вместе с жетонами игроков). 'ruler' — первое место.
- */
-export function rulerCombatWinner(
-  strengths: readonly CombatStrength[],
-  ruler: { strength: number; workers: number; before?: number },
-  before: CombatState['before'] = [],
-): PlayerId | 'ruler' | null {
-  const top = topFighter([
-    ...withBefore(strengths, before).map((s) => ({ who: s.player as PlayerId | 'ruler', ...s })),
-    { who: 'ruler' as const, strength: ruler.strength, before: ruler.before ?? ruler.strength },
-  ]);
-  return top?.who ?? null;
 }
 
 /** Очки Правителю; дошёл до порога — партия сразу кончается, все проиграли (п. 90). */

@@ -3,6 +3,7 @@ import {
   combatStrengths,
   getLegalActions,
   getObservation,
+  strengthParts,
   type Action,
   type FactionState,
   type GameState,
@@ -134,7 +135,11 @@ export function screenView(
       ? Object.fromEntries(
           REGION_ORDER.map((r) => [
             r,
-            combatStrengths(state, r).map((x) => ({ player: x.player, strength: x.strength })),
+            combatStrengths(state, r).map(({ player, strength }) => {
+              const { workers, crypts, commissariat } = strengthParts(state, player, r);
+              const own = workers.reduce((sum, w) => sum + w.strength, 0);
+              return { player, strength, workers: own, crypts, commissariat };
+            }),
           ]),
         )
       : undefined;
@@ -175,3 +180,7 @@ export function targetHint(state: GameState, viewer: number, actions: Action[]):
     })
     .join('\n');
 }
+
+/** Узкий экран (телефон): панель игроков выдвижная, шапка свёрнута в меню. Как в App.module.css. */
+const NARROW = '(max-width: 899px)';
+export const isNarrow = () => window.matchMedia(NARROW).matches;

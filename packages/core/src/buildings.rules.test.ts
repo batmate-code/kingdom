@@ -50,10 +50,10 @@ const at = (location: Extract<Position, { kind: 'slot' }>['location'], slot: 1 |
   ({ kind: 'slot', location, slot }) as const;
 
 describe('Право стройки Канцелярии', () => {
-  it('Второй слот (п. 126, п. 134): 2 компромата → право стройки в любом регионе на любом свободном участке', () => {
-    let s = place(start({ gold: 3, compromat: 2 }), 'chancery', 2);
+  it('Второй слот (п. 161): 1 руда → право стройки в любом регионе на любом свободном участке', () => {
+    let s = place(start({ gold: 3, ore: 1 }), 'chancery', 2);
     s = choose(s, { kind: 'buildRight' });
-    expect(res(s, 0)).toMatchObject({ gold: 2, compromat: 0 }); // 3 − вход 1
+    expect(res(s, 0)).toMatchObject({ gold: 2, ore: 0 }); // 3 − вход 1
     expect(s.pending).toEqual({ kind: 'build', player: 0, source: { kind: 'chancery' } });
     const choices = buildChoices(s);
     // После входа (1) золота 2: только Склеп — на одиночных участках Леса и Долины (3 + 3)
@@ -71,7 +71,7 @@ describe('Право стройки Канцелярии', () => {
   });
 
   it('От права можно отказаться', () => {
-    let s = place(start({ gold: 8, compromat: 2 }), 'chancery', 2);
+    let s = place(start({ gold: 8, ore: 1 }), 'chancery', 2);
     s = choose(s, { kind: 'buildRight' });
     s = act(s, { type: 'build', choice: null });
     expect(s.buildings).toEqual([]);
@@ -79,14 +79,14 @@ describe('Право стройки Канцелярии', () => {
   });
 
   it('OQ-29 (автор): право стройки не предлагается, если строить не на что; с переключателем — сгорает', () => {
-    const s = place(start({ gold: 1, compromat: 2 }), 'chancery', 2);
+    const s = place(start({ gold: 1, ore: 1 }), 'chancery', 2);
     expect(getLegalActions(s)).not.toContainEqual({
       type: 'locationAction',
       choice: { kind: 'buildRight' },
     });
     let t = setResources(turnTo(newGame({ rules: { buildRightWithoutOptions: true } }), 0), 0, {
       gold: 1,
-      compromat: 2,
+      ore: 1,
     });
     const log: GameEvent[] = [];
     t = act(
@@ -97,16 +97,16 @@ describe('Право стройки Канцелярии', () => {
     expect(t.pending?.kind).toBe('placement');
     // п. 134: сгоревшее право видно в журнале
     expect(log).toContainEqual({ type: 'buildSkipped', player: 0, source: 'chancery' });
-    expect(res(t, 0).compromat).toBe(0);
+    expect(res(t, 0).ore).toBe(0);
   });
 });
 
 describe('Участки и ограничения', () => {
   it('Двойной участок: доплата +2 золота в Лесу и Долине, в Городе бесплатно (автор 23.11)', () => {
-    let s = place(start({ gold: 22, ore: 5, compromat: 2 }), 'chancery', 2);
+    let s = place(start({ gold: 22, ore: 5 }), 'chancery', 2);
     s = choose(s, { kind: 'buildRight' });
     s = build(s, { building: 'crypt', region: 'forest', plot: 'forest-mine-lair' });
-    expect(res(s, 0)).toMatchObject({ gold: 22 - 1 - 2 - 2, ore: 5 });
+    expect(res(s, 0)).toMatchObject({ gold: 22 - 1 - 2 - 2, ore: 5 - 1 });
     s = withChanceryRight(turnTo(s, 0));
     const before = res(s, 0);
     s = build(s, { building: 'crypt', region: 'city', plot: 'city-underground-chancery' });
@@ -114,7 +114,7 @@ describe('Участки и ограничения', () => {
   });
 
   it('Занятый участок не предлагается', () => {
-    let s = withBuilding(start({ gold: 12, compromat: 2 }), 'abbey', 1, 'forest', 'forest-mine');
+    let s = withBuilding(start({ gold: 12, ore: 1 }), 'abbey', 1, 'forest', 'forest-mine');
     s = choose(place(s, 'chancery', 2), { kind: 'buildRight' });
     expect(buildChoices(s).some((c) => c.plot === 'forest-mine')).toBe(false);
   });

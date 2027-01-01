@@ -477,7 +477,7 @@ describe('Общие правила эффектов', () => {
   });
 
   it('Таверна: новый персонаж в этом размещении не срабатывает', () => {
-    let s = give(start(), 'p0w0', 'storekeeper');
+    let s = give(start({ ore: 1 }), 'p0w0', 'storekeeper');
     s = edit(s, (d) => {
       const i = d.deck.indexOf('bloodsucker');
       d.deck.splice(i, 1);

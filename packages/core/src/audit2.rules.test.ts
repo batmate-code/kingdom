@@ -263,7 +263,7 @@ describe('Таверна, первый слот (Локации)', () => {
       d.deck = d.deck.filter((c) => c !== 'bloodsucker' && c !== 'troublemaker');
       d.offer = { characters: ['bloodsucker', 'troublemaker'], professions: ['spy', 'guard'] };
     });
-    s = setResources(s, 0, { blood: 5 });
+    s = setResources(s, 0, { blood: 5, ore: 1 });
     s = turnTo(s, 0);
     s = place(s, 'tavern', 1, { workerId: 'p0w0' });
     s = choose(s, { kind: 'tavernSwap', character: 'bloodsucker', profession: 'spy' });
@@ -283,6 +283,7 @@ describe('Таверна, первый слот (Локации)', () => {
       });
     }
     const pl = s.pending?.kind === 'placement' ? s.pending.player : -1;
+    s = setResources(s, pl, { ore: 1 });
     s = place(s, 'tavern', 1, { workerId: `p${pl}w0` });
     const choices = getLegalActions(s).filter((a) => a.type === 'locationAction');
     expect(choices).toHaveLength(3 * 3 + 1);

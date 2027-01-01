@@ -36,6 +36,18 @@
   color: #cfc4b3;
 }
 
+/* Сетка деталей и апгрейды рядом; на телефоне — друг под другом. */
+.parts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 22px;
+}
+
+.parts > ul {
+  flex: 1 1 240px;
+}
+
 .options {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
@@ -88,7 +100,7 @@
   margin-top: auto;
   font-size: 13px;
   line-height: 1.3;
-  color: #8fe0a0;
+  color: #f0cf7c;
 }
 
 .options:has(.tokenOption) {

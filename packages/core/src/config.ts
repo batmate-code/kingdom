@@ -228,11 +228,12 @@ export const ARSENAL_RULES: Partial<RuleToggles> = {
   fortifyTokens: 'match',
 };
 
-/** Новые правила одной кнопкой: фракции и стройка из деталей, колода со стажем, «Залог» (до 3 игроков). */
+/** Новые правила одной кнопкой: фракции, колода со стажем, «Залог», выкуп жетонов боя (до 3 игроков). */
 export const NEW_RULES: Partial<RuleToggles> = {
   factions: true,
   seniorityDeck: true,
   pledge: true,
+  tokenRefresh: 'buy', // п. 163: сыгранные жетоны боя выкупают за золото в конце раунда
 };
 
 /**

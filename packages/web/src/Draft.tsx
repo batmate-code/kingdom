@@ -68,6 +68,7 @@ export function Draft({
         key={`${id}${i}`}
         type="button"
         className={`${styles.card} ${action ? styles.pickable : ''} ${takenBy !== null ? styles.taken : ''}`}
+        data-tour={`card:${id}`}
         disabled={!action}
         onClick={() => action && onPick(action)}
         title={`${c.name}: ${characterText(id)} (содержание ${c.upkeep})${takenBy !== null ? ` — взял ${playerName(takenBy)}` : ''}`}
@@ -85,6 +86,7 @@ export function Draft({
         type="button"
         className={`${styles.card} ${styles.profCard} ${action ? styles.pickable : ''} ${takenBy !== null ? styles.taken : ''}`}
         style={profStyle(id)}
+        data-tour={`card:${id}`}
         disabled={!action}
         onClick={() => action && onPick(action)}
         title={`${PROFESSIONS[id].name}: ${PROFESSIONS[id].text}${takenBy !== null ? ` — взял ${playerName(takenBy)}` : ''}`}
@@ -116,7 +118,9 @@ export function Draft({
       </div>
       <div className={styles.row}>
         <div className={styles.group}>{characterCards}</div>
-        <div className={styles.group}>{professionCards}</div>
+        <div className={styles.group} data-tour="professions">
+          {professionCards}
+        </div>
       </div>
     </div>
   );

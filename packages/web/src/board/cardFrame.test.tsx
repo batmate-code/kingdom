@@ -1,22 +1,20 @@
-import { BUILDING_ORDER, LOCATIONS, PLOTS, REGION_ORDER, type LocationId } from '@vampire/data';
+import { LOCATIONS, PLOTS, PROSPERITY, REGION_ORDER, type LocationId } from '@vampire/data';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { FRAME_VARS, PLAYER_FRAMES } from '../panelFrame';
 import { PLAYER_COLORS } from '../players';
 import { CardFrame, Socket, TrackFrame } from './cardFrame';
-import { BuildingArt, PlotGround } from './plotArt';
+import { PlotGround } from './plotArt';
 import { PrestigePennant, PrestigeScroll } from './prestigeScroll';
 import { RulerPlate, RulerSeat } from './rulerSeat';
+import { SCROLL_LIFT, TrackSources } from './trackSources';
 
 describe('Рисунки поля', () => {
-  it('каждый участок и каждое здание рисуются без битых координат', () => {
+  it('каждый участок рисуется без битых координат', () => {
     const html = renderToStaticMarkup(
       <svg>
         {PLOTS.map((plot) => (
           <PlotGround key={plot.id} id={plot.id} region={plot.region} cx={0} cy={0} owner="#0ff" />
-        ))}
-        {BUILDING_ORDER.map((type) => (
-          <BuildingArt key={type} type={type} cx={0} cy={0} />
         ))}
       </svg>,
     );
@@ -29,11 +27,13 @@ describe('Рисунки поля', () => {
       const html = renderToStaticMarkup(
         <svg>
           <CardFrame id={id} x={0} y={0} />
+          <CardFrame id={id} x={0} y={0} title="Вывеска" />
           <Socket id={id} slot={0} cx={0} cy={0} colors={[]} />
           <Socket id={id} slot={1} cx={0} cy={0} colors={['#f00', '#0f0']} />
         </svg>,
       );
       expect(html).toContain('#f00');
+      expect(html.match(/Вывеска<\/text>/g)).toHaveLength(1);
       expect(html).not.toMatch(/NaN|undefined|Infinity/);
     }
   });
@@ -45,6 +45,24 @@ describe('Рисунки поля', () => {
     expect(plain).not.toMatch(/NaN|undefined/);
     expect(crowned).not.toMatch(/NaN|undefined/);
     expect(plain).not.toBe(crowned);
+  });
+
+  it('на треке показано, что его поднимает: здание и вытеснение', () => {
+    const draw = (open: boolean) =>
+      renderToStaticMarkup(
+        <svg>
+          <TrackSources x={0} y={0} open={open} onToggle={() => undefined} />
+        </svg>,
+      );
+    const html = draw(true);
+    expect(html).toContain('translateY(0px)');
+    expect(draw(false)).toContain(`translateY(-${SCROLL_LIFT}px)`);
+    expect(html).toContain('здание</text>');
+    expect(html).toContain('вытеснение</text>');
+    expect(html).toContain('Правитель</text>'); // п. 165
+    expect(html).toContain(`+${PROSPERITY.perBuilding} за каждое достроенное здание`);
+    expect(html).toContain(`+${PROSPERITY.perDisplacement} за каждое вытеснение`);
+    expect(html).not.toMatch(/NaN|undefined|Infinity/);
   });
 
   it('рамки треков и табличка Правителя рисуются без битых координат', () => {

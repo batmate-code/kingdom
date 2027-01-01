@@ -136,13 +136,14 @@ describe('Жетоны боя (Бой, порядок для каждого ре
     expect(combatIn(log, 'forest')?.winner).toBeNull();
   });
 
-  it('Ничья: побеждает тот, кто был слабее до вскрытия жетонов (п. 115)', () => {
+  it('Ничья за 1-е место: первого нет, оба получают награду за 2-е, даже если до жетонов один был слабее (п. 164)', () => {
     const s = moveWorker(duel(), 'p0w1', at('lair'));
     const log: GameEvent[] = [];
-    // 2 против 1; Натиск гаснет, Щит получает +1: 2 против 2 — побеждает p1, он был слабее.
+    // 2 против 1; Натиск гаснет, Щит получает +1: 2 против 2.
     fight(s, { tokens: { '0:forest': 'thrust', '1:forest': 'shield' } }, log);
     expect(combatIn(log, 'forest')?.strengths.map((x) => x.strength)).toEqual([2, 2]);
-    expect(combatIn(log, 'forest')?.winner).toBe(1);
+    expect(combatIn(log, 'forest')?.winner).toBeNull();
+    expect([...(combatIn(log, 'forest')?.second ?? [])].sort()).toEqual([0, 1]);
   });
 
   it('Щит без добычи: силы не даёт, уходит в сброс (п. 116)', () => {

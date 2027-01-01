@@ -22,7 +22,6 @@ import {
   BUILDING_PARTS,
   PARTS_BUILDING_PRESTIGE,
   CHARACTERS,
-  COMBAT_TOKENS,
   DECREES,
   FACTIONS,
   PROFESSION_ORDER,
@@ -34,14 +33,15 @@ import {
 import { PLAYER_COLORS } from './players';
 import { profStyle } from './colors';
 import { Icon, RichText } from './Icon';
-import { hiddenMark, locName, regionName, seatLabel } from './labels';
+import { locName, regionName, rulerPower, seatLabel } from './labels';
 import { useState, type CSSProperties } from 'react';
 import { BuildingBadge } from './BuildingBadge';
 import { backUrl, decreeArtUrl, factionArtUrl } from './cards';
 import { useHoveredWorker } from './hover';
 import { CharacterCard } from './CharacterCard';
 import { FactionPanel, PartTile } from './FactionPanel';
-import { TOKEN_IMG, TOKENS_SHOWN, tokenName } from './CombatModal';
+import { TOKEN_IMG, TOKENS_SHOWN, tokenName, tokenText } from './CombatModal';
+import { PerkMark, tokenPerk } from './TokenPerk';
 import { PLAYER_FRAMES, RULER_FRAME } from './panelFrame';
 import styles from './SidePanel.module.css';
 
@@ -160,7 +160,7 @@ function Planshet({
   const p = obs.players[player];
   return (
     <div className={styles.planshet}>
-      <div className={p?.faction && styles.top}>
+      <div className={p?.faction && styles.top} data-tour="recipes">
         {p?.faction && (
           <div className={styles.faction}>
             <img src={factionArtUrl(p.faction.id, 'face')} alt="" />
@@ -212,7 +212,7 @@ function Planshet({
           })}
         </div>
       </div>
-      <div className={styles.cards}>
+      <div className={styles.cards} data-tour="workers">
         {own.map((w, i) => {
           const back = backUrl();
           return (
@@ -325,7 +325,7 @@ function PlayerCard({
         </span>
       </header>
 
-      <div className={styles.resources}>
+      <div className={styles.resources} data-tour="resources">
         {(['gold', 'blood', 'ore', 'compromat'] as const).map((r) => (
           <span key={r} className={styles.res}>
             <b>{p.resources[r]}</b> <Icon name={r} size={18} />
@@ -336,19 +336,21 @@ function PlayerCard({
       <Planshet obs={obs} player={player} pick={pick} />
       {p.faction && <FactionPanel faction={p.faction} />}
 
-      <div className={styles.tokens}>
+      <div className={styles.tokens} data-tour="tokens">
         {/* Жетоны боя: в руке — ярко, потраченные (в сбросе) — тускло и зачёркнуто. */}
         {TOKENS_SHOWN.flatMap((t) => {
           const hand = freeHand(obs, player);
           const { discard } = p.combatTokens;
+          const perk = tokenPerk(t, p.faction?.id, obs.config.factionSettings);
           const chip = (n: number, spent: boolean) => (
             <span
               key={`${t}-${spent}`}
               className={`${styles.tokenChip} ${spent ? styles.spent : ''}`}
-              title={`${tokenName(t)}${spent ? ' — потрачен' : ''}: ${COMBAT_TOKENS[t].sharesWith ? 'Отступление или Подкрепление на выбор при выкладке' : COMBAT_TOKENS[t].text}`}
+              title={`${tokenName(t)}${spent ? ' — потрачен' : ''}: ${tokenText(t)}${perk ? `\nОсобенность фракции: ${perk}` : ''}`}
             >
               <img src={TOKEN_IMG[t]} alt="" />
               {tokenName(t)}
+              {p.faction && perk && <PerkMark faction={p.faction.id} />}
               {n > 1 ? ` ×${n}` : ''}
             </span>
           );
@@ -407,14 +409,13 @@ function RulerStrip({ obs }: { obs: Observation }) {
         <b>
           ♜ Правитель {ruler.vp}/{RULER.vpTarget}
         </b>
-        <span title="Сила Правителя в бою каждого региона в этом раунде; «+?» — закрытый жетон, вскроется в бою">
+        <span title="Сила Правителя в бою каждого региона в этом раунде: наименьшая и наибольшая, пока закрытые жетоны не вскрыты">
           {REGION_ORDER.filter((r) => rulerFightsIn(obs, r)).map((r) => (
             <span
               key={r}
               className={`${styles.rulerForce} ${ruler.presence === r ? styles.rulerHere : ''}`}
             >
-              {regionName(r)} {ruler.strength[r]}
-              {hiddenMark(ruler.hidden?.[r])}
+              {regionName(r)} {rulerPower(obs, r)}
             </span>
           ))}
         </span>
@@ -465,7 +466,7 @@ export function PlayersPanel({
   return (
     <div className={styles.panel}>
       <RulerStrip obs={obs} />
-      <div className={styles.tabs} role="tablist">
+      <div className={styles.tabs} role="tablist" data-tour="tabs">
         {obs.players.map((_, i) => {
           const color = PLAYER_COLORS[i];
           const turn = state.pending?.player === i;

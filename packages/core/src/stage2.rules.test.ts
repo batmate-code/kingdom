@@ -12,6 +12,7 @@ import {
   newGame,
   place,
   res,
+  setResources,
   setWorker,
   turnTo,
 } from './testing';
@@ -27,7 +28,10 @@ function withTavernPool(s: GameState): GameState {
 describe('Таверна, первый слот', () => {
   const start = () =>
     withTavernPool(
-      setWorker(turnTo(newGame(), 0), 'p0w0', { profession: 'aristocrat', character: 'officer' }),
+      setWorker(setResources(turnTo(newGame(), 0), 0, { ore: 1 }), 'p0w0', {
+        profession: 'aristocrat',
+        character: 'officer',
+      }),
     );
 
   it('Предлагает любую пару из оставшихся после драфта (2 × 2) или пропуск', () => {
@@ -51,19 +55,27 @@ describe('Таверна, первый слот', () => {
     expect(res(s, 0)).toEqual({
       gold: was.gold + (severance.gold ?? 0),
       blood: was.blood + (severance.blood ?? 0),
-      ore: was.ore + (severance.ore ?? 0),
+      ore: was.ore - 1 + (severance.ore ?? 0), // п. 169: 1 руда за замену
       compromat: was.compromat,
     });
   });
 
-  it('Рабочий без улучшения бесплатно берёт пару из пула (ответ автора, 22.11)', () => {
-    let s = place(withTavernPool(turnTo(newGame(), 0)), 'tavern', 1, { workerId: 'p0w0' });
+  it('Рабочий без улучшения берёт пару из пула за ту же 1 руду (22.11, п. 169)', () => {
+    const before = withTavernPool(setResources(turnTo(newGame(), 0), 0, { ore: 1 }));
+    let s = place(before, 'tavern', 1, { workerId: 'p0w0' });
     expect(locationOptions(s)).toHaveLength(2 * 2 + 1);
     s = choose(s, { kind: 'tavernSwap', character: 'diplomat', profession: 'spy' });
     const w = s.workers.find((x) => x.id === 'p0w0');
     expect(w).toMatchObject({ character: 'diplomat', profession: 'spy' });
     // Пара ушла из пула, взамен ничего не вернулось.
     expect(s.offer).toEqual({ characters: ['oreMiner'], professions: ['guard'] });
+    expect(res(s, 0).ore).toBe(0);
+  });
+
+  it('Без руды встать можно, но пары не будет (п. 169)', () => {
+    const s = place(setResources(start(), 0, { ore: 0 }), 'tavern', 1, { workerId: 'p0w0' });
+    expect(s.pending).toEqual({ kind: 'placement', player: 1 });
+    expect(s.workers.find((w) => w.id === 'p0w0')?.character).toBe('officer');
   });
 
   it('Пустой пул — заменить не на что', () => {

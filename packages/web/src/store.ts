@@ -17,6 +17,14 @@ import {
 import type { FactionSettings, RegionId } from '@vampire/data';
 import { create } from 'zustand';
 import { eventText } from './labels';
+import {
+  beginLesson,
+  dealSeed,
+  rivalMove,
+  type Lesson,
+  type LessonProgress,
+} from './tutorial/lesson';
+import { findLesson } from './tutorial/lessons';
 import { inviteFrom } from './online/invite';
 import type { UndoVote } from './online/protocol';
 import { newKey } from './online/keys';
@@ -151,6 +159,8 @@ interface Snapshot {
   log: LogLine[];
   combatReports: CombatReport[];
   revealed: Partial<Record<RegionId, CombatPlay[]>>;
+  /** Место в уроке: отмена хода возвращает и реплику. */
+  lesson?: LessonProgress | null;
   /** Чей был ход: отмена откатывает до последнего хода человека. */
   byHuman: boolean;
   /** Кресло, которое ходило (онлайн: какой ход отменяет просьба игрока). */
@@ -165,10 +175,13 @@ export function undoIndex(history: readonly Snapshot[], seat: number): number {
   for (let i = history.length - 1; i >= 0; i--) {
     const actor = history[i]!.actor;
     if (actor === undefined || actor === null) return -1;
-    if (actor === seat) return i;
+    if (actor === seat && !isPartCell(history[i]!)) return i;
   }
   return -1;
 }
+
+/** Деталь и её клетка — один клик (автор 01.01): отмена возвращает сразу к выбору детали. */
+const isPartCell = (snap: Snapshot) => snap.state.pending?.kind === 'takePart';
 
 export type { UndoVote } from './online/protocol';
 
@@ -205,6 +218,10 @@ interface GameStore {
   /** Растёт с каждым ходом; события этого хода — для рассылки гостям (online/connect.ts). */
   version: number;
   lastEvents: GameEvent[];
+  /** Идёт урок (null — обычная партия). */
+  lesson: LessonProgress | null;
+  startLesson(lesson: Lesson): void;
+  setLesson(lesson: LessonProgress | null): void;
   /** Онлайн, хост: комната (null — партия только за этим компьютером). */
   hostRoom: HostRoom | null;
   /** Онлайн, гость: своё кресло (null — не гость). state у гостя — determinize снимка. */
@@ -291,12 +308,22 @@ export const useGame = create<GameStore>((set, get) => ({
   feed: null,
   version: 0,
   lastEvents: [],
+  lesson: null,
   hostRoom: null,
   guest: null,
   sendAction: null,
   sendUndo: null,
   sendUndoVote: null,
   undoVote: null,
+
+  startLesson(lesson) {
+    get().start([...lesson.seats], dealSeed(lesson), lesson.rules);
+    set({ lesson: beginLesson(lesson.id) });
+  },
+
+  setLesson(lesson) {
+    set({ lesson });
+  },
 
   start(seats, seed, rules = {}, names = [], factionSettings = {}) {
     // Журнал начала партии уже с именами.
@@ -321,6 +348,7 @@ export const useGame = create<GameStore>((set, get) => ({
       revealed: {},
       version: get().version + 1,
       lastEvents: events,
+      lesson: null,
       hostRoom: invites.length > 0 ? { room: newKey(), invites } : null,
       guest: null,
       sendAction: null,
@@ -348,7 +376,7 @@ export const useGame = create<GameStore>((set, get) => ({
   },
 
   act(action, byHuman = true) {
-    const { state, log, history, combatReports, revealed, sendAction } = get();
+    const { state, log, history, combatReports, revealed, lesson, sendAction } = get();
     if (!state) return;
     // Гость: ход уходит хосту, партия обновится его снимком.
     if (sendAction) {
@@ -372,7 +400,7 @@ export const useGame = create<GameStore>((set, get) => ({
         ...collectCombat(combatReports, revealed, state.round, r.events),
         history: [
           ...history,
-          { state, log, byHuman, combatReports, revealed, actor: actor ?? null },
+          { state, log, byHuman, combatReports, revealed, lesson, actor: actor ?? null },
         ].slice(-MAX_HISTORY),
         version: get().version + 1,
         lastEvents: r.events,
@@ -393,6 +421,15 @@ export const useGame = create<GameStore>((set, get) => ({
     if (thinkingFor === state) return true;
     const observation = getObservation(state, player);
     const legal = getLegalActions(state);
+    // Урок: соперники ходят по его сценарию, пока он не кончился.
+    const { lesson } = get();
+    const course = findLesson(lesson?.id);
+    const scripted = course && lesson ? rivalMove(course, lesson, player, legal) : null;
+    if (scripted) {
+      get().act(scripted.action, false);
+      set({ lesson: scripted.at });
+      return true;
+    }
     // Браузер: бот думает в фоновом потоке, страница не замирает (поле двигается и зумится).
     const remote = chooseInWorker(seatBot.seat, seatBot.seed, observation, legal);
     if (remote) {
@@ -482,12 +519,13 @@ export const useGame = create<GameStore>((set, get) => ({
     const history = [...get().history];
     while (history.length > 0) {
       const snap = history.pop()!;
-      if (snap.byHuman) {
+      if (snap.byHuman && !isPartCell(snap)) {
         set({
           state: snap.state,
           log: snap.log,
           combatReports: snap.combatReports,
           revealed: snap.revealed,
+          lesson: snap.lesson ?? null,
           history,
           error: null,
         });
@@ -505,6 +543,7 @@ export const useGame = create<GameStore>((set, get) => ({
       log: snap.log,
       combatReports: snap.combatReports,
       revealed: snap.revealed,
+      lesson: snap.lesson ?? null,
       history,
       error: null,
     });
@@ -530,6 +569,7 @@ export const useGame = create<GameStore>((set, get) => ({
       combatReports: [],
       revealed: {},
       lastEvents: [],
+      lesson: null,
       hostRoom: null,
       guest: null,
       sendAction: null,
@@ -568,7 +608,7 @@ try {
     const saved = JSON.parse(raw) as Pick<
       GameStore,
       'state' | 'seats' | 'log' | 'history' | 'combatReports' | 'revealed' | 'hostRoom'
-    > & { saveVersion?: number; version?: number };
+    > & { saveVersion?: number; version?: number; lesson?: LessonProgress | null };
     // Сохранение подходит, если формат той же версии и партия цела по инвариантам ядра (правила
     // могли поменяться с тех пор, как её сохранили).
     const compatible =
@@ -587,6 +627,7 @@ try {
       useGame.setState({
         ...saved,
         hostRoom: saved.hostRoom ?? null,
+        lesson: saved.lesson ?? null,
         // Номер версии продолжается после перезагрузки: по нему хост нумерует снимки для гостей,
         // а гость отбрасывает снимки с меньшим номером.
         version: typeof saved.version === 'number' ? saved.version : 0,
@@ -609,7 +650,7 @@ useGame.subscribe((s) => {
       localStorage.removeItem(SAVE_KEY);
       return;
     }
-    const { state, seats, log, combatReports, revealed, hostRoom, version } = s;
+    const { state, seats, log, combatReports, revealed, lesson, hostRoom, version } = s;
     const history = s.history.slice(-SAVE_HISTORY);
     localStorage.setItem(
       SAVE_KEY,
@@ -621,6 +662,7 @@ useGame.subscribe((s) => {
         history,
         combatReports,
         revealed,
+        lesson,
         hostRoom: hostRoom ?? null,
         version,
       }),

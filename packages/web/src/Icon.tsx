@@ -61,8 +61,14 @@ const WORDS: [RegExp, IconName][] = [
 /** Метка фразы «жетон силы» внутри RichText (символ, которого нет в текстах). */
 const TOKEN_MARK = '\u0001';
 
-/** Текст с иконками вместо названий ресурсов («+3 зол» → «+3 [золото]»). */
-export function RichText({ text }: { text: string }): ReactNode {
+const fullName = (name: IconName) =>
+  name === 'vp' ? 'победные очки' : ICONS[name].title.toLowerCase();
+
+/**
+ * Текст с иконками вместо названий ресурсов («+3 зол» → «+3 [золото]»). `named` — для новичка: у первого
+ * в тексте значка каждого вида в скобках стоит название (автор 01.01).
+ */
+export function RichText({ text, named = false }: { text: string; named?: boolean }): ReactNode {
   // Делим на слова кириллицы и остальное, чтобы не задеть части слов («круг», «Город»).
   // «Жетон силы» — два слова, один значок (автор 23.11): заменяем фразу меткой до разбиения.
   const marked = text.replace(/жетон(?:а|ов)? силы/gi, TOKEN_MARK);
@@ -70,19 +76,24 @@ export function RichText({ text }: { text: string }): ReactNode {
   const iconOf = (part: string): IconName | null =>
     part === TOKEN_MARK ? 'strengthToken' : (WORDS.find(([re]) => re.test(part))?.[1] ?? null);
   const out: ReactNode[] = [];
+  const told = new Set<IconName>();
   parts.forEach((part, i) => {
     if (!iconOf(part)) {
       // Число перед значком («получить 3 [зол]») не отрывается от него переносом строки.
-      if (parts[i + 1] !== undefined && iconOf(parts[i + 1]!)) {
+      const name = iconOf(parts[i + 1] ?? '');
+      if (name) {
         const tail = /\S*\s?$/.exec(part)?.[0] ?? '';
         if (part.length > tail.length)
           out.push(<Fragment key={i}>{part.slice(0, part.length - tail.length)}</Fragment>);
         out.push(
           <span key={`${i}+`} className={styles.nowrap}>
             {tail}
-            <Icon name={iconOf(parts[i + 1]!)!} />
+            <Icon name={name} />
           </span>,
         );
+        if (named && !told.has(name))
+          out.push(<Fragment key={`${i}n`}> ({fullName(name)})</Fragment>);
+        told.add(name);
         return;
       }
       out.push(<Fragment key={i}>{part}</Fragment>);

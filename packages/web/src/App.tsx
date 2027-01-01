@@ -4,6 +4,7 @@ import {
   type Action,
   type PlayerScore,
   type RuleToggles,
+  upgradeOwner,
 } from '@vampire/core';
 import {
   FACTION_DEFAULTS,
@@ -30,13 +31,24 @@ import { RearmModal } from './RearmModal';
 import { DraftModal } from './DraftModal';
 import { FactionModal, RoundModal } from './RoundModal';
 import { GameOverModal } from './GameOverModal';
-import { factionIntro, screenView, targetHint } from './view';
+import { factionIntro, screenView, targetHint, isNarrow } from './view';
 import { TurnToast } from './TurnToast';
 import { PlayersPanel } from './SidePanel';
 import { playerName } from './labels';
 import { useGame, type HostRoom, type Seat } from './store';
 import { inviteUrl, joinAsGuest, useOnline } from './online/connect';
 import { inviteFrom } from './online/invite';
+import { Coach } from './tutorial/Coach';
+import {
+  advance,
+  allows,
+  marks,
+  momentOf,
+  overBoard,
+  seek,
+  type LessonWindow,
+} from './tutorial/lesson';
+import { findLesson, LESSONS } from './tutorial/lessons';
 
 const SALE_RESOURCES = [
   { id: 'gold', name: 'золото' },
@@ -57,6 +69,7 @@ const BOT_OPTIONS = Object.keys(SEAT_NAME);
 
 function Setup() {
   const start = useGame((s) => s.start);
+  const startLesson = useGame((s) => s.startLesson);
   const [seats, setSeats] = useState<Seat[]>(['human', 'heuristic', 'heuristic']);
   // Имена игроков (автор 30.11): пустое поле — «Игрок N».
   const [names, setNames] = useState<string[]>([]);
@@ -70,6 +83,14 @@ function Setup() {
     <section className={styles.setup}>
       <div className={styles.kicker}>Новая партия</div>
       <h1>Bloodministration</h1>
+
+      <div className={styles.sectionHead}>Обучение</div>
+      {LESSONS.map((l) => (
+        <button key={l.id} className={styles.lesson} onClick={() => startLesson(l)}>
+          <b>{l.name}</b>
+          <span>{l.about}</span>
+        </button>
+      ))}
 
       <div className={styles.sectionHead}>
         <span>Игроки</span>
@@ -201,10 +222,6 @@ function Setup() {
   );
 }
 
-/** Узкий экран (телефон): панель игроков выдвижная, шапка свёрнута в меню. Как в App.module.css. */
-const NARROW = '(max-width: 899px)';
-const isNarrow = () => window.matchMedia(NARROW).matches;
-
 function Game() {
   const {
     state,
@@ -221,7 +238,12 @@ function Game() {
     hostRoom,
     guest,
     undoVote,
+    lesson,
+    setLesson,
   } = useGame();
+  const course = findLesson(lesson?.id);
+  // Растёт, когда ученик пробует не тот ход: реплика урока встряхивается.
+  const [nudge, setNudge] = useState(0);
   // Компонент подписан на весь store — кнопка пересчитывается после каждого хода. У гостя
   // своей истории нет: можно ли просить отмену, говорит снимок хоста.
   const canUndo = undoable();
@@ -262,6 +284,15 @@ function Game() {
     setSelected(null);
   }, [state]);
 
+  // Стройка одним кликом: деталь уже положена — взять её с выбранной клетки. У гостя ответ хоста
+  // приходит позже, поэтому клетка ждёт своего решения.
+  const [wantedCell, setWantedCell] = useState<number | null>(null);
+  useEffect(() => {
+    if (wantedCell === null || pending?.kind === 'build') return;
+    setWantedCell(null);
+    if (pending?.kind === 'takePart') act({ type: 'takePart', cell: wantedCell });
+  }, [wantedCell, pending, act]);
+
   // Ctrl+Z — отменить ход; Esc — отменить выбор.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -279,13 +310,30 @@ function Game() {
   }, [undo]);
 
   const motionBusy = useMotionBusy();
+  // Соперники ждут и пока ученик читает реплику урока.
+  const reading =
+    course && lesson && state && botTurn
+      ? seek(course, lesson, momentOf(state, null, false, null), { state, legal: [] }) !== null
+      : false;
   useEffect(() => {
     // Боты ждут, пока открыты окна и пока игроки решают, отменять ли ход.
     // …и пока фишка едет по полю и стоит полсекунды на месте (автор 24.11).
-    if (!botTurn || paused || roundOpen || combatResult || undoVote || motionBusy) return;
+    if (!botTurn || paused || roundOpen || combatResult || undoVote || motionBusy || reading)
+      return;
     const t = setTimeout(() => botStep(), delay);
     return () => clearTimeout(t);
-  }, [state, botTurn, paused, roundOpen, combatResult, undoVote, motionBusy, delay, botStep]);
+  }, [
+    state,
+    botTurn,
+    paused,
+    roundOpen,
+    combatResult,
+    undoVote,
+    motionBusy,
+    reading,
+    delay,
+    botStep,
+  ]);
 
   // Тело в фигурных скобках: в новых Chrome scrollIntoView возвращает Promise, а эффект может
   // вернуть только функцию очистки.
@@ -302,6 +350,47 @@ function Game() {
     guest ? { viewer: guest.seat, legal: guest.legal } : null,
   );
   const intro = introShown.includes(viewer) ? undefined : factionIntro(state, viewer);
+  // Урок: реплика для этого момента; ход, которого она не просит, не делается.
+  const openWindow: LessonWindow | null = intro
+    ? 'faction'
+    : combatResult
+      ? 'fight'
+      : roundOpen
+        ? 'round'
+        : state.phase === 'gameOver' && !gameOverClosed
+          ? 'end'
+          : null;
+  const moment = momentOf(state, openWindow, !botTurn, combatResult?.region ?? null);
+  const lessonView = { state, legal: openWindow ? [] : legal };
+  const line = course && lesson ? seek(course, lesson, moment, lessonView) : null;
+  const allowed = (a: Action) => !line || allows(line.step, a, lessonView);
+  const boardOnly = line !== null && overBoard(line.step, lessonView);
+  const nextLine = () => {
+    if (!course || !line) return;
+    const after = advance(course, line.at);
+    setLesson(after);
+    // Последняя реплика об открытом окне закрывает и его.
+    if (after && seek(course, after, moment, lessonView)) return;
+    if (intro) setIntroShown([...introShown, viewer]);
+    else if (combatResult) setCombatSeen(combatResult.id);
+    else if (roundOpen) setRoundShown(state.round);
+  };
+  const play = (a: Action): boolean => {
+    if (!allowed(a)) {
+      setNudge(nudge + 1);
+      return false;
+    }
+    act(a);
+    nextLine();
+    return true;
+  };
+  const only = (cells: Record<string, Action[]>) =>
+    Object.fromEntries(
+      Object.entries(cells).flatMap(([k, list]) => {
+        const left = list.filter(allowed);
+        return left.length > 0 ? [[k, left]] : [];
+      }),
+    );
   const hasTargets = Object.keys(slots).length + Object.keys(plots).length > 0;
   const myScore = getScores(state).find((sc) => sc.player === viewer);
   // Окно выбора: варианты одной цели на поле или решение без целей на поле, если вариантов ≥ 2.
@@ -319,16 +408,18 @@ function Game() {
     pending.kind !== 'combatToken' &&
     // Выкуп жетонов — в окне арсенала.
     pending.kind !== 'rearm' &&
+    !(pending.kind === 'takePart' && wantedCell !== null) &&
     barLegal.length >= 2
       ? barLegal
       : null);
   const targets: BoardTargets | undefined = hasTargets
     ? {
-        slots,
-        plots,
+        slots: only(slots),
+        plots: only(plots),
         hint: (actions) => targetHint(state, viewer, actions),
         onPick: (actions) => {
-          if (actions.length === 1) act(actions[0]!);
+          // Деталь выбирают на сетке, даже если подходит только одна.
+          if (actions.length === 1 && actions[0]?.type !== 'part') play(actions[0]!);
           else setFocus(actions);
         },
       }
@@ -409,7 +500,19 @@ function Game() {
         </button>
         <UndoVoteModal />
         <ResourceToasts />
-        <BoardSvg obs={obs} landscape targets={targets} lastMove={lastMove} strengths={strengths} />
+        <BoardSvg
+          obs={obs}
+          landscape
+          targets={targets}
+          lastMove={lastMove}
+          strengths={strengths}
+          openScroll={line?.step.openScroll}
+          focus={
+            line && isNarrow()
+              ? marks(line.step, lessonView).find((m) => !m.startsWith('['))
+              : undefined
+          }
+        />
         <TurnToast
           player={pending?.player ?? null}
           phase={state.phase}
@@ -422,6 +525,8 @@ function Game() {
               (r) => r.round === combatResult.round && r.id < combatResult.id,
             )}
             viewer={viewer}
+            veto={upgradeOwner(state, 'veto')}
+            factions={state.players.map((p) => p.faction?.id)}
             rules={state.config.rules}
             onClose={() => setCombatSeen(combatResult.id)}
           />
@@ -457,24 +562,27 @@ function Game() {
             onClose={() => setRoundShown(state.round)}
           />
         )}
-        {!roundOpen && !combatResult && !motionBusy && (
+        {!roundOpen && !combatResult && !motionBusy && !boardOnly && (
           <CombatModal
             state={state}
             obs={obs}
             legal={legal}
             strengths={strengths}
             viewer={viewer}
-            onPick={act}
+            onPick={play}
           />
         )}
         {/* Выборы игры — в окне над полем (автор 24.11); на поле остаются клики по целям. */}
         {/* Сначала итоги боя, потом следующий выбор (содержание и т. п.). */}
-        {modalChoice && !motionBusy && !combatResult && !roundOpen && (
+        {modalChoice && !motionBusy && !combatResult && !roundOpen && !boardOnly && (
           <ChoiceModal
             state={state}
             actions={modalChoice}
             viewer={viewer}
-            onPick={act}
+            onPick={play}
+            onPart={(a, cell) => {
+              if (play(a)) setWantedCell(cell);
+            }}
             onCancel={focus ? () => setFocus(null) : undefined}
           />
         )}
@@ -483,13 +591,14 @@ function Game() {
           barLegal.length > 0 &&
           !motionBusy &&
           !combatResult &&
-          !roundOpen && <RearmModal state={state} actions={barLegal} onPick={act} />}
+          !boardOnly &&
+          !roundOpen && <RearmModal state={state} actions={barLegal} onPick={play} />}
         {drafting && (
           <DraftModal
             state={state}
             obs={obs}
             legal={legal}
-            onPick={act}
+            onPick={play}
             viewer={viewer}
             pendingPlayer={pending?.player ?? null}
           />
@@ -553,14 +662,28 @@ function Game() {
                             : pending?.kind === 'combatToken'
                               ? 'Выберите жетон боя в окне над полем'
                               : pending?.kind === 'rearm'
-                                ? 'Отметьте жетоны для выкупа в окне арсенала'
+                                ? 'Отметьте жетоны боя, которые выкупаете'
                                 : null
           }
           error={error}
-          onAct={act}
+          onAct={play}
           onCancel={focus ? () => setFocus(null) : undefined}
         />
       </div>
+      {course && line && !motionBusy && (
+        <Coach
+          lesson={course}
+          at={line.at}
+          step={line.step}
+          view={lessonView}
+          nudge={nudge}
+          onNext={nextLine}
+          onQuit={() => setLesson(null)}
+          onSide={(inSide) => {
+            if (inSide || isNarrow()) setSideOpen(inSide);
+          }}
+        />
+      )}
     </div>
   );
 }

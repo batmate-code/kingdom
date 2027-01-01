@@ -1,5 +1,6 @@
 import {
   decreeText,
+  getObservation,
   playerName,
   presenceText,
   presenceWinVp,
@@ -16,7 +17,7 @@ import {
   type FactionSettings,
 } from '@vampire/data';
 import { decreeArtUrl, factionArtUrl } from './cards';
-import { seatLabel } from './labels';
+import { rulerPower, seatLabel } from './labels';
 import type { FactionState, GameState, PlayerScore } from '@vampire/core';
 import { useEffect } from 'react';
 import { UpgradeList } from './FactionPanel';
@@ -122,6 +123,8 @@ export function RoundModal({
     (a, b) => a.rank - b.rank || b.vp - a.vp || b.prestige - a.prestige,
   );
   const last = state.round === state.config.rounds;
+  // Сила Правителя — глазами игрока: закрытые жетоны в самом состоянии известны.
+  const obs = getObservation(state, viewer);
 
   return (
     <div className={styles.backdrop} onClick={onClose}>
@@ -154,7 +157,7 @@ export function RoundModal({
                 {REGION_ORDER.filter((r) => rulerFightsIn(state, r))
                   .map(
                     (r) =>
-                      `${regionName(r)} ♜${state.ruler?.strength[r] ?? 0}${state.ruler?.hidden?.[r] !== undefined ? '+?' : ''}${state.ruler?.presence === r ? '★' : ''}`,
+                      `${regionName(r)} ♜${rulerPower(obs, r)}${state.ruler?.presence === r ? '★' : ''}`,
                   )
                   .join(' · ')}
               </span>

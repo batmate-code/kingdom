@@ -76,7 +76,7 @@ export const CHARACTER_EFFECT_VP: Readonly<Record<CharacterId, number>> = {
   armorer2: 0.4, // действие локации ещё раз
   slanderer: 0.55, // 2 престижа себе и −2 сопернику
   messenger: 0.3, // вернуть рабочего и выставить снова
-  gravedigger2: 0.45, // 2 руды и жетон силы за своего рабочего, ушедшего в госпиталь
+  gravedigger2: 0.5, // 2 руды и 2 жетона силы за своего рабочего, ушедшего в госпиталь
   officer2: 0.25, // жетон силы за каждого своего (~1,7)
   renegade2: 0.5, // руда и жетон силы
 };
@@ -113,8 +113,9 @@ export const SENIORITY_GAIN: Readonly<Record<SeniorityCharacterId, Partial<Effec
   stargazer: { gold: 1, vp: 0.08 }, // + деталь под созвездие
   slanderer: { prestige: 2.7 }, // ~1,8 у соперника
   armorer2: { vp: 0.2 }, // действие локации ещё раз
-  messenger: { vp: 0.2 }, // вернуть рабочего и выставить снова
-  gravedigger2: { ore: 1.2, power: 0.6 },
+  // Лишнее размещение за 1 руду (п. 168); по 504 партиям 01.01 карта давала ~0,4 ПО за раз, а не 0,2.
+  messenger: { vp: 0.34, ore: -1 },
+  gravedigger2: { ore: 1.2, power: 1.2 },
   officer2: { power: 1.4 },
   renegade2: { ore: 1, power: 1 },
 };
@@ -161,7 +162,7 @@ export const SENIORITY_TOKEN_VP: Readonly<
   armsmith: { burn: 0.07 },
   saboteur2: { burn: 0.08 },
   stargazer: { burn: 0.17 }, // до 2 деталей (п. 147); на 3 было 0.25
-  armorer2: { burn: 0.05 },
+  armorer2: { burn: 0.07 }, // третье действие, ~0,2 за 3 стажа (п. 167)
   slanderer: { burn: 0.08 },
   messenger: { burn: 0.06 },
   gravedigger2: { burn: 0.08 },

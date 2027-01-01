@@ -125,13 +125,15 @@ export function rearmOptions(state: GameState, player: PlayerId): CombatTokenId[
   });
 }
 
-/** Нужен ли шаг перезарядки: режим buy, не последний раунд, сброс не пуст. */
+/** Нужен ли шаг перезарядки: режим buy, не последний раунд, сброс не пуст, бесплатно не вернут. */
 export function rearmApplies(state: GameState, player: PlayerId): boolean {
   const p = state.players[player];
   return (
     state.config.rules.tokenRefresh === 'buy' &&
     state.round < state.config.rounds &&
     !(state.config.rules.tokenGrant === 'half' && grantAfter(state.round)) &&
+    // «Перемирие» вернёт всё само, платить не за что.
+    state.ruler?.decree !== 'truce' &&
     !!p &&
     discardedTokens(p).length > 0
   );

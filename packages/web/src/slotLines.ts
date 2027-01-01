@@ -39,7 +39,7 @@ export function slotLines(a: SlotAction, obs: Pick<Observation, 'config'>): stri
     case 'chancery':
       return [
         `до ${a.maxActions} обменов:`,
-        ...a.exchanges.map((e) => `${resLine(e.cost)} → ${e.build ? 'стройка' : resLine(e.gain)}`),
+        ...a.exchanges.map((e) => `${resLine(e.cost)} → ${resLine(e.gain)}`),
       ];
     case 'chanceryBuild':
       return [`${resLine(a.cost)} → стройка`];
@@ -60,6 +60,6 @@ export function slotLines(a: SlotAction, obs: Pick<Observation, 'config'>): stri
         `${COMMISSARIAT_STRENGTH_PER_WORKER} силы за рабочего в госпитале`,
       ];
     case 'tavernSwap':
-      return ['заменить пару', 'на пару из пула'];
+      return [`${resLine(a.cost)} → персонаж`, '+ профессия из пула'];
   }
 }

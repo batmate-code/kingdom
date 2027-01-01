@@ -18,8 +18,9 @@
   right: 10px;
   bottom: 10px;
   z-index: 4;
+  /* «+» снизу: остальные кнопки встают над ней, только когда поле приближено. */
   display: flex;
-  flex-direction: column;
+  flex-direction: column-reverse;
   gap: 6px;
 }
 
@@ -38,31 +39,21 @@
   cursor: pointer;
 }
 
-.zoomControls button:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-
 .card {
   box-sizing: border-box;
   width: 100%;
   height: 100%;
-  padding: 10px 16px 8px;
+  padding: 12px 16px 8px;
   color: #eadfcf;
   font-size: 25px;
   line-height: 1.2;
 }
 
-.cardTitle {
+.signTitle {
+  fill: #f0d48a;
   font-family: 'Forum', 'Cormorant SC', Georgia, serif;
   font-weight: 700;
-  font-size: 32px;
   letter-spacing: 0.02em;
-  color: #e9c87c;
-  text-align: center;
-  text-shadow: 0 2px 4px #000;
-  height: 44px;
-  white-space: nowrap;
   text-transform: uppercase;
 }
 
@@ -70,7 +61,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 113px;
+  height: 108px;
 }
 
 .socketSpace {
@@ -90,11 +81,6 @@
 .slotText img {
   height: 31px;
   vertical-align: -8px;
-}
-
-.lock {
-  margin-left: 6px;
-  font-size: 20px;
 }
 
 .lockGlyph {
@@ -129,18 +115,49 @@
 .trackTitle {
   fill: #f0d48a;
   font-family: 'Forum', 'Cormorant SC', Georgia, serif;
-  font-size: 24px;
+  font-size: 27px;
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
 
 .trackNum {
-  fill: #efe4d2;
-  font-size: 26px;
+  font-size: 36px;
 }
 
-.trackLevel {
-  fill: #f3cd68;
+/* Свиток сворачивается за колонку трека; в Городе за ним поднимается табличка Правителя. */
+.scroll {
+  transition: transform 0.45s cubic-bezier(0.5, 0, 0.2, 1);
+}
+
+.scrollRod {
+  cursor: pointer;
+  outline: none;
+}
+
+.scrollRod:hover,
+.scrollRod:focus-visible {
+  filter: brightness(1.25);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll {
+    transition: none;
+  }
+}
+
+/* Свиток под треком: «+1», значок и слово под ним. */
+.sourceNum {
+  fill: #2a1a12;
+  font-family: system-ui, sans-serif;
+  font-size: 28px;
+  font-weight: 800;
+}
+
+.sourceWord {
+  fill: #2a1a12;
+  font-family: system-ui, sans-serif;
+  font-size: 18px;
+  font-weight: 700;
 }
 
 .marks {
@@ -152,21 +169,26 @@
   font-size: 17px;
 }
 
+/* Корона на вымпеле престижа — ровно посередине. */
+.pennant {
+  justify-content: center;
+}
+
 /* Награда уровня на треке: крупные числа и значки в одну строку. */
 .boost {
   font-family: system-ui, sans-serif;
-  font-size: 20px;
+  font-size: 27px;
   font-weight: 800;
   letter-spacing: -0.02em;
   white-space: nowrap;
 }
 
 .boost img {
-  height: 22px;
-  max-width: 26px;
+  height: 27px;
+  max-width: 32px;
   margin: 0;
   object-fit: contain;
-  vertical-align: -5px;
+  vertical-align: -6px;
 }
 
 .prestigeNum {
@@ -319,20 +341,32 @@
 .status {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 2px 4px;
   justify-content: center;
 }
 
 .statusPill {
   font-family: system-ui, sans-serif;
   font-weight: 800;
-  font-size: 18px;
+  font-size: 20px;
   color: #140f12;
   background: #e9dfcf;
   border: 3px solid transparent;
   border-radius: 12px;
   padding: 0 6px;
+  line-height: 1.1;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+}
+
+.hospitalMark {
+  margin-left: 2px;
+  color: #b3202c;
+}
+
+.statusPill svg {
+  height: 20px;
+  margin-left: 2px;
+  vertical-align: -3px;
 }
 
 /* Разделитель вариантов доплаты: «2 золота / крови». */
@@ -393,6 +427,9 @@
 }
 
 .rulerFlag {
+  display: flex;
+  align-items: center;
+  gap: 7px;
   font-family: 'Forum', 'Cormorant SC', Georgia, serif;
   font-size: 25px;
   line-height: 1;
@@ -400,6 +437,40 @@
   color: #fff0b8;
   text-shadow: 0 2px 0 #15100f;
   white-space: nowrap;
+}
+
+/* Жетоны силы Правителя: открытый — светлый, закрытый — рубашкой вверх. */
+.ruler_open,
+.ruler_hidden {
+  box-sizing: border-box;
+  width: 34px;
+  height: 34px;
+  border: 3px solid #15100f;
+  border-radius: 50%;
+  font:
+    700 21px/28px system-ui,
+    sans-serif;
+  letter-spacing: 0;
+  text-align: center;
+  text-shadow: none;
+}
+
+.ruler_open {
+  background: #f3e6c8;
+  color: #2a1a1c;
+}
+
+.ruler_hidden {
+  background: #2a2029;
+  box-shadow: inset 0 0 0 2px #b98a3a;
+  color: #f0cf7c;
+}
+
+.ruler_bonus {
+  font:
+    700 22px/1 system-ui,
+    sans-serif;
+  letter-spacing: 0;
 }
 
 .rulerHex {
@@ -424,12 +495,6 @@
 .rulerHexPower {
   font-size: 44px;
   text-shadow: 0 2px 6px #000;
-}
-
-.rulerHexPower small {
-  margin-left: 4px;
-  font-size: 26px;
-  color: #cfc4b3;
 }
 
 .rulerHexHere .rulerHexPower {

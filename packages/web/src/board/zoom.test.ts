@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { VIEW } from './geometry';
-import { MAX_ZOOM, NO_ZOOM, clampZoom, cssBetween, panBy, screenOf, zoomAt } from './zoom';
+import { LOCATION_ORDER } from '@vampire/data';
+import { CARD, LOCATION_CENTERS, VIEW } from './geometry';
+import { MAX_ZOOM, NO_ZOOM, clampZoom, cssBetween, panBy, screenOf, zoomAt, zoomTo } from './zoom';
 
 describe('Зум поля', () => {
   // Экран телефона стоя: поле вписано по ширине, сверху и снизу — пустые полосы.
@@ -16,6 +17,20 @@ describe('Зум поля', () => {
   it('не дальше всего поля и не ближе MAX_ZOOM', () => {
     expect(zoomAt(NO_ZOOM, 0.5, 100, 100, scr)).toEqual(NO_ZOOM);
     expect(zoomAt(NO_ZOOM, 100, 100, 100, scr).k).toBe(MAX_ZOOM);
+  });
+
+  it('урок приближает локацию: она целиком на экране и читается', () => {
+    for (const id of LOCATION_ORDER) {
+      const [cx, cy] = LOCATION_CENTERS[id];
+      const x = cx - CARD.width / 2;
+      const y = cy - CARD.height / 2;
+      const z = zoomTo({ x, y, ...CARD }, scr);
+      expect(z.k * CARD.width * scr.s).toBeGreaterThan(0.4 * 390);
+      expect(z.k * x + z.x).toBeGreaterThanOrEqual(scr.x0);
+      expect(z.k * (x + CARD.width) + z.x).toBeLessThanOrEqual(scr.x1);
+      expect(z.k * y + z.y).toBeGreaterThanOrEqual(scr.y0);
+      expect(z.k * (y + CARD.height) + z.y).toBeLessThanOrEqual(scr.y1);
+    }
   });
 
   it('сдвиг не уводит край поля внутрь экрана', () => {

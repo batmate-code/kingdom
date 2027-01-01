@@ -76,12 +76,20 @@
   border-left: 1px solid var(--line);
 }
 
-.prices > div > span:last-child {
+.prices > div > span:not(.cell) {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
   gap: 3px;
 }
 
-.prices > div > span:last-child > span {
+/* Эту деталь сюда не положить. */
+.prices > .shut {
+  opacity: 0.4;
+}
+
+.prices > div > span:not(.cell) > span {
   display: flex;
   align-items: center;
   gap: 1px;

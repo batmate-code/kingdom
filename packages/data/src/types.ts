@@ -37,8 +37,6 @@ export type SlotIndex = 1 | 2;
 export interface ChanceryExchange {
   cost: Partial<Resources>;
   gain: Partial<Resources>;
-  /** Вместо ресурсов — право стройки (п. 131), не больше одного за действие (OQ-83). */
-  build?: true;
 }
 
 /**
@@ -69,8 +67,8 @@ export type SlotAction =
   | { kind: 'commissariatToken' }
   /** Комиссариат, второй слот: cost → вернуть своего рабочего из госпиталя в запас. */
   /** Вернуть всех своих рабочих из госпиталя, bloodPerWorker крови за каждого (п. 121). */
-  /** Таверна, первый слот: заменить пару «персонаж + профессия» на оставшуюся после драфта. */
-  | { kind: 'tavernSwap' }
+  /** Таверна, первый слот: cost → пара «персонаж + профессия» из оставшихся после драфта. */
+  | { kind: 'tavernSwap'; cost: Partial<Resources> }
   /** Подполье-2 (п. 126): cost → vp ПО. */
   | { kind: 'buyVp'; cost: Partial<Resources>; vp: number }
   /**

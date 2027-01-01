@@ -1,9 +1,9 @@
 /** Эксперимент «Арсенал» (12.12): И2 — сбрасывает победитель, И1 — перезарядка, Т1 — укрепление. */
 import type { CombatTokenId, LocationId, RegionId } from '@vampire/data';
 import { describe, expect, it } from 'vitest';
-import { rearmCost } from './arsenal';
+import { rearmApplies, rearmCost } from './arsenal';
 import { cryptStrength } from './combat';
-import { DEFAULT_RULES, type RuleToggles } from './config';
+import { DEFAULT_RULES, NEW_RULES, type RuleToggles } from './config';
 import { getLegalActions } from './engine';
 import { findInvariantViolations } from './invariants';
 import { act, edit, moveWorker, newGame, place, setResources, turnTo } from './testing';
@@ -130,6 +130,18 @@ describe('Арсенал И1: перезарядка в конце раунда'
     s = act(s, { type: 'rearm', tokens: ['thrust'] });
     expect(hand(s, 0)?.thrust).toBe(1);
     expect(s.players[0]?.resources.gold).toBe(5 - 4);
+  });
+  it('П. 163: в новых правилах жетоны выкупают; «Перемирие» вернёт их само — платить не просят', () => {
+    expect(NEW_RULES.tokenRefresh).toBe('buy');
+    const spent = (decree: 'truce' | 'garrison') =>
+      edit(newGame({ rules: { ruler: true, royalDecree: true, tokenRefresh: 'buy' } }), (d) => {
+        if (!d.ruler || !d.players[0]) throw new Error('нет Правителя');
+        d.ruler.decree = decree;
+        d.players[0].combatTokens.hand.thrust = 0;
+        d.players[0].combatTokens.discard.thrust = 1;
+      });
+    expect(rearmApplies(spent('garrison'), 0)).toBe(true);
+    expect(rearmApplies(spent('truce'), 0)).toBe(false);
   });
   it('Без золота выкупить можно только бесплатное', () => {
     let s = fight(duel({ tokenRefresh: 'buy' }), { '0:forest': 'thrust' });

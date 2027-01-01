@@ -307,7 +307,9 @@ function battlePlanValue(state: GameState, player: PlayerId, w: Weights): number
   // Эксперимент «Арсенал»: в режиме buy рука не возвращается сама — несыгранное ценно всегда.
   const rules = state.config.rules;
   // «Перемирие» (п. 120): жетоны возвращаются в конце этого раунда.
+  // После последнего раунда жетоны ничего не стоят.
   const refresh =
+    state.round >= state.config.rounds ||
     state.ruler?.decree === 'truce' ||
     (rules.tokenRefresh === 'cycle' && state.round % COMBAT_TOKENS_REFRESH_EVERY === 0);
   // И2: проигравший забирает Натиск, Выпад и Щит обратно — жетон теряется только при победе.

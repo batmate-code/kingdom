@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { determinize } from './determinize';
 import { createGame, createGameWithEvents, getObservation, isTerminal } from './engine';
 import { findInvariantViolations } from './invariants';
-import { hiddenPerRegion, rulerBag, rulerFightsIn } from './ruler';
+import { hiddenPerRegion, rulerBag, rulerFightsIn, rulerRange } from './ruler';
 import { getScores } from './scores';
 import {
   act,
@@ -97,7 +97,7 @@ describe('Правитель в бою v3 (п. 112, пп. 90–91, OQ-67)', () =
     expect(s.ruler?.strength[here]).toBe(s.ruler?.token?.[here]);
   });
 
-  it('Закрытый жетон вскрывается в бою: сила = открытая + закрытая, ничья решается открытой (п. 117)', () => {
+  it('Закрытый жетон вскрывается в бою: сила = открытая + закрытая (п. 117)', () => {
     let s = moveWorker(ruler(), 'p0w0', at('mine'));
     s = edit(s, (d) => {
       if (!d.ruler) return;
@@ -110,7 +110,7 @@ describe('Правитель в бою v3 (п. 112, пп. 90–91, OQ-67)', () =
     expect(combat?.ruler).toMatchObject({ strength: 3, open: 1, hidden: 2 });
   });
 
-  it('Ничья с Правителем после вскрытия: его сила до вскрытия — открытая часть (п. 115, п. 117)', () => {
+  it('Ничья с Правителем после вскрытия закрытого жетона: первого нет (пп. 117, 164)', () => {
     // Игрок 1 (рабочий силы 1, Пустышка) против Правителя 0 открыто + 1 закрыто: 1 на 1.
     let s = moveWorker(ruler(), 'p0w0', at('mine'));
     s = edit(s, (d) => {
@@ -119,7 +119,11 @@ describe('Правитель в бою v3 (п. 112, пп. 90–91, OQ-67)', () =
       d.ruler.hidden = { forest: 1 };
     });
     const { combat } = fight(s);
-    expect(combat?.ruler).toMatchObject({ strength: 1, wins: true });
+    expect(combat).toMatchObject({
+      winner: null,
+      second: [0],
+      ruler: { strength: 1, wins: false },
+    });
   });
 
   it('Переключатель ruler выключен — Правителя, указа и событий нет', () => {
@@ -176,7 +180,7 @@ describe('Правитель в бою v3 (п. 112, пп. 90–91, OQ-67)', () =
     expect(after.ruler?.vp).toBe(RULER.vpPerRound);
   });
 
-  it('Равная сила без жетонов: число рабочих не важно — победителя нет (п. 115)', () => {
+  it('Равная сила: число рабочих не важно — победителя нет (п. 164)', () => {
     let s = moveWorker(ruler(), 'p0w0', at('mine'));
     s = moveWorker(s, 'p0w1', { kind: 'starSpot', region: 'forest' });
     const { combat } = fight(strength(s, 2));
@@ -185,14 +189,18 @@ describe('Правитель в бою v3 (п. 112, пп. 90–91, OQ-67)', () =
     expect(combat?.ruler?.wins).toBe(false);
   });
 
-  it('Ничья с Правителем: побеждает игрок, если до вскрытия жетонов был слабее (п. 115)', () => {
+  it('Ничья с Правителем: первого нет, игроку — награда за 2-е место (п. 164)', () => {
     let s = strength(moveWorker(ruler(), 'p0w0', at('mine')), 3);
     const log: GameEvent[] = [];
     while (s.pending?.kind === 'placement') s = act(s, { type: 'pass' });
-    // 1 + Выпад 2 = 3, как у Правителя; до жетонов игрок был слабее.
+    // 1 + Выпад 2 = 3, как у Правителя.
     s = act(s, { type: 'combatToken', token: 'plus2' }, log);
     const combat = log.find((e) => e.type === 'combatResolved' && e.region === 'forest');
-    expect(combat).toMatchObject({ winner: 0, ruler: { strength: 3, wins: false } });
+    expect(combat).toMatchObject({
+      winner: null,
+      second: [0],
+      ruler: { strength: 3, wins: false },
+    });
   });
 
   it('Бой идёт, если в регионе есть хоть один игрок; в пустом регионе Правитель не участвует', () => {
@@ -281,5 +289,48 @@ describe('Правитель бьётся только в регионе фиг�
     const s = createGame({ rules: { royalDecree: false, rulerRegions: 'all' } }, 3);
     for (const r of REGION_ORDER) expect(rulerFightsIn(s, r)).toBe(true);
     expect(s.ruler?.drawn).toHaveLength(REGION_ORDER.length);
+  });
+});
+
+describe('Возможная сила Правителя (п. 117; автор 01.01)', () => {
+  const range = (d: Partial<NonNullable<GameState['ruler']>>) =>
+    rulerRange(
+      { ruler: { vp: 0, won: false, strength: { forest: 1, valley: 0, city: 0 }, ...d } },
+      'forest',
+    );
+  const closed = { hidden: { forest: null } };
+
+  it('Открытое плюс самый слабый и самый сильный жетон, что ещё в мешке', () => {
+    const bag = [...RULER.strengthBag].sort((a, b) => a - b);
+    expect(range({ ...closed, drawn: [1] })).toEqual({ min: 1 + bag[0]!, max: 1 + bag.at(-1)! });
+    // Все сильные жетоны уже вскрыты — верхняя граница падает.
+    const strong = bag.filter((t) => t === bag.at(-1));
+    expect(range({ ...closed, drawn: strong })).toEqual({ min: 2, max: 2 });
+  });
+
+  it('«Ветераны» добавляют в мешок сильные жетоны, «Усиление гарнизонов» — второй закрытый', () => {
+    const top = (bag: number[], n: number) =>
+      bag
+        .sort((a, b) => b - a)
+        .slice(0, n)
+        .reduce((s, t) => s + t, 1);
+    expect(range({ ...closed, decree: 'veterans' }).max).toBe(top(rulerBag('veterans'), 1));
+    expect(range({ ...closed, decree: 'garrison' }).max).toBe(top(rulerBag('garrison'), 2));
+  });
+
+  it('Подсмотренный или уже вскрытый жетон — точное число', () => {
+    expect(range({ hidden: { forest: 2 } })).toEqual({ min: 3, max: 3 });
+    expect(range({ hidden: {} })).toEqual({ min: 1, max: 1 });
+  });
+
+  it('Настоящая сила всегда внутри диапазона, который видит игрок', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const s = createGame({}, seed);
+      const region = s.ruler!.presence!;
+      const { min, max } = rulerRange(getObservation(s, 0), region);
+      const real = s.ruler!.strength[region] + (s.ruler!.hidden![region] ?? 0);
+      expect(real).toBeGreaterThanOrEqual(min);
+      expect(real).toBeLessThanOrEqual(max);
+    }
   });
 });

@@ -101,19 +101,22 @@ function actionPayments(state: GameState, player: PlayerId, cost: Partial<Resour
 const negate = (cost: Partial<Resources>): Partial<Resources> =>
   Object.fromEntries(Object.entries(cost).map(([k, v]) => [k, -(v ?? 0)]));
 
-/** OQ-29 (автор: нет): право стройки предлагается, только если сейчас есть что построить. */
-function canBuyBuildRight(state: GameState, player: PlayerId, cost: Partial<Resources>): boolean {
-  if (!canAfford(state, player, cost)) return false;
-  // Варианты стройки — на ресурсы после оплаты права.
-  return (
-    state.config.rules.buildRightWithoutOptions ||
-    canBuild(withResources(state, player, negate(cost)), player, { kind: 'chancery' })
-  );
-}
-
-function buyBuildRight(c: Ctx, player: PlayerId, cost: Partial<Resources>): void {
-  changeResources(c, player, negate(cost), 'chancery');
-  c.draft.tasks.unshift({ t: 'askBuild', player, source: { kind: 'chancery' } });
+/**
+ * Чем оплатить право стройки. OQ-29 (автор: нет): предлагается, только если на оставшееся после
+ * оплаты есть что построить — с учётом потраченных замен руды (Ростовщик).
+ */
+function buildRightPayments(state: GameState, player: PlayerId, cost: Partial<Resources>) {
+  return paymentVariants(state, player, cost)
+    .filter((v) => v.alchemy === 0 || state.alchemyOre !== undefined)
+    .filter((v) => {
+      if (state.config.rules.buildRightWithoutOptions) return true;
+      const after = withResources(state, player, negate(v.cost));
+      const oreLeft = (state.alchemyOre ?? 0) - v.alchemy;
+      const spent =
+        v.alchemy === 0 ? {} : oreLeft > 0 ? { alchemyOre: oreLeft } : { alchemy: null };
+      return canBuild({ ...after, ...spent }, player, { kind: 'chancery' });
+    })
+    .map((v) => alchemyField(v.alchemy));
 }
 
 type ChanceryAction = SlotActionOf<'chancery'>;
@@ -272,15 +275,7 @@ const HANDLERS: HandlerRegistry = {
         if (acc.length > 0) out.push({ kind: 'chancery', conversions: [...acc] });
         if (acc.length === action.maxActions) return;
         action.exchanges.forEach((ex, exchange) => {
-          if (exchange < start) return;
-          // П. 131: право стройки — одно за действие и только если есть что строить (OQ-83, OQ-29).
-          if (ex.build && acc.some((x) => x.exchange === exchange)) return;
-          if (
-            ex.build
-              ? !canBuyBuildRight(after, player, ex.cost)
-              : !canAfford(after, player, ex.cost)
-          )
-            return;
+          if (exchange < start || !canAfford(after, player, ex.cost)) return;
           const conv = { exchange };
           build(
             exchange,
@@ -296,9 +291,6 @@ const HANDLERS: HandlerRegistry = {
       if (choice.kind !== 'chancery') mismatch(choice);
       for (const conv of choice.conversions) {
         changeResources(c, player, conversionDelta(action, conv), 'chancery');
-        if (action.exchanges[conv.exchange]?.build) {
-          c.draft.tasks.unshift({ t: 'askBuild', player, source: { kind: 'chancery' } });
-        }
       }
     },
   },
@@ -306,10 +298,14 @@ const HANDLERS: HandlerRegistry = {
   chanceryBuild: {
     mandatory: false,
     options: (state, player, _ctx, action) =>
-      canBuyBuildRight(state, player, action.cost) ? [{ kind: 'buildRight' }] : [],
+      buildRightPayments(state, player, action.cost).map((alchemy) => ({
+        kind: 'buildRight',
+        ...alchemy,
+      })),
     apply(c, player, _ctx, action, choice) {
       if (choice.kind !== 'buildRight') mismatch(choice);
-      buyBuildRight(c, player, action.cost);
+      payMaybeAlchemy(c, player, action.cost, choice.alchemy, 'chancery');
+      c.draft.tasks.unshift({ t: 'askBuild', player, source: { kind: 'chancery' } });
     },
   },
 
@@ -379,21 +375,24 @@ const HANDLERS: HandlerRegistry = {
   },
 
   // Замена пары на оставшуюся после драфта; старая пара возвращается в пул, за неё — отступные.
-  // Рабочий без улучшения бесплатно берёт пару из пула (ответ автора, 22.11).
+  // Рабочий без улучшения тоже берёт пару из пула (ответ автора, 22.11). Цена одна для всех (п. 169).
   // Новый персонаж в этом размещении не срабатывает: эффект персонажа уже прошёл.
   tavernSwap: {
     mandatory: false,
-    options(state) {
+    options(state, player, _ctx, action) {
+      const payments = actionPayments(state, player, action.cost);
       const out: LocationChoice[] = [];
       // Копии карт в пуле (колода добирается повторами) — один вариант на одинаковую пару.
       for (const character of new Set(state.offer.characters)) {
         for (const profession of new Set(state.offer.professions)) {
-          out.push({ kind: 'tavernSwap', character, profession });
+          for (const alchemy of payments) {
+            out.push({ kind: 'tavernSwap', character, profession, ...alchemy });
+          }
         }
       }
       return out;
     },
-    apply(c, player, ctx, _action, choice) {
+    apply(c, player, ctx, action, choice) {
       if (choice.kind !== 'tavernSwap') mismatch(choice);
       const worker = c.draft.workers.find((w) => w.id === ctx.workerId);
       if (!worker) throw new Error(`Нет рабочего ${ctx.workerId}`);
@@ -401,6 +400,7 @@ const HANDLERS: HandlerRegistry = {
       const ci = offer.characters.indexOf(choice.character);
       const pi = offer.professions.indexOf(choice.profession);
       if (ci < 0 || pi < 0) throw new Error('Такой пары нет в пуле Таверны');
+      payMaybeAlchemy(c, player, action.cost, choice.alchemy, 'location');
       if (worker.character !== null && worker.profession !== null) {
         offer.characters.splice(ci, 1, worker.character);
         offer.professions.splice(pi, 1, worker.profession);

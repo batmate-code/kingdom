@@ -71,7 +71,7 @@ describe('Свободный порядок эффектов (effectOrder = free
   });
 
   it('Таверна первой: новый персонаж в этом размещении не срабатывает', () => {
-    let s = give(start(), 'p0w0', 'storekeeper');
+    let s = give(start({ ore: 1 }), 'p0w0', 'storekeeper');
     s = edit(s, (d) => {
       d.deck.splice(d.deck.indexOf('bloodsucker'), 1);
       d.offer = { characters: ['bloodsucker'], professions: ['spy'] };

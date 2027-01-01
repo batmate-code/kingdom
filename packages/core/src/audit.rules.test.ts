@@ -48,16 +48,17 @@ describe('Данные: числа таблиц против rules.md и изо�
     ]);
     expect(slots('lair')).toEqual([
       { kind: 'gain', gain: { ore: 1 } },
-      { kind: 'lairStash', bloodPerOre: 3, maxExchanges: 1 },
+      { kind: 'lairStash', bloodPerOre: 2, maxExchanges: 1 }, // п. 162
     ]);
     expect(slots('mass')).toEqual([
       { kind: 'mass', unit: 2, rate: 5, maxTimes: 1 },
-      { kind: 'powerToken', count: 2, cost: { ore: 1 } },
+      { kind: 'powerToken', count: 3, cost: { ore: 1 } }, // п. 162
     ]);
     expect(slots('market')).toEqual([
       { kind: 'market', ore: 2, buyCost: 2, sellGain: null },
-      { kind: 'gain', gain: { compromat: 2 } }, // п. 126
+      { kind: 'gain', gain: { compromat: 1, gold: 1 } }, // п. 162
     ]);
+    expect(slots('tavern')[0]).toEqual({ kind: 'tavernSwap', cost: { ore: 1 } });
     expect(slots('tavern')[1]).toEqual({ kind: 'gain', gain: { gold: 1, blood: 1 } });
     // П. 126: Канцелярия, Подполье-2 и Ратуша.
     expect(slots('chancery')).toEqual([
@@ -65,12 +66,11 @@ describe('Данные: числа таблиц против rules.md и изо�
         kind: 'chancery',
         maxActions: 2,
         exchanges: [
-          { cost: { compromat: 1 }, gain: { gold: 3 } },
-          { cost: { compromat: 1 }, gain: { blood: 3 } },
-          { cost: { compromat: 2 }, gain: {}, build: true }, // пп. 131, 134
+          { cost: { compromat: 1 }, gain: { gold: 4 } }, // п. 161
+          { cost: { compromat: 1 }, gain: { blood: 4 } },
         ],
       },
-      { kind: 'chanceryBuild', cost: { compromat: 2 } },
+      { kind: 'chanceryBuild', cost: { ore: 1 } },
     ]);
     expect(slots('underground')).toEqual([
       { kind: 'copy', goldCost: 0, scope: ['forest', 'valley'] },
@@ -81,7 +81,12 @@ describe('Данные: числа таблиц против rules.md и изо�
   });
 
   it('Процветание (п. 126), вход в Город, трек престижа', () => {
-    expect(PROSPERITY).toEqual({ perBuilding: 1, perDisplacement: 1, levels: [0, 5, 10] });
+    expect(PROSPERITY).toEqual({
+      perBuilding: 1,
+      perDisplacement: 1,
+      perRuler: 2,
+      levels: [0, 5, 10],
+    });
     expect(CITY_ENTRY).toEqual({ base: 1 });
     expect(PRESTIGE_TRACK.max).toBe(58);
     expect(PRESTIGE_TRACK.vpMarks).toEqual([3, 6, 10, 15, 20, 26, 33, 40, 48, 53, 58]);
@@ -135,7 +140,7 @@ describe('Данные: числа таблиц против rules.md и изо�
 });
 
 describe('Параметры партии: 2–4 игрока', () => {
-  it('Для 2, 3 и 4 игроков: по 3 рабочих, 2 золота и 1 кровь (автор 24.11), нулевые ПО и Процветание', () => {
+  it('Для 2, 3 и 4 игроков: по 3 рабочих, 2 золота и 1 кровь (автор 24.11), ноль ПО, Процветание — только там, где Правитель (п. 165)', () => {
     for (const n of [2, 3, 4]) {
       const s = createGame({ playerCount: n }, 1);
       expect(s.workers).toHaveLength(3 * n);
@@ -143,7 +148,12 @@ describe('Параметры партии: 2–4 игрока', () => {
         expect(p.resources).toEqual({ gold: 2, blood: 1, ore: 0, compromat: 0 });
         expect(p.bonusVp).toBe(0);
       }
-      expect(s.prosperity).toEqual({ forest: 0, valley: 0, city: 0 });
+      expect(s.prosperity).toEqual({
+        forest: 0,
+        valley: 0,
+        city: 0,
+        [s.ruler!.presence!]: PROSPERITY.perRuler,
+      });
     }
   });
 
@@ -181,7 +191,7 @@ describe('Вход в Город: плата при вытеснении и по
 });
 
 describe('Бой: ничьи и состав участников', () => {
-  it('Автор 11.12, п. 115: число рабочих ничью не решает — двое обычных против Шпиона (2)', () => {
+  it('Пп. 115, 164: число рабочих ничью не решает — двое обычных против Шпиона (2)', () => {
     let s = newGame();
     s = moveWorker(s, 'p0w0', slot1('mine'));
     s = moveWorker(s, 'p0w1', slot1('witchCircle'));

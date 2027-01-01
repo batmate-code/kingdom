@@ -155,7 +155,7 @@ function UpgradeBlock({
           </figcaption>
         </figure>
         <span className={styles.flowArrow}>→</span>
-        <div className={styles.slots}>
+        <div className={styles.slots} data-tour="assign">
           {own.map((w, i) => {
             const a = assignFor(w);
             const effect = a ? previewEffect(state, a, viewer) : null;

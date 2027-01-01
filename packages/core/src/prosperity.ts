@@ -7,7 +7,7 @@ export function raiseProsperity(
   c: Ctx,
   region: RegionId,
   amount: number,
-  reason: 'build' | 'displacement',
+  reason: 'build' | 'displacement' | 'ruler',
 ): void {
   if (amount <= 0) return;
   const from = c.draft.prosperity[region];

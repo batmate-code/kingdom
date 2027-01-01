@@ -1,0 +1,35 @@
+.inline,
+.corner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  color: #f0cf7c;
+}
+
+.inline img {
+  height: 1.1em;
+  width: auto;
+  margin: 0;
+}
+
+/* В углу значка жетона; размер — от самого значка (container-type у обёртки). */
+.corner {
+  position: absolute;
+  right: -12cqw;
+  bottom: 0;
+  width: 46cqw;
+  height: 46cqw;
+  box-sizing: border-box;
+  border: max(1.5px, 2.5cqw) solid #f0cf7c;
+  border-radius: 50%;
+  background: #2a1f24;
+  font-size: 34cqw;
+}
+
+.corner img {
+  height: 30cqw;
+  width: 30cqw;
+  margin: 0;
+  object-fit: contain;
+}

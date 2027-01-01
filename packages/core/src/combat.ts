@@ -36,8 +36,6 @@ import {
   presenceWin,
   revealRulerStrength,
   rulerFightsIn,
-  topFighter,
-  withBefore,
 } from './ruler';
 import {
   buildingMultiplier,
@@ -46,15 +44,7 @@ import {
   returnLoserTokens,
   variants,
 } from './arsenal';
-import type {
-  CombatPlay,
-  CombatState,
-  CombatStrength,
-  GameState,
-  PlayerId,
-  Task,
-  Worker,
-} from './types';
+import type { CombatPlay, CombatStrength, GameState, PlayerId, Task, Worker } from './types';
 
 function workerStrength(state: GameState, w: Worker): number {
   // «Разоружение» (п. 120): Стражи и Шпионы в бою без силы.
@@ -164,6 +154,27 @@ export function combatParticipants(state: GameState, region: RegionId): PlayerId
 }
 
 /**
+ * Из чего складывается сила игрока в бою региона до жетона боя. Рабочий второго слота в бою
+ * участвует (автор 23.11), но силы не даёт: `counts` — false.
+ */
+export function strengthParts(state: GameState, player: PlayerId, region: RegionId) {
+  const here = state.commissariat?.owner === player && state.commissariat.region === region;
+  return {
+    workers: state.workers
+      .filter((w) => w.owner === player && regionOfWorker(w) === region)
+      .map((worker) => {
+        const counts = countsInCombat(worker, region);
+        return { worker, counts, strength: counts ? workerStrength(state, worker) : 0 };
+      }),
+    powerTokens: state.powerTokens
+      .filter((t) => t.owner === player && t.region === region)
+      .reduce((s, t) => s + t.count, 0),
+    crypts: cryptStrength(state, player, region),
+    commissariat: here ? hospitalStrength(state) : 0,
+  };
+}
+
+/**
  * Сила игроков в бою региона = рабочие (Шпион 2) + жетоны силы + Склепы +
  * жетон Комиссариата + вскрытый жетон боя. Отступившие (`excluded`) в бою не участвуют.
  */
@@ -178,32 +189,16 @@ export function combatStrengths(
   const out: CombatStrength[] = [];
   for (const player of combatParticipants(state, region)) {
     if (excluded.includes(player)) continue;
-    const counted = state.workers.filter((w) => w.owner === player && countsInCombat(w, region));
-    let strength = counted.reduce((s, w) => s + workerStrength(state, w), 0);
-    strength += state.powerTokens
-      .filter((t) => t.owner === player && t.region === region)
-      .reduce((s, t) => s + t.count, 0);
-    strength += cryptStrength(state, player, region);
-    if (
-      opts.commissariat !== false &&
-      state.commissariat?.owner === player &&
-      state.commissariat.region === region
-    ) {
-      strength += hospitalStrength(state);
-    }
-    const effect = effects.get(player);
-    strength += effect?.bonus ?? 0;
-    out.push({ player, strength, workers: counted.length });
+    const parts = strengthParts(state, player, region);
+    const strength =
+      parts.workers.reduce((s, w) => s + w.strength, 0) +
+      parts.powerTokens +
+      parts.crypts +
+      (opts.commissariat === false ? 0 : parts.commissariat) +
+      (effects.get(player)?.bonus ?? 0);
+    out.push({ player, strength, workers: parts.workers.filter((w) => w.counts).length });
   }
   return out;
-}
-
-/** Побеждает максимальная сила; при равенстве — слабейший до жетонов; иначе победителя нет. */
-export function combatWinner(
-  strengths: readonly CombatStrength[],
-  before: CombatState['before'] = [],
-): PlayerId | null {
-  return topFighter(withBefore(strengths, before))?.player ?? null;
 }
 
 /** Регионы, где боя в этом раунде ещё не было (после `region`). */
@@ -362,7 +357,7 @@ export function revealCombat(c: Ctx, region: RegionId): void {
   const d = c.draft;
   const combat = d.combat;
   if (!combat) throw new Error('Бой не идёт');
-  // Сила до вскрытия — для ничьей (п. 115): до манёвров и жетонов.
+  // Сила до вскрытия: до манёвров и жетонов.
   combat.before = combatStrengths(d, region).map(({ player, strength }) => ({ player, strength }));
   combat.revealed = true;
   if (combat.plays.length === 0) return;
@@ -528,23 +523,18 @@ export function combatOutcome(c: Ctx, region: RegionId): void {
       : null;
   const rulerSide = revealed && { strength: revealed.total, workers: RULER.workers };
   const veto = upgradeOwner(d, 'veto');
-  // «Право вето» (п. 137): при равной силе Власть считается слабейшей до вскрытия — ничья за ней.
   const before = d.combat?.before ?? [];
-  const tieBreak = (s: { player: PlayerId; before: number }) =>
-    s.player === veto ? -Infinity : s.before;
   // «Свои люди»: уступившая Правителю Власть ни с кем не сравнивается (OQ-88, п. 150).
   const ally = d.combat?.aside ?? null;
   const fighters = strengths.filter((s) => s.player !== ally);
-  // Правитель — ещё одна сторона: его сила до вскрытия — открытая часть (п. 117).
+  // Правитель — ещё одна сторона; «Право вето» (п. 137): при равной силе место выше — у Власти.
   const places = combatPlaces([
-    ...withBefore(fighters, before).map((s) => ({
-      ...s,
-      before: tieBreak(s),
+    ...fighters.map((s) => ({
+      strength: s.strength,
+      veto: s.player === veto,
       who: s.player as PlayerId | 'ruler',
     })),
-    ...(revealed
-      ? [{ who: 'ruler' as const, strength: revealed.total, before: revealed.before }]
-      : []),
+    ...(revealed ? [{ who: 'ruler' as const, strength: revealed.total }] : []),
   ]);
   const top = places.first?.who ?? null;
   const rulerWins = top === 'ruler';

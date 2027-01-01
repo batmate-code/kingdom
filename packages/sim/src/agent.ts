@@ -459,7 +459,7 @@ function hints(s: GameState, o: Observation, seat: number): string[] {
   const p = o.players[seat]!;
   const out: string[] = [];
   out.push(
-    `Процветание региона (общий трек, только растёт): +${PROSPERITY.perBuilding} за каждую постройку в регионе, +${PROSPERITY.perDisplacement} за каждое вытеснение там (и Палачом). Уровни 1/2/3 — с отметок ${PROSPERITY.levels.join(', ')}.`,
+    `Процветание региона (общий трек, только растёт): +${PROSPERITY.perBuilding} за каждую постройку в регионе, +${PROSPERITY.perDisplacement} за каждое вытеснение там (и Палачом), +${PROSPERITY.perRuler}, когда в регион приходит Правитель из другого региона (в начале раунда или по «Высочайшему поручению»). Уровни 1/2/3 — с отметок ${PROSPERITY.levels.join(', ')}.`,
   );
   const nextPrestige = PRESTIGE_TRACK.vpMarks.find((m) => m > p.prestige);
   out.push(

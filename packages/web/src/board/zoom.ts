@@ -70,6 +70,27 @@ export function panBy(z: Zoom, dx: number, dy: number, scr: Screen): Zoom {
   return clampZoom({ k: z.k, x: z.x + dx, y: z.y + dy }, scr);
 }
 
+/** Насколько крупно показывать место, о котором говорит урок: надписи таблички уже читаются. */
+const FOCUS_ZOOM = 3;
+
+/** Место поля крупно в верхней части экрана: внизу — реплика урока. */
+export function zoomTo(
+  box: { x: number; y: number; width: number; height: number },
+  scr: Screen,
+): Zoom {
+  const width = scr.x1 - scr.x0;
+  const height = scr.y1 - scr.y0;
+  const k = Math.min(FOCUS_ZOOM, (0.9 * width) / box.width, (0.45 * height) / box.height);
+  return clampZoom(
+    {
+      k,
+      x: scr.x0 + width / 2 - k * (box.x + box.width / 2),
+      y: scr.y0 + height * 0.25 - k * (box.y + box.height / 2),
+    },
+    scr,
+  );
+}
+
 type Pt = { x: number; y: number };
 
 /**
@@ -227,10 +248,29 @@ export function useBoardZoom(svg: RefObject<SVGSVGElement | null>) {
     // Вокруг центра экрана.
     setZoom((z) => zoomAt(z, factor, (scr.x0 + scr.x1) / 2, (scr.y0 + scr.y1) / 2, scr));
   };
+  /** Приблизить к месту поля; null — снова всё поле. */
+  const focusOn = (el: Element | null) => {
+    if (!el) return setZoom(NO_ZOOM);
+    const r = el.getBoundingClientRect();
+    const { scr } = measure();
+    const { k, x, y } = live.current;
+    const at = toView({ x: r.left, y: r.top });
+    setZoom(
+      zoomTo(
+        {
+          x: (at.x - x) / k,
+          y: (at.y - y) / k,
+          width: r.width / scr.s / k,
+          height: r.height / scr.s / k,
+        },
+        scr,
+      ),
+    );
+  };
   const controls = {
     zoomIn: () => step(STEP),
     zoomOut: () => step(1 / STEP),
     reset: () => setZoom(NO_ZOOM),
   };
-  return { zoom, handlers, controls };
+  return { zoom, handlers, controls, focusOn };
 }

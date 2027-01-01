@@ -11,7 +11,7 @@ import {
 import { discardedTokens, moveToHand } from './arsenal';
 import { busyWorkerIds, getWorker, regionOfWorker } from './board';
 import type { Ctx } from './context';
-import { changeResources } from './economy';
+import { canAfford, changeResources, pay } from './economy';
 import {
   addPowerTokens,
   addSeniority,
@@ -130,6 +130,21 @@ const otherCards = (state: GameState, e: EffectCtx) =>
 /** Набор «все сразу»: один вариант, а без целей — ни одного. */
 const allOf = (workers: Worker[]): string[][] =>
   workers.length > 0 ? [workers.map((w) => w.id)] : [];
+
+const MESSENGER_COST = { ore: P.messenger.ore };
+
+/** Гонец: свои рабочие с поля в запас; плата одна, сколько бы их ни вернуть. */
+const CALL_BACK = pickSome(
+  P.messenger.workers,
+  P.messenger.burn,
+  P.messenger.more,
+  (state, e) => otherPlaced(state, e).map((w) => w.id),
+  (workerIds) => ({ workerIds }),
+  (c, e, { workerIds = [] }) => {
+    if (workerIds.length > 0) pay(c, e.player, MESSENGER_COST, 'character');
+    for (const id of workerIds) sendWorker(c, e, id, 'reserve');
+  },
+);
 
 /** Оружейник: жетоны боя из сброса в руку. */
 const RECALL = pickSome(
@@ -524,7 +539,7 @@ export const SENIORITY_EFFECTS: Record<SeniorityCharacterId, CharacterEffect> = 
       d.tasks.unshift({ t: 'askLocationAction', player: e.player, context });
       return;
     }
-    // Сначала обычное действие, если оно ещё впереди, затем действие другого слота.
+    // Всего три действия (п. 167): своё дважды, затем другого слота. Своё могло уже быть разыграно.
     const pending = step.t === 'askLocationAction' || step.remaining.includes('location');
     if (step.t === 'askLocationAction') d.tasks.splice(d.tasks.indexOf(step), 1);
     else step.remaining = step.remaining.filter((x) => x !== 'location');
@@ -538,18 +553,18 @@ export const SENIORITY_EFFECTS: Record<SeniorityCharacterId, CharacterEffect> = 
         context: { ...context, slot, copy: true },
       });
     }
-    if (pending) d.tasks.unshift({ t: 'askLocationAction', player: e.player, context });
+    for (let i = 0; i < (pending ? 2 : 1); i++)
+      d.tasks.unshift({ t: 'askLocationAction', player: e.player, context });
   }),
-  messenger: pickSome(
-    P.messenger.workers,
-    P.messenger.burn,
-    P.messenger.more,
-    (state, e) => otherPlaced(state, e).map((w) => w.id),
-    (workerIds) => ({ workerIds }),
-    (c, e, { workerIds = [] }) => {
-      for (const id of workerIds) sendWorker(c, e, id, 'reserve');
+  messenger: {
+    // Эффект платный (п. 168): без руды его нет, с рудой можно отказаться.
+    options(state, e) {
+      if (!canAfford(state, e.player, MESSENGER_COST)) return [];
+      const picks = CALL_BACK.options?.(state, e) ?? [];
+      return picks.length > 0 ? [choice(0, { workerIds: [] }), ...picks] : [];
     },
-  ),
+    apply: CALL_BACK.apply,
+  },
   gravedigger2: {
     options(state, e) {
       const others = otherPlaced(state, e).filter((w) => regionOfWorker(w) === e.region);

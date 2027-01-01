@@ -11,7 +11,7 @@ export { ARSENAL_RULES, DEFAULT_RULES, NEW_RULES, RULE_CHOICES, resolveConfig } 
 export type { GameConfig, GameConfigInput, RuleToggles } from './config';
 export { cityEntryCost, cityEntryPrice } from './economy';
 export { determinize } from './determinize';
-export { combatStrengths } from './combat';
+export { combatStrengths, strengthParts } from './combat';
 export {
   hasRuler,
   hiddenPerRegion,
@@ -19,6 +19,7 @@ export {
   presenceWinVp,
   rulerBag,
   rulerFightsIn,
+  rulerRange,
 } from './ruler';
 export { atBuildingLimit, buildCost, buildOptions, plotSurcharge } from './buildings';
 export { massRate } from './locationActions';

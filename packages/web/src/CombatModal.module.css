@@ -11,6 +11,8 @@
 
 .dialog {
   width: min(94%, 1280px);
+  max-height: 100%;
+  overflow: auto;
   box-sizing: border-box;
   /* Окно боя — из материала региона (автор 01.01): брёвна, скала, кладка. */
   background: radial-gradient(
@@ -104,15 +106,18 @@
 .sides {
   display: flex;
   justify-content: center;
-  flex-wrap: wrap;
   gap: 12px;
 }
 
 .side {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 16px 8px 10px;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 400px;
+  box-sizing: border-box;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 12px 10px 10px;
   border: 2.5px solid var(--ink);
   border-radius: var(--hand);
   background: var(--plate);
@@ -121,6 +126,96 @@
 
 .me {
   background: var(--plate-hover);
+}
+
+.sideHead,
+.parts {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Длинное «ещё не выбрал» уходит под имя, а не раздвигает карточку. */
+.sideHead {
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.rulerSide {
+  flex: 0 0 auto;
+}
+
+/* Из чего сила и чем может ответить: рабочие, жетоны силы, жетоны боя. */
+.parts {
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: clamp(13px, 0.9vw, 16px);
+}
+
+.worker {
+  padding: 2px 8px;
+  border: 2px solid var(--ink);
+  border-radius: 9px 7px 10px 8px;
+  background: #cdbfae;
+  color: #2a2118;
+  font-weight: 700;
+}
+
+.idle {
+  opacity: 0.5;
+}
+
+.part {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-weight: 700;
+  color: #f1e7d6;
+}
+
+.handToken {
+  position: relative;
+  container-type: size;
+  width: clamp(28px, 2vw, 36px);
+  height: clamp(28px, 2vw, 36px);
+}
+
+.handToken img:first-child,
+.icon img:first-child {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.spent {
+  opacity: 0.22;
+}
+
+.rulerToken {
+  min-width: 30px;
+  box-sizing: border-box;
+  padding: 2px 6px;
+  border: 2.5px solid var(--ink);
+  border-radius: 50%;
+  font-weight: 800;
+  font-size: 18px;
+  text-align: center;
+}
+
+.open {
+  background: #f3e6c8;
+  color: #2a1a1c;
+}
+
+.hidden {
+  background: #2a2029;
+  box-shadow: inset 0 0 0 2px #b98a3a;
+  color: #f0cf7c;
+}
+
+.bonus {
+  border-color: transparent;
 }
 
 .dot {
@@ -145,13 +240,6 @@
   font-size: clamp(22px, 1.7vw, 30px);
   font-weight: 800;
   color: #f0d48a;
-}
-
-.power::after {
-  content: ' силы';
-  font-size: 0.5em;
-  font-weight: 400;
-  color: #b5a797;
 }
 
 .state {
@@ -208,9 +296,10 @@
 }
 
 .icon {
+  position: relative;
+  container-type: size;
   height: clamp(70px, 7vw, 130px);
-  max-width: 90%;
-  object-fit: contain;
+  aspect-ratio: 1;
   filter: drop-shadow(0 3px 6px #000);
 }
 
@@ -252,6 +341,14 @@
   color: #ddd0bd;
 }
 
+/* Особенность жетона у фракции. */
+.perk {
+  font-size: clamp(12px, 0.85vw, 15px);
+  line-height: 1.3;
+  font-weight: 700;
+  color: #f0cf7c;
+}
+
 /* Скрытое окно: кнопка внизу поля. */
 .show {
   position: absolute;
@@ -279,7 +376,7 @@
   }
 }
 
-/* Число силы и подпись «силы» — по центру строки, а не по базовой линии. */
+/* Число силы — по центру строки, а не по базовой линии. */
 .power {
   display: inline-flex;
   align-items: center;
@@ -300,8 +397,6 @@
   }
 
   .dialog {
-    max-height: 100%;
-    overflow: auto;
     padding: 2px;
     border-width: 14px;
     gap: 10px;
@@ -344,8 +439,8 @@
   }
 
   .side {
-    width: min(100%, 300px);
-    box-sizing: border-box;
+    flex: none;
+    width: 100%;
   }
 
   .token {

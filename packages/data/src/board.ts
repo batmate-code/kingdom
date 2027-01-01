@@ -36,7 +36,7 @@ export const LOCATIONS: Readonly<Record<LocationId, LocationDef>> = {
     slots: [
       { kind: 'gain', gain: { ore: 1 } },
       // Ответ автора (22.11): 4 крови → 1 руда + копилка (OQ-46: обмен один раз).
-      { kind: 'lairStash', bloodPerOre: 3, maxExchanges: 1 }, // автор 24.11: 3 крови (было 4)
+      { kind: 'lairStash', bloodPerOre: 2, maxExchanges: 1 }, // п. 162: 2 крови (было 3)
     ],
   },
   mass: {
@@ -46,8 +46,7 @@ export const LOCATIONS: Readonly<Record<LocationId, LocationDef>> = {
     slots: [
       // Автор 23.11: один обмен 2 → 5 и один обмен 1 → 2, в любую сторону (золото ↔ кровь).
       { kind: 'mass', unit: 2, rate: 5, maxTimes: 1 }, // п. 121: 2 → 5 (24.11 было 6)
-      // Автор 24.11: второй слот — 1 руда → 2 жетона силы в любой регион (было 1 жетон бесплатно).
-      { kind: 'powerToken', count: 2, cost: { ore: 1 } },
+      { kind: 'powerToken', count: 3, cost: { ore: 1 } }, // п. 162: 3 жетона (было 2)
     ],
   },
   market: {
@@ -57,21 +56,24 @@ export const LOCATIONS: Readonly<Record<LocationId, LocationDef>> = {
     slots: [
       // Автор 23.11: 2 руды за 2 (или 3) золота/крови в любом соотношении, продажи руды нет.
       { kind: 'market', ore: 2, buyCost: 2, sellGain: null },
-      { kind: 'gain', gain: { compromat: LOCATION_PARAMS.marketCompromat } }, // п. 122
+      { kind: 'gain', gain: LOCATION_PARAMS.marketGain },
     ],
   },
   tavern: {
     id: 'tavern',
     name: 'Таверна',
     region: 'valley',
-    slots: [{ kind: 'tavernSwap' }, { kind: 'gain', gain: { gold: 1, blood: 1 } }],
+    slots: [
+      { kind: 'tavernSwap', cost: { ore: 1 } }, // п. 169: за 1 руду (было бесплатно)
+      { kind: 'gain', gain: { gold: 1, blood: 1 } },
+    ],
   },
   chancery: {
     id: 'chancery',
     name: 'Канцелярия',
     region: 'city',
     slots: [
-      // П. 126: до 2 обменов (повторять можно); 2-й слот — право стройки за компромат.
+      // П. 126: до 2 обменов (повторять можно); 2-й слот — право стройки за руду (п. 161).
       {
         kind: 'chancery',
         maxActions: LOCATION_PARAMS.chanceryActions,

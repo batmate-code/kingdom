@@ -2,7 +2,7 @@ import { COMBAT_TOKEN_ORDER, type RegionId } from '@vampire/data';
 import { freeHand, heldTokens } from './arsenal';
 import { characterDeck } from './config';
 import { randomInt, seedToState, shuffleInPlace } from './rng';
-import { hiddenPerRegion, rulerBag } from './ruler';
+import { hiddenPerRegion, unseenRulerBag } from './ruler';
 import type { GameState, Observation } from './types';
 
 /**
@@ -103,11 +103,7 @@ function guessRulerHidden(
   obs: Observation,
   holder: { rng: GameState['rng'] },
 ): { hidden: Partial<Record<RegionId, number>>; bag?: number[] } {
-  const bag = rulerBag(obs.ruler?.decree);
-  for (const t of obs.ruler?.drawn ?? []) {
-    const i = bag.indexOf(t);
-    if (i >= 0) bag.splice(i, 1);
-  }
+  const bag = unseenRulerBag(obs.ruler);
   // Подсмотренный жетон (Фонарщик) в мешке уже не лежит.
   // Сумму нескольких жетонов («Усиление гарнизонов») на жетоны не разложить — мешок не трогаем.
   const single = hiddenPerRegion(obs.ruler?.decree) === 1;

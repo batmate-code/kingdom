@@ -5,17 +5,17 @@ import {
   type Action,
   type GameState,
 } from '@vampire/core';
-import { COMBAT_TOKENS, type CombatTokenId } from '@vampire/data';
+import type { CombatTokenId } from '@vampire/data';
 import { useEffect, useState } from 'react';
+import { TokenCard } from './ChoiceModal';
 import styles from './ChoiceModal.module.css';
-import { TOKEN_IMG, tokenName } from './CombatModal';
 import { Icon } from './Icon';
 
 const sameSet = (a: readonly CombatTokenId[], b: readonly CombatTokenId[]) =>
   a.length === b.length && a.every((t) => b.includes(t));
 
 /**
- * «Арсенал» (И1): выкуп жетонов из сброса в конце раунда. Цена каждого жетона зависит от размера
+ * П. 163: выкуп жетонов боя из сброса в конце раунда. Цена каждого жетона зависит от размера
  * сброса на момент выкупа; игрок отмечает жетоны, окно считает итог.
  */
 export function RearmModal({
@@ -46,7 +46,7 @@ export function RearmModal({
 
   return (
     <div className={styles.backdrop}>
-      <div className={styles.dialog} role="dialog" aria-label="Арсенал">
+      <div className={styles.dialog} role="dialog" aria-label="Выкуп жетонов боя">
         <h2 className={styles.title}>{decisionTitle(state)}</h2>
         <div className={styles.path}>
           В сбросе {discard.length}
@@ -67,15 +67,15 @@ export function RearmModal({
                 key={t}
                 type="button"
                 aria-pressed={picked.includes(t)}
-                className={`${styles.option} ${picked.includes(t) ? styles.done : ''}`}
+                className={`${styles.option} ${styles.tokenOption} ${picked.includes(t) ? styles.done : ''}`}
                 onClick={() => toggle(t)}
               >
-                <span className={styles.label}>
-                  {picked.includes(t) ? '☑' : '☐'} <img src={TOKEN_IMG[t]} alt="" width={20} />{' '}
-                  {tokenName(t)}
-                  {price !== null && ` — ${price} зол`}
-                </span>
-                <span>{COMBAT_TOKENS[t].text}</span>
+                <TokenCard
+                  token={t}
+                  faction={p.faction?.id}
+                  settings={state.config.factionSettings}
+                />
+                {price !== null && <span className={styles.label}>{price} зол</span>}
               </button>
             );
           })}

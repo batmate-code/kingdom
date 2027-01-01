@@ -89,7 +89,7 @@ const CHANCERY = LOCATIONS.chancery.slots.find((s) => s.kind === 'chancery');
 export function chanceryStepText(conv: ChanceryConversion): string {
   const ex = CHANCERY?.exchanges[conv.exchange];
   if (!ex) return '';
-  return `${amountText(ex.cost)} → ${ex.build ? 'право стройки' : amountText(ex.gain)}`;
+  return `${amountText(ex.cost)} → ${amountText(ex.gain)}`;
 }
 
 export function resText(r: Partial<Resources>): string {
@@ -207,6 +207,7 @@ export function fortifyLabel(building: BuildingId, t: CombatTokenId): string {
 }
 
 /** Обмен во втором слоте Логова: сколько крови за руду (из данных локации). */
+const MASS_POWER_TOKENS = LOCATIONS.mass.slots.find((s) => s.kind === 'powerToken')?.count;
 const LAIR_BLOOD_PER_ORE = LOCATIONS.lair.slots.find((s) => s.kind === 'lairStash')?.bloodPerOre;
 
 function locationChoiceLabel(s: View, c: LocationChoice): string {
@@ -233,7 +234,7 @@ function locationChoiceLabel(s: View, c: LocationChoice): string {
       return `Месса: ${priceText({ [c.from]: unit * c.times })} → ${priceText({ [to]: rate * c.times })}`;
     }
     case 'powerToken':
-      return `Жетон силы → ${regionName(c.region)}${goldInsteadText(c.alchemy)}`;
+      return `${MASS_POWER_TOKENS} жет. силы → ${regionName(c.region)}${goldInsteadText(c.alchemy)}`;
     case 'marketBuy':
       return `Купить руду за ${resText({ gold: -c.pay.gold, blood: -c.pay.blood })}`;
     case 'marketSell':
@@ -241,7 +242,7 @@ function locationChoiceLabel(s: View, c: LocationChoice): string {
     case 'chancery':
       return `Канцелярия: ${c.conversions.map(chanceryStepText).join('; ')}`;
     case 'buildRight':
-      return 'Купить право стройки';
+      return `Купить право стройки${goldInsteadText(c.alchemy)}`;
     case 'buyVp':
       return `Купить ПО${goldInsteadText(c.alchemy)}`;
     case 'recallTokens':
@@ -251,7 +252,7 @@ function locationChoiceLabel(s: View, c: LocationChoice): string {
     case 'commissariat':
       return `Жетон Комиссариата → ${regionName(c.region)}`;
     case 'tavernSwap':
-      return `Заменить пару на ${CHARACTERS[c.character].name} / ${PROFESSIONS[c.profession].name}`;
+      return `Заменить пару на ${CHARACTERS[c.character].name} / ${PROFESSIONS[c.profession].name}${goldInsteadText(c.alchemy)}`;
   }
 }
 
@@ -358,8 +359,8 @@ export function actionLabel(s: View, a: Action): string {
       return a.deploy ? 'Наёмник: выложить жетоны силы в бой' : 'Наёмник: придержать жетоны';
     case 'rearm':
       return a.tokens.length
-        ? `Арсенал: выкупить ${a.tokens.map((t) => COMBAT_TOKENS[t].name).join(', ')}`
-        : 'Арсенал: ничего не выкупать';
+        ? `Выкупить ${a.tokens.map((t) => COMBAT_TOKENS[t].name).join(', ')}`
+        : 'Ничего не выкупать';
     case 'build':
       return a.choice ? `Построить ${buildLabel(a.choice)}` : 'Не строить';
     case 'part':
@@ -440,7 +441,7 @@ export function decisionTitle(s: View): string {
     case 'garrison':
       return `${who}: жетоны Наёмника (${regionName(p.region)})`;
     case 'rearm':
-      return `${who}: арсенал`;
+      return `${who}: выкуп жетонов боя`;
     case 'build':
       return `${who}: стройка`;
     case 'takePart':
@@ -530,7 +531,7 @@ export function eventText(s: View, e: GameEvent): string | null {
     case 'resourcesChanged':
       return `${playerName(e.player)}: ${resText(e.delta)}`;
     case 'prosperityRaised':
-      return `Процветание ${regionName(e.region)}: ${e.from} → ${e.to} (${e.reason === 'build' ? 'стройка' : 'вытеснение'})`;
+      return `Процветание ${regionName(e.region)}: ${e.from} → ${e.to} (${{ build: 'стройка', displacement: 'вытеснение', ruler: 'пришёл Правитель' }[e.reason]})`;
     case 'vpGained':
       return `${playerName(e.player)}: +${e.vp} ПО (${{ battle: 'победа в бою', underground: 'Подполье', commissariat: 'Комиссариат', oreBaron: 'Рудный барон' }[e.reason]})`;
     case 'buildSkipped':

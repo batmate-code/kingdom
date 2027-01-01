@@ -1,5 +1,14 @@
 import { priceText, type FactionState } from '@vampire/core';
-import { FACTIONS, GRID_SIZE, PARTS, type PartId } from '@vampire/data';
+import {
+  BUILDINGS,
+  FACTIONS,
+  GRID_SIZE,
+  PARTS,
+  type BuildingId,
+  type PartId,
+  type Resources,
+} from '@vampire/data';
+import { BuildingBadge } from './BuildingBadge';
 import styles from './FactionPanel.module.css';
 import { RichText } from './Icon';
 import { PartIcon } from './PartIcon';
@@ -23,20 +32,32 @@ export function PartTile({ part }: { part: PartId }) {
   );
 }
 
+/** Деталь на выбранном участке: цена, что из неё достроится и можно ли её положить. */
+export interface PartOffer {
+  cost: Partial<Resources>;
+  building: BuildingId | null;
+  open: boolean;
+}
+
 /** Цены деталей в рамке под сеткой: ячейка на деталь, плитка и под ней цена. */
-function PartPrices() {
+function PartPrices({ offers }: { offers?: Record<PartId, PartOffer> | undefined }) {
   return (
     <div className={styles.prices}>
       {PART_ORDER.map((part) => (
-        <div key={part}>
+        <div key={part} className={offers && !offers[part].open ? styles.shut : ''}>
           <PartTile part={part} />
           <span>
-            {priceText(PARTS[part].cost)
+            {priceText(offers ? offers[part].cost : PARTS[part].cost)
               .split(' + ')
               .map((r) => (
                 <RichText key={r} text={r} />
               ))}
           </span>
+          {offers?.[part].building && (
+            <span title={`Достроится: ${BUILDINGS[offers[part].building].name}`}>
+              → <BuildingBadge type={offers[part].building} size={30} />
+            </span>
+          )}
         </div>
       ))}
     </div>
@@ -124,6 +145,7 @@ export function PartsGrid({
   faction,
   cells,
   held,
+  offers,
   onPick,
 }: {
   faction: FactionState;
@@ -131,6 +153,8 @@ export function PartsGrid({
   cells?: ReadonlySet<number>;
   /** Деталь, которую сейчас передвигают. */
   held?: number | null;
+  /** Цены на выбранном участке вместо обычных. */
+  offers?: Record<PartId, PartOffer> | undefined;
   onPick?: (cell: number) => void;
 }) {
   const closed = new Set(faction.upgrades.flatMap((u) => u.cells));
@@ -139,7 +163,7 @@ export function PartsGrid({
     index: FACTIONS[faction.id].upgrades.findIndex((x) => x.id === u.id),
   }));
   return (
-    <div className={onPick ? styles.bigBox : styles.box}>
+    <div className={onPick ? styles.bigBox : styles.box} data-tour={onPick ? undefined : 'parts'}>
       <div
         className={`${styles.grid} ${onPick ? styles.big : ''}`}
         style={{ gridTemplateColumns: `repeat(${GRID_SIZE}, 1fr)` }}
@@ -169,7 +193,7 @@ export function PartsGrid({
         })}
         <Sky size={GRID_SIZE} figures={figures} />
       </div>
-      <PartPrices />
+      <PartPrices offers={offers} />
     </div>
   );
 }
@@ -208,7 +232,7 @@ function Constellation({
 /** Апгрейды фракции: созвездие, название, эффект; открытые — ярко. */
 export function UpgradeList({ faction }: { faction: FactionState }) {
   return (
-    <ul className={styles.upgrades}>
+    <ul className={styles.upgrades} data-tour="upgrades">
       {FACTIONS[faction.id].upgrades.map((u, index) => {
         const open = faction.upgrades.some((x) => x.id === u.id);
         return (
@@ -232,7 +256,7 @@ export function UpgradeList({ faction }: { faction: FactionState }) {
 export function FactionPanel({ faction }: { faction: FactionState }) {
   const def = FACTIONS[faction.id];
   return (
-    <div className={styles.panel}>
+    <div className={styles.panel} data-tour="grid">
       <div className={styles.body}>
         <PartsGrid faction={faction} />
         <UpgradeList faction={faction} />

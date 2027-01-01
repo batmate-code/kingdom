@@ -1,5 +1,6 @@
 import { LOCATIONS, type LocationId, type RegionId } from '@vampire/data';
 import { useMemo } from 'react';
+import styles from './BoardSvg.module.css';
 import { CARD, type Pt } from './geometry';
 import { box, dash, INK, p, PALETTE, seeded, wobble, type Rnd } from './ink';
 
@@ -9,7 +10,14 @@ import { box, dash, INK, p, PALETTE, seeded, wobble, type Rnd } from './ink';
  * Контуры считаются один раз при загрузке; «дрожание руки» зависит только от id, без Math.random.
  */
 /** Насколько рамка выступает за карточку сверху (зубцы, пики). */
-export const FRAME_TOP = 22;
+const FRAME_TOP = 22;
+/**
+ * Вывеска с названием — часть рамки: верхняя балка посередине поднимается на TITLE_RISE, под ней
+ * окошко с названием до нижнего края балки (наброски автора 01.01).
+ */
+const TITLE_RISE = 36;
+export const TITLE_TOP = TITLE_RISE + FRAME_TOP;
+const TITLE_SIZE = 30;
 
 interface Shape {
   d: string;
@@ -23,37 +31,87 @@ interface FrameArt {
   hatch: string;
   /** Светлые блики. */
   shine: string;
+  /** Поверх штрихов и бликов: ёлки у нижнего угла. */
+  front?: Shape[];
 }
 
-function cityFrame(rnd: Rnd, W: number, H: number): FrameArt {
-  // Верх — зубцы стены.
-  const merlons = Math.round(W / 40);
-  const w = (W + 18) / (merlons + (merlons - 1) * 0.7);
+/** Края вывески шириной `sign` посередине таблички шириной W. */
+const signSides = (W: number, sign: number) => [(W - sign) / 2, (W + sign) / 2] as const;
+
+/** Проём рамки; с вывеской — вместе с окошком названия над ним. */
+function opening(W: number, H: number, sign: number): Pt[] {
+  if (!sign) return box(8, 8, W - 8, H - 8);
+  const [l, r] = signSides(W, sign);
+  const top = 8 - TITLE_RISE;
+  return [
+    [8, 8],
+    [l + 8, 8],
+    [l + 8, top],
+    [r - 8, top],
+    [r - 8, 8],
+    [W - 8, 8],
+    [W - 8, H - 8],
+    [8, H - 8],
+  ];
+}
+
+/** Черта под названием — отделяет окошко вывески от самой таблички. */
+const sill = (l: number, r: number, y: number): Shape => ({
+  d: dash(l, y, r - l, 0),
+  fill: 'none',
+  ink: 4,
+});
+
+function cityFrame(rnd: Rnd, W: number, H: number, sign: number): FrameArt {
+  const [l, r] = signSides(W, sign);
   const top: Pt[] = [];
-  for (let i = 0; i < merlons; i++) {
-    const x = -9 + i * w * 1.7;
-    top.push([x, i ? -7 : -9], [x, -20], [x + w, -20], [x + w, -7]);
-  }
-  const outer = wobble([...top, [W + 9, H + 9], [-9, H + 9]], rnd, 1.2);
-  const inner = wobble(box(8, 8, W - 8, H - 8), rnd, 1.4);
+  let shine = '';
+  // Верх — зубцы стены; у вывески свой ряд, выше. Рядом с ней — просвет, а не зубец.
+  const merlons = (x0: number, x1: number, y: number, gap: 'none' | 'left' | 'right') => {
+    const n = Math.max(1, Math.round((x1 - x0) / 42));
+    const w = (x1 - x0) / (gap === 'none' ? n * 1.7 - 0.7 : n * 1.7);
+    if (gap === 'left') top.push([x0, y - 7]);
+    for (let i = 0; i < n; i++) {
+      const x = x0 + (i * 1.7 + (gap === 'left' ? 0.7 : 0)) * w;
+      top.push([x, y - 7], [x, y - 20], [x + w, y - 20], [x + w, y - 7]);
+      shine += dash(x + 4, y - 16, w * 0.6, 0);
+    }
+    if (gap === 'right') top.push([x1, y - 7]);
+  };
+  if (sign) {
+    merlons(-9, l - 9, 0, 'right');
+    merlons(l - 9, r + 9, -TITLE_RISE, 'none');
+    merlons(r + 9, W + 9, 0, 'left');
+  } else merlons(-9, W + 9, 0, 'none');
   let hatch = '';
   // Швы кладки поперёк полосы и редкие выщербины.
   for (let x = 24; x < W - 16; x += 30 + rnd() * 26) {
-    hatch += dash(x, -4, rnd() * 3 - 1.5, 10) + dash(x + 12, H - 6, rnd() * 3 - 1.5, 13);
+    const lifted = sign && x > l - 9 && x < r + 9;
+    hatch += dash(x, lifted ? -4 - TITLE_RISE : -4, rnd() * 3 - 1.5, 10);
+    hatch += dash(x + 12, H - 6, rnd() * 3 - 1.5, 13);
   }
   for (let y = 26; y < H - 16; y += 26 + rnd() * 22) {
     hatch += dash(-7, y, 13, rnd() * 3 - 1.5) + dash(W - 6, y + 9, 13, rnd() * 3 - 1.5);
   }
-  let shine = '';
-  for (let i = 0; i < merlons; i++) shine += dash(-5 + i * w * 1.7, -16, w * 0.6, 0);
+  if (sign) hatch += dash(l - 7, -12, 13, 1) + dash(r - 6, -16, 13, -1);
   return {
-    shapes: [{ d: outer + inner, fill: PALETTE.city.fill, ink: 4 }],
+    shapes: [
+      {
+        d:
+          wobble([...top, [W + 9, H + 9], [-9, H + 9]], rnd, 1.2) +
+          wobble(opening(W, H, sign), rnd, 1.2),
+        fill: PALETTE.city.fill,
+        ink: 4,
+      },
+      ...(sign ? [sill(l + 8, r - 8, 8)] : []),
+    ],
     hatch,
     shine: shine + dash(-5, 14, 0, H * 0.55),
   };
 }
 
-function forestFrame(rnd: Rnd, W: number, H: number): FrameArt {
+function forestFrame(rnd: Rnd, W: number, H: number, sign: number): FrameArt {
+  const [l, r] = signSides(W, sign);
   const ext = 14;
   const log = (x0: number, y0: number, x1: number, y1: number): Shape => ({
     d: wobble(box(x0, y0, x1, y1), rnd, 1.6, 34),
@@ -75,8 +133,12 @@ function forestFrame(rnd: Rnd, W: number, H: number): FrameArt {
   let hatch = '';
   let shine = '';
   // Кора: короткие продольные штрихи.
-  for (const y of [-3, H + 3])
+  for (const row of [-3, H + 3])
     for (let x = 6; x < W - 20; x += 20 + rnd() * 24) {
+      // Над окошком вывески балка выше; у её ножек коры нет — там торцы.
+      const lifted = sign && row < 0 && x > l - 34 && x < r + 14;
+      if (lifted && (x < l || x > r - 24)) continue;
+      const y = lifted ? row - TITLE_RISE : row;
       hatch += dash(x, y + rnd() * 8 - 4, 9 + rnd() * 14, rnd() * 2 - 1);
       if (rnd() > 0.6) shine += dash(x + 8, y - 6, 12 + rnd() * 10, 0);
     }
@@ -102,37 +164,65 @@ function forestFrame(rnd: Rnd, W: number, H: number): FrameArt {
       fill: '#5f8d76',
       ink: 3,
     });
-    hatch += dash(cx - 2, base - h * 0.5, -2, 5) + dash(cx + 2, base - h * 0.24, 2, 6);
+    firs.push({
+      d: dash(cx - 2, base - h * 0.5, -2, 5) + dash(cx + 2, base - h * 0.24, 2, 6),
+      fill: 'none',
+      ink: 2.2,
+    });
   }
+  // Вывеска: балка таблички упирается в две ножки, сверху на них лежит своё бревно.
+  const top = -TITLE_RISE;
+  if (sign) hatch += dash(l - 4, top + 14, 1, 11) + dash(r + 2, top + 18, -1, 12);
+  const beam = sign
+    ? [
+        log(-ext, -12, l - 2, 6),
+        log(r + 2, -12, W + ext, 6),
+        log(l - 12, top, l + 6, 6),
+        log(r - 6, top, r + 12, 6),
+        sill(l + 6, r - 6, 6),
+        log(l - ext, top - 12, r + ext, top + 6),
+        cut(l - ext, top - 3),
+        cut(r + ext, top - 3),
+      ]
+    : [log(-ext, -12, W + ext, 6)];
   return {
     shapes: [
-      log(-12, -ext, 6, H + ext),
-      log(W - 6, -ext, W + 12, H + ext),
-      log(-ext, -12, W + ext, 6),
+      log(-12, 0, 6, H + 4),
+      log(W - 6, 0, W + 12, H + 4),
+      ...beam,
       log(-ext, H - 6, W + ext, H + 12),
       cut(-ext, -3),
       cut(W + ext, -3),
       cut(-ext, H + 3),
-      ...firs,
     ],
     hatch,
     shine,
+    front: firs,
   };
 }
 
-function valleyFrame(rnd: Rnd, W: number, H: number): FrameArt {
+function valleyFrame(rnd: Rnd, W: number, H: number, sign: number): FrameArt {
+  const [l, r] = signSides(W, sign);
   const outer: Pt[] = [];
   let hatch = '';
-  // Верх — гряда пиков, к углам выше.
-  for (let x = -9; x < W - 4;) {
-    const w = 16 + rnd() * 34;
-    const edge = Math.abs(x + w / 2 - W / 2) / (W / 2);
-    const h = Math.min(FRAME_TOP - 6, 3 + rnd() ** 2 * 12 + edge * edge * 9);
-    outer.push([x, -6], [x + w * (0.35 + rnd() * 0.3), -6 - h]);
-    hatch += dash(x + w * 0.5, -h - 1, 2, h * 0.7) + dash(x + w * 0.62, -h * 0.4, 1.5, 6);
-    x += w;
-  }
-  outer.push([W + 8, -5]);
+  // Верх — гряда пиков, к краям выше; у вывески своя гряда.
+  const ridge = (x0: number, x1: number, y: number) => {
+    for (let x = x0; x < x1;) {
+      const w = x1 - x < 40 ? x1 - x : 16 + rnd() * 24;
+      const edge = Math.abs(x + w / 2 - (x0 + x1) / 2) / ((x1 - x0) / 2);
+      const h = Math.min(FRAME_TOP - 6, 3 + rnd() ** 2 * 12 + edge * edge * 9);
+      outer.push([x, y - 6], [x + w * (0.35 + rnd() * 0.3), y - 6 - h]);
+      hatch += dash(x + w * 0.5, y - h - 1, 2, h * 0.7) + dash(x + w * 0.62, y - h * 0.4, 1.5, 6);
+      x += w;
+    }
+    outer.push([x1, y - 5]);
+  };
+  if (sign) {
+    ridge(-9, l - 9, 0);
+    ridge(l - 9, r + 9, -TITLE_RISE);
+    ridge(r + 9, W + 8, 0);
+    hatch += dash(l - 7, -14, 8, 3) + dash(r + 6, -18, -8, 3);
+  } else ridge(-9, W + 8, 0);
   for (let y = 24; y < H; y += 24 + rnd() * 20) {
     outer.push([W + 5 + rnd() * 5, y]);
     hatch += dash(W + 5, y - 8, -7, 3 + rnd() * 3);
@@ -150,17 +240,22 @@ function valleyFrame(rnd: Rnd, W: number, H: number): FrameArt {
   return {
     shapes: [
       {
-        d: wobble(outer, rnd, 0.6, 80) + wobble(box(8, 8, W - 8, H - 8), rnd, 2.6, 26),
+        d: wobble(outer, rnd, 0.6, 80) + wobble(opening(W, H, sign), rnd, 1.8, 26),
         fill: PALETTE.valley.fill,
         ink: 4,
       },
+      ...(sign ? [sill(l + 8, r - 8, 8)] : []),
     ],
     hatch,
-    shine: dash(12, 0, 70, 1) + dash(W * 0.42, 1, 46, 0) + dash(1, 30, 0, 60),
+    shine:
+      (sign
+        ? dash(0, 0, Math.min(70, l - 24), 1) + dash(l + 12, -TITLE_RISE, sign * 0.35, 1)
+        : dash(12, 0, 70, 1) + dash(W * 0.42, 1, 46, 0)) + dash(1, 30, 0, 60),
   };
 }
 
-const DRAW: Record<RegionId, (rnd: Rnd, w: number, h: number) => FrameArt> = {
+/** `sign` — ширина вывески с названием; 0 — рамка без неё. */
+const DRAW: Record<RegionId, (rnd: Rnd, w: number, h: number, sign: number) => FrameArt> = {
   city: cityFrame,
   forest: forestFrame,
   valley: valleyFrame,
@@ -207,24 +302,17 @@ const mapLocations = <T,>(f: (id: LocationId, region: RegionId) => T): Record<Lo
     (Object.keys(LOCATIONS) as LocationId[]).map((id) => [id, f(id, LOCATIONS[id].region)]),
   ) as Record<LocationId, T>;
 
-const FRAMES = mapLocations((id, region) => DRAW[region](seeded(id), CARD.width, CARD.height));
 const SOCKETS = mapLocations((id, region) =>
   [1, 2].map((slot) => drawSocket(seeded(`${id}${slot}`), region)),
 );
 
 function Frame({ art, region, x, y }: { art: FrameArt; region: RegionId; x: number; y: number }) {
+  const draw = (s: Shape, i: number) => (
+    <path key={i} d={s.d} fill={s.fill} fillRule="evenodd" stroke={INK} strokeWidth={s.ink ?? 0} />
+  );
   return (
     <g transform={`translate(${x} ${y})`} pointerEvents="none" strokeLinejoin="round">
-      {art.shapes.map((s, i) => (
-        <path
-          key={i}
-          d={s.d}
-          fill={s.fill}
-          fillRule="evenodd"
-          stroke={INK}
-          strokeWidth={s.ink ?? 0}
-        />
-      ))}
+      {art.shapes.map(draw)}
       <path
         d={art.shine}
         fill="none"
@@ -233,31 +321,86 @@ function Frame({ art, region, x, y }: { art: FrameArt; region: RegionId; x: numb
         strokeLinecap="round"
       />
       <path d={art.hatch} fill="none" stroke={INK} strokeWidth={2.2} strokeLinecap="round" />
+      {art.front?.map(draw)}
     </g>
   );
 }
 
-/** Рамка карточки; (x, y) — её левый верхний угол. */
-export function CardFrame({ id, x, y }: { id: LocationId; x: number; y: number }) {
-  return <Frame art={FRAMES[id]} region={LOCATIONS[id].region} x={x} y={y} />;
+const signWidth = (title: string) => Math.round(title.length * TITLE_SIZE * 0.64 + 50);
+
+/** Окошко вывески до нижнего края балки; (x, y) и w — верхний край и ширина самой таблички. */
+export function signBox(title: string, x: number, y: number, w: number) {
+  const width = signWidth(title);
+  return { x: x + (w - width) / 2, y: y - TITLE_RISE, width, height: TITLE_RISE + 8 };
 }
 
-/** Рамка трека Процветания из материала своего региона. */
+/** Контур таблички вместе с вывеской: фон у них один (автор 01.01). */
+export function panelPath(title: string, x: number, y: number, w: number, h: number): string {
+  const s = signBox(title, x, y, w);
+  return `M${p(x, y)}H${s.x}V${s.y}h${s.width}V${y}H${x + w}v${h}H${x}Z`;
+}
+
+/** Рамка карточки; (x, y) — её левый верхний угол. */
+export function CardFrame({
+  id,
+  x,
+  y,
+  title,
+}: {
+  id: LocationId;
+  x: number;
+  y: number;
+  title?: string | undefined;
+}) {
+  return (
+    <TrackFrame
+      region={LOCATIONS[id].region}
+      seed={id}
+      x={x}
+      y={y}
+      w={CARD.width}
+      h={CARD.height}
+      title={title}
+    />
+  );
+}
+
+/** Рамка таблички из материала региона; с `title` — ещё и вывеска с названием, по ширине слова. */
 export function TrackFrame({
   region,
+  seed = `track-${region}`,
   x,
   y,
   w,
   h,
+  title = '',
 }: {
   region: RegionId;
+  seed?: string;
   x: number;
   y: number;
   w: number;
   h: number;
+  title?: string | undefined;
 }) {
-  const art = useMemo(() => DRAW[region](seeded(`track-${region}`), w, h), [region, w, h]);
-  return <Frame art={art} region={region} x={x} y={y} />;
+  const sign = title ? signWidth(title) : 0;
+  const art = useMemo(() => DRAW[region](seeded(seed), w, h, sign), [region, seed, w, h, sign]);
+  return (
+    <g pointerEvents="none">
+      <Frame art={art} region={region} x={x} y={y} />
+      {title && (
+        <text
+          x={x + w / 2}
+          y={y - 1}
+          textAnchor="middle"
+          className={styles.signTitle}
+          fontSize={TITLE_SIZE}
+        >
+          {title}
+        </text>
+      )}
+    </g>
+  );
 }
 
 /** Гнездо слота; у второго — кольцо цветов профессий (одна или две половины). */

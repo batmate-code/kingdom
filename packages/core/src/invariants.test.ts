@@ -79,6 +79,7 @@ describe('События начала партии', () => {
       'roundStarted',
       'professionTokensDealt',
       'decreeRevealed',
+      'prosperityRaised', // п. 165: пришёл Правитель
       'draftOffered',
     ]);
     expect(state).toEqual(createGame({ playerCount: 3 }, 1));

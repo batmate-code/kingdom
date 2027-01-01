@@ -46,7 +46,7 @@ describe('Локации Леса', () => {
     expect(s.lair.stash).toBe(0);
   });
 
-  it('Логово, второй слот (автор 24.11): копилка + по желанию 3 крови → 1 руда, один раз (OQ-46)', () => {
+  it('Логово, второй слот (п. 162): копилка + по желанию 2 крови → 1 руда, один раз (OQ-46)', () => {
     let s = edit(start({ blood: 9 }), (d) => {
       d.lair.stash = 2;
     });
@@ -56,14 +56,14 @@ describe('Локации Леса', () => {
       { kind: 'lairStash', exchanges: 1 },
     ]);
     s = choose(s, { kind: 'lairStash', exchanges: 1 });
-    expect(res(s, 0)).toMatchObject({ ore: 2 + 1, blood: 9 - 3 });
+    expect(res(s, 0)).toMatchObject({ ore: 2 + 1, blood: 9 - 2 });
     expect(s.lair.stash).toBe(0);
   });
 
-  it('Логово, второй слот: без 3 крови — только копилка', () => {
-    const s = place(start({ blood: 2 }), 'lair', 2);
+  it('Логово, второй слот: без 2 крови — только копилка', () => {
+    const s = place(start({ blood: 1 }), 'lair', 2);
     // Единственный вариант выбран сам.
-    expect(res(s, 0)).toMatchObject({ ore: 0, blood: 2 });
+    expect(res(s, 0)).toMatchObject({ ore: 0, blood: 1 });
   });
 });
 
@@ -79,10 +79,10 @@ describe('Локации Долины', () => {
     expect(res(s, 0)).toMatchObject({ gold: 0, blood: 7 });
   });
 
-  it('Месса, второй слот (автор 24.11): 1 руда → 2 жетона силы в любой регион; без руды — нет', () => {
+  it('Месса, второй слот (п. 162): 1 руда → 3 жетона силы в любой регион; без руды — нет', () => {
     let s = place(start({ ore: 1 }), 'mass', 2);
     s = choose(s, { kind: 'powerToken', region: 'city' });
-    expect(s.powerTokens).toContainEqual({ owner: 0, region: 'city', count: 2 });
+    expect(s.powerTokens).toContainEqual({ owner: 0, region: 'city', count: 3 });
     expect(res(s, 0).ore).toBe(0);
     const t = place(start({ ore: 0 }), 'mass', 2);
     expect(t.pending?.kind).not.toBe('locationAction');
@@ -99,9 +99,9 @@ describe('Локации Долины', () => {
     expect(res(s, 0)).toMatchObject({ gold: 0, blood: 0, ore: 2 });
   });
 
-  it('Рынок, второй слот (п. 122): +1 компромат', () => {
+  it('Рынок, второй слот (п. 162): +1 компромат и +1 золото', () => {
     const s = place(start({ gold: 0 }), 'market', 2);
-    expect(res(s, 0)).toMatchObject({ gold: 0, compromat: LOCATION_PARAMS.marketCompromat });
+    expect(res(s, 0)).toMatchObject({ gold: 1, compromat: 1 });
   });
 
   it('Рынок (автор 23.11): продажи руды нет', () => {
@@ -122,31 +122,14 @@ describe('Локации Долины', () => {
 });
 
 describe('Локации Города', () => {
-  it('Канцелярия, первый слот (пп. 126, 129): 1 компромат → 3 золота или 3 крови, обмена на руду нет', () => {
+  it('Канцелярия, первый слот (пп. 129, 161): 1 компромат → 4 золота или 4 крови, ни руды, ни права стройки', () => {
     let s = place(start({ gold: 1, compromat: 1 }), 'chancery', 1); // вход 1 золото
     s = choose(s, { kind: 'chancery', conversions: [{ exchange: 0 }] });
-    expect(res(s, 0)).toMatchObject({ gold: 3, compromat: 0 });
+    expect(res(s, 0)).toMatchObject({ gold: 4, compromat: 0 });
     let t = place(start({ gold: 1, compromat: 1 }), 'chancery', 1);
     t = choose(t, { kind: 'chancery', conversions: [{ exchange: 1 }] });
-    expect(res(t, 0)).toMatchObject({ gold: 0, blood: 3, compromat: 0 });
-    expect(LOCATION_PARAMS.chanceryExchanges.some((x) => 'ore' in x.gain)).toBe(false);
-  });
-
-  it('Канцелярия, первый слот (пп. 131, 134): 2 компромата → право стройки, не больше одного за действие (OQ-83)', () => {
-    const build = LOCATION_PARAMS.chanceryExchanges.findIndex((x) => 'build' in x);
-    const s = place(start({ gold: 9, compromat: 4 }), 'chancery', 1);
-    const opts = locationOptions(s);
-    expect(opts).toContainEqual({
-      kind: 'chancery',
-      conversions: [{ exchange: 0 }, { exchange: build }],
-    });
-    expect(opts).not.toContainEqual({
-      kind: 'chancery',
-      conversions: [{ exchange: build }, { exchange: build }],
-    });
-    const t = choose(s, { kind: 'chancery', conversions: [{ exchange: 0 }, { exchange: build }] });
-    expect(res(t, 0).compromat).toBe(1);
-    expect(t.pending).toEqual({ kind: 'build', player: 0, source: { kind: 'chancery' } });
+    expect(res(t, 0)).toMatchObject({ gold: 0, blood: 4, compromat: 0 });
+    expect(LOCATION_PARAMS.chanceryExchanges).toHaveLength(2);
   });
 
   it('Канцелярия (п. 126): без компромата действия нет', () => {
@@ -161,24 +144,19 @@ describe('Локации Города', () => {
       conversions: [{ exchange: 0 }, { exchange: 1 }],
     });
     s = choose(s, { kind: 'chancery', conversions: [{ exchange: 0 }, { exchange: 0 }] });
-    expect(res(s, 0)).toMatchObject({ gold: 6, compromat: 1 });
+    expect(res(s, 0)).toMatchObject({ gold: 8, compromat: 1 });
     const t = place(start({ gold: 1, compromat: 1 }), 'chancery', 1);
     expect(
       locationOptions(t).every((o) => o.kind !== 'chancery' || o.conversions.length === 1),
     ).toBe(true);
   });
 
-  it('Канцелярия, второй слот (пп. 126, 134): 2 компромата → право стройки', () => {
-    let s = place(start({ gold: 7, compromat: 2 }), 'chancery', 2);
+  it('Канцелярия, второй слот (п. 161): 1 руда → право стройки', () => {
+    let s = place(start({ gold: 7, ore: 1 }), 'chancery', 2);
     expect(locationOptions(s)).toContainEqual({ kind: 'buildRight' });
     s = choose(s, { kind: 'buildRight' });
-    expect(res(s, 0).compromat).toBe(0);
+    expect(res(s, 0).ore).toBe(0);
     expect(s.pending).toEqual({ kind: 'build', player: 0, source: { kind: 'chancery' } });
-  });
-
-  it('Рынок, второй слот (п. 126): +2 компромата', () => {
-    const s = place(start(), 'market', 2);
-    expect(res(s, 0).compromat).toBe(2);
   });
 
   it('Комиссариат, второй слот (п. 132): 4 руды → 1 ПО, на 3 — нельзя', () => {

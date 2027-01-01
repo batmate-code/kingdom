@@ -35,8 +35,8 @@ export const SENIORITY_PARAMS = {
   stargazer: { gold: 1, burn: 3, parts: 2 },
   armorer2: { burn: 3 },
   slanderer: { prestige: 2, burn: 3, more: 1 },
-  messenger: { workers: 1, burn: 4, more: 1 },
-  gravedigger2: { orePerWorker: 2, powerTokensPerWorker: 1, burn: 2, more: 1 },
+  messenger: { ore: 1, workers: 1, burn: 4, more: 1 },
+  gravedigger2: { orePerWorker: 2, powerTokensPerWorker: 2, burn: 2, more: 1 },
   officer2: { powerTokensPerWorker: 1, burn: 3, more: 2 },
   renegade2: { ore: 1, powerTokens: 1, burn: 3 },
 } as const;
@@ -356,7 +356,7 @@ export const SENIORITY_CHARACTERS: Readonly<Record<SeniorityCharacterId, Charact
       {
         kind: 'burn',
         count: P.armorer2.burn,
-        text: 'вторым можно сделать действие другого слота этой локации',
+        text: 'и ещё действие другого слота этой локации',
       },
     ],
   },
@@ -365,15 +365,15 @@ export const SENIORITY_CHARACTERS: Readonly<Record<SeniorityCharacterId, Charact
     name: 'Гонец',
     art: 'madman',
     upkeep: 3,
-    text: 'Вернуть другого своего рабочего с поля',
-    seniority: [{ kind: 'burn', count: P.messenger.burn, text: 'вернуть ещё одного' }],
+    text: `Вернуть другого своего рабочего с поля за ${P.messenger.ore} руду`,
+    seniority: [{ kind: 'burn', count: P.messenger.burn, text: 'вернуть ещё одного без доплаты' }],
   },
   gravedigger2: {
     id: 'gravedigger2',
     name: 'Могильщик',
     art: 'gravedigger',
     upkeep: 3,
-    text: `Отправить любое число других своих рабочих из этого региона в госпиталь, +${P.gravedigger2.orePerWorker} руды и +${P.gravedigger2.powerTokensPerWorker} жетон силы в этот регион за каждого`,
+    text: `Отправить любое число других своих рабочих из этого региона в госпиталь, +${P.gravedigger2.orePerWorker} руды и +${P.gravedigger2.powerTokensPerWorker} жетона силы в этот регион за каждого`,
     seniority: [
       {
         kind: 'burn',

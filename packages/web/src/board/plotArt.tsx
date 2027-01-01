@@ -1,8 +1,8 @@
-import { PLOTS, type BuildingId, type RegionId } from '@vampire/data';
+import { PLOTS, type RegionId } from '@vampire/data';
 import { HEX_R, type Pt } from './geometry';
 import { dash, INK, p, PALETTE, seeded, wobble, type Rnd } from './ink';
 
-/** Участки под здания и сами здания в манере арта поля (автор 31.12). */
+/** Участки под здания в манере арта поля (автор 31.12). */
 const OUTER = HEX_R + 2;
 const INNER = HEX_R - 8;
 
@@ -17,6 +17,7 @@ interface PlotArt {
   rim: string[];
   /** Внутренний край ямы. */
   pit: string;
+  /** Штрихи на обкладке; дно ямы чистое (автор 01.01). */
   hatch: string;
 }
 
@@ -75,8 +76,6 @@ function drawPlot(rnd: Rnd, region: RegionId): PlotArt {
       }
     });
   }
-  // Пара камешков на дне.
-  for (let i = 0; i < 3; i++) hatch += dash(-26 + rnd() * 52, 22 + rnd() * 12, 4 + rnd() * 3, 1);
   return { rim, pit: wobble(inn, rnd, 0.9, 20), hatch };
 }
 
@@ -110,81 +109,3 @@ export function PlotGround({
     </g>
   );
 }
-
-const STONE = '#efe3cd';
-
-/** Готовое здание тушью; (cx, cy) — центр участка. */
-export function BuildingArt({ type, cx, cy }: { type: BuildingId; cx: number; cy: number }) {
-  return (
-    <g
-      transform={`translate(${cx} ${cy})`}
-      stroke={INK}
-      strokeWidth={3}
-      strokeLinejoin="round"
-      strokeLinecap="round"
-    >
-      {DRAWINGS[type]}
-    </g>
-  );
-}
-
-const DRAWINGS: Record<BuildingId, React.ReactNode> = {
-  // Склеп: каменная усыпальница с крестом.
-  crypt: (
-    <>
-      <path d="M-2 -38h4v5h5v4h-5v8h-4v-8h-5v-4h5z" fill={STONE} strokeWidth={2.5} />
-      <path d="M-22 -5L-21 25L22 26L21 -5Z" fill="#a79bb0" />
-      <path d="M-28 -4L-1 -23L28 -5Z" fill="#71657f" />
-      <path d="M-29 25L29 24L31 33L-31 33Z" fill="#c9bccb" />
-      <path d="M-8 25V8A8 9 0 0 1 8 8V25Z" fill="#2a2029" />
-      <path
-        d="M-16 0V20M-13 1V14M15 0V21M12 5V14M-8 -9L-1 -14M4 -13L9 -9M0 6V20"
-        fill="none"
-        strokeWidth={1.8}
-      />
-    </>
-  ),
-  // Аббатство: белёная церковь с бирюзовой крышей, как часовня на арте.
-  abbey: (
-    <>
-      <path d="M-4 3L33 4L33 30L-4 30Z" fill={STONE} />
-      <path d="M-7 5L1 -12L29 -11L37 6Z" fill="#5d9c8d" />
-      <path d="M-26 -9L-5 -9L-4 31L-26 31Z" fill={STONE} />
-      <path d="M-30 -8L-16 -36L-2 -8Z" fill="#5d9c8d" />
-      <path d="M-16 -36V-42M-19 -40H-13" fill="none" strokeWidth={2.5} />
-      <path d="M-21 31V20A5 6 0 0 1 -11 20V31Z" fill="#7c4a3c" />
-      <circle cx={-16} cy={2} r={4} fill="#2a2029" strokeWidth={2} />
-      <path
-        d="M5 24V16A3 4 0 0 1 11 16V24ZM19 24V16A3 4 0 0 1 25 16V24Z"
-        fill="#2a2029"
-        strokeWidth={2}
-      />
-      <path
-        d="M7 -6L4 2M15 -6L14 2M23 -6L25 2M-18 -22L-21 -13M-13 -22L-11 -13"
-        fill="none"
-        strokeWidth={1.8}
-      />
-    </>
-  ),
-  // Торговая лавка: дом под красной крышей с полосатым навесом.
-  shop: (
-    <>
-      <path d="M13 -33L21 -33L21 -18L13 -20Z" fill="#8f83a3" />
-      <path d="M-27 -6L27 -6L26 31L-26 31Z" fill="#a195b5" />
-      <path d="M-34 -4L-22 -28L23 -27L34 -5Z" fill="#d2573f" />
-      <path d="M-30 4L30 4L34 14L-34 14Z" fill={STONE} />
-      <path
-        d="M-20 4H-10L-11 14H-23ZM0 4H10L12 14H0ZM20 4H30L34 14H23Z"
-        fill="#e0a13c"
-        strokeWidth={2}
-      />
-      <path d="M-20 18H4V26H-20Z" fill="#f0c45c" strokeWidth={2.5} />
-      <path d="M10 31V18H20V31Z" fill="#6b4334" strokeWidth={2.5} />
-      <path
-        d="M-18 -21L-22 -11M-9 -22L-11 -10M1 -22V-10M11 -22L13 -10M-12 18V26M-4 18V26"
-        fill="none"
-        strokeWidth={1.8}
-      />
-    </>
-  ),
-};

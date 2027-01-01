@@ -2,7 +2,7 @@ import { PRESTIGE_BOX } from './geometry';
 import { box, dash, INK, p, seeded, wobble } from './ink';
 
 /** Трек престижа — развёрнутый свиток (автор 31.12): пергамент, валики по краям, вымпелы на отметках ПО. */
-const PAPER = { fill: '#cdb185', light: '#ead6ac', dark: '#94744c' };
+export const PAPER = { fill: '#cdb185', light: '#ead6ac', dark: '#94744c' };
 const RIBBON = { fill: '#2f4b86', light: '#5c82c9' };
 
 const { x: X, y: Y, w: W, h: H } = PRESTIGE_BOX;

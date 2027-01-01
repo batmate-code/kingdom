@@ -2,6 +2,7 @@ import {
   DEAL_SLOT_CAPACITY,
   FACTION_ORDER,
   FACTIONS,
+  PROSPERITY,
   GRID_SIZE,
   LINEAGE_PRESTIGE,
   type LocationId,
@@ -19,6 +20,7 @@ import { workersAt } from './board';
 import type { Ctx } from './context';
 import { changeResources } from './economy';
 import { addPrestige } from './prestige';
+import { raiseProsperity } from './prosperity';
 import { shuffleInPlace } from './rng';
 import type { FactionState, GameState, PlayerId, Worker } from './types';
 
@@ -193,6 +195,7 @@ function moveRuler(c: Ctx, to: RegionId): void {
   const from = ruler?.presence;
   if (!ruler || !from || from === to) return;
   ruler.presence = to;
+  raiseProsperity(c, to, PROSPERITY.perRuler, 'ruler'); // пп. 165–166: привели — тоже пришёл
   // Правитель бьётся во всех регионах — жетоны остаются на местах.
   if (c.draft.config.rules.rulerRegions === 'all') return;
   ruler.strength[to] = ruler.strength[from];

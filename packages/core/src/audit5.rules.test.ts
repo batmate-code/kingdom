@@ -107,8 +107,8 @@ describe('Аудит этапа 5: эффекты персонажей и эко
     expect(res(s, 0)).toMatchObject({ gold: 0, ore: 0 });
   });
 
-  it('Алхимик + Канцелярия: право стройки можно оплатить заменой руды золотом', () => {
-    let s = give(start({ gold: 4, compromat: 2 }), 'p0w0', 'alchemist', 'aristocrat');
+  it('Алхимик + Канцелярия: право — за руду, саму стройку можно оплатить заменой руды золотом', () => {
+    let s = give(start({ gold: 4, ore: 1 }), 'p0w0', 'alchemist', 'aristocrat');
     s = place(s, 'chancery', 2, { workerId: 'p0w0' });
     s = act(s, { type: 'locationAction', choice: { kind: 'buildRight' } });
     expect(buildChoices(s).some((c) => c.building === 'shop' && c.alchemy === true)).toBe(true);
@@ -186,7 +186,7 @@ describe('Аудит этапа 5: Интриган, Комиссар, Обор�
   });
 
   it('OQ-40 (автор): при замене пары в Таверне ресурсы с карты Рудного барона уходят в банк', () => {
-    let s = give(start(), 'p0w0', 'oreBaron', 'aristocrat');
+    let s = give(start({ ore: 1 }), 'p0w0', 'oreBaron', 'aristocrat');
     s = edit(s, (d) => {
       d.deck.splice(d.deck.indexOf('bloodsucker'), 1);
       d.offer = { characters: ['bloodsucker'], professions: ['spy'] };

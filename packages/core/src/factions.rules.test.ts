@@ -376,8 +376,27 @@ describe('П. 137: Торговцы', () => {
     );
     expect(parts).toContain('body');
     expect(parts).not.toContain('roof');
-    s = place(turnTo(s, 1), 'chancery', 2);
-    expect(s.pending?.kind).toBe('placement');
+    // П. 161: право — за руду, без неё Торговцы платят 2 золота; 8 − вход 1 − 2.
+    s = act(place(turnTo(s, 1), 'chancery', 2), {
+      type: 'locationAction',
+      choice: { kind: 'buildRight' },
+    });
+    expect(res(s, 1)).toMatchObject({ gold: 5, ore: 0 });
+    expect(s.pending).toMatchObject({ kind: 'build', player: 1 });
+  });
+
+  it('П. 161: руда на право считается вместе с деталью — на одну руду фундамент не купить', () => {
+    const offer = (ore: number, gold = 2) => {
+      const s = edit(game(), (d) => {
+        d.players[0]!.resources = { gold, blood: 0, ore, compromat: 0 };
+      });
+      return getLegalActions(place(s, 'chancery', 2)).some(
+        (a) => a.type === 'locationAction' && a.choice.kind === 'buildRight',
+      );
+    };
+    expect(offer(1)).toBe(false);
+    expect(offer(2)).toBe(true);
+    expect(offer(1, 4)).toBe(true); // хватает на корпус: 4 − вход 1 = 3 золота
   });
 
   it('«Продажа»: при сбросе персонажа ресурс за каждый жетон стажа', () => {
@@ -465,12 +484,15 @@ describe('П. 137: Власть', () => {
     expect(
       getLegalActions(s).some((x) => x.type === 'place' && x.token && x.location === 'mine'),
     ).toBe(false);
+    const before = s.prosperity;
     s = act(s, a);
     expect(s.ruler).toMatchObject({
       presence: 'valley',
       strength: { forest: 0, valley: 2 },
       hidden: { valley: 0 },
     });
+    // П. 165: Правитель пришёл в Долину — она процветает, Лес ничего не теряет.
+    expect(s.prosperity).toEqual({ ...before, valley: before.valley + PROSPERITY.perRuler });
   });
 
   it('Пп. 145–146: награда за 1-е место там, куда Власть привела Правителя, — ещё престиж', () => {

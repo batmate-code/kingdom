@@ -110,6 +110,8 @@ describe.skipIf(COUNT <= 0)('Прогон интерфейса случайны�
                   report={report}
                   earlier={[]}
                   viewer={0}
+                  veto={null}
+                  factions={state.players.map((p) => p.faction?.id)}
                   rules={state.config.rules}
                   onClose={() => {}}
                 />,

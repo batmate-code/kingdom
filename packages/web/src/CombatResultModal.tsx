@@ -1,11 +1,12 @@
 import { battleRewardTexts, returnsToHand, type RuleToggles } from '@vampire/core';
-import { COMBAT_TOKENS, REGIONS, RULER } from '@vampire/data';
+import { COMBAT_TOKENS, REGIONS, RULER, type FactionId } from '@vampire/data';
 import { useEffect } from 'react';
 import { PLAYER_COLORS } from './players';
 import base from './CombatModal.module.css';
 import { TOKEN_IMG } from './CombatModal';
 import styles from './CombatResultModal.module.css';
 import { playerName } from './labels';
+import { PlayerFace } from './RoundModal';
 import type { CombatReport } from './store';
 
 /**
@@ -16,6 +17,8 @@ export function CombatResultModal({
   report,
   earlier,
   viewer,
+  veto,
+  factions,
   rules,
   onClose,
 }: {
@@ -25,6 +28,10 @@ export function CombatResultModal({
   /** Уже прошедшие бои этого раунда — для полосы Лес → Долина → Город. */
   earlier: CombatReport[];
   viewer: number;
+  /** У кого открыто «Право вето» (п. 137): ничья за ним. */
+  veto: number | null;
+  /** Фракции по местам — для портретов. */
+  factions: readonly (FactionId | undefined)[];
   onClose(): void;
 }) {
   useEffect(() => {
@@ -51,6 +58,12 @@ export function CombatResultModal({
     }))
     .sort((a, b) => (b.strength ?? -1) - (a.strength ?? -1));
   const winner = report.winner;
+  const byVeto =
+    winner !== null &&
+    winner === veto &&
+    [...rows.filter((r) => r.player !== winner), ...(report.ruler ? [report.ruler] : [])].some(
+      (r) => r.strength === rows.find((x) => x.player === winner)?.strength,
+    );
   const rewards = battleRewardTexts(report.region, report.level, rules);
   const who = (p: number) => (p === viewer ? 'Вы' : playerName(p));
 
@@ -91,9 +104,7 @@ export function CombatResultModal({
               className={`${styles.row} ${r.player === winner ? styles.win : ''}`}
               style={{ ['--c' as string]: PLAYER_COLORS[r.player] }}
             >
-              <span className={base.dot} style={{ background: PLAYER_COLORS[r.player] }}>
-                {r.player + 1}
-              </span>
+              <PlayerFace player={r.player} faction={factions[r.player]} />
               <span className={styles.name}>{who(r.player)}</span>
               <span className={styles.token}>
                 {r.token ? (
@@ -133,8 +144,8 @@ export function CombatResultModal({
           {report.ruler?.wins
             ? `Первое место у Правителя: +${RULER.vpPerWin} к его очкам`
             : winner === null
-              ? 'Ничья за первое место — награды за него нет'
-              : `1-е место: ${who(winner)} — ${rewards.first}`}
+              ? 'Ничья за 1-е место: первого нет'
+              : `1-е место: ${who(winner)}${byVeto ? ' (силы равны — решило «Право вето»)' : ''} — ${rewards.first}`}
           {report.second.length > 0 &&
             `. ${report.second.length > 1 ? 'Награда за 2-е место' : '2-е место'}: ${report.second.map(who).join(', ')} — ${rewards.second}`}
           {report.presenceVp && winner !== null

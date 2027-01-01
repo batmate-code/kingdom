@@ -113,20 +113,20 @@ export const REGION_SHAPES: Record<RegionId | 'hospital', readonly Pt[]> = mapPt
 export const LOCATION_CENTERS: Record<LocationId, Pt> = mapPt({
   // Город (автор 31.12): ряд с небольшим зигзагом, чтобы все четыре локации стояли внутри стен.
   // Все 6 участков Города — между парами локаций, связи не пересекаются.
-  underground: [338, 345],
-  commissariat: [1621, 345],
-  chancery: [766, 395],
-  cityHall: [1193, 490],
-  mine: dn([520, 860]),
-  lair: dn([740, 1200]),
-  witchCircle: dn([296, 1380]),
-  market: dn([1467, 870]),
-  tavern: dn([1668, 1196]),
-  mass: dn([1317, 1365]),
+  underground: [338, 359],
+  commissariat: [1610, 359],
+  chancery: [766, 409],
+  cityHall: [1193, 504],
+  mine: dn([520, 874]),
+  lair: dn([740, 1214]),
+  witchCircle: dn([296, 1394]),
+  market: dn([1467, 884]),
+  tavern: dn([1617, 1210]),
+  mass: dn([1310, 1379]),
 });
 
 /** Карточка локации (крупнее для читаемости на ноутбуке, 22.11). */
-export const CARD = { width: 400, height: 280 } as const; // автор 24.11: шире на 40 (было 360)
+export const CARD = { width: 400, height: 236 } as const; // ниже на строку названия: оно на вывеске (01.01)
 
 /**
  * Центры гексов участков (id из PLOTS). Подобраны так, чтобы от каждой карточки локации был зазор
@@ -139,18 +139,18 @@ export const PLOT_CENTERS: Record<string, Pt> = mapPt({
   'city-underground-cityHall': [752, 620],
   'city-commissariat-cityHall': [1407, 440],
   'city-chancery-cityHall': [979, 425],
-  'forest-mine': dn([287, 775]),
+  'forest-mine': dn([293, 775]),
   'forest-mine-lair': dn([757, 940]),
-  'forest-mine-witchCircle': dn([235, 1050]),
+  'forest-mine-witchCircle': dn([290, 1060]),
   'forest-witchCircle': dn([528, 1490]),
   'forest-lair': dn([760, 1450]),
   'forest-lair-witchCircle': dn([514, 1225]),
   'valley-market': dn([1231, 915]),
   'valley-market-tavern': dn([1703, 940]),
-  'valley-mass': dn([1215, 1110]),
+  'valley-mass': dn([1139, 1097]),
   'valley-mass-tavern': dn([1553, 1430]),
-  'valley-mass-market': dn([1360, 1117]),
-  'valley-tavern': dn([1760, 1470]),
+  'valley-mass-market': dn([1268, 1112]),
+  'valley-tavern': dn([1715, 1470]),
 });
 
 /** Длинные связи Города идут в угол карточки: в середину они прошли бы под соседней. */
@@ -177,16 +177,16 @@ export const STARS: Record<RegionId, Pt> = mapPt({
   // Гербом на стене, прямо над воротами и плашкой входа.
   city: [988, 700],
   forest: dn([441, 1105]),
-  valley: dn([1465, 1118]),
+  valley: dn([1394, 1118]),
 });
 
-/** Треки влияния: левый верхний угол и ширина колонки; клетки сверху вниз от максимума. */
-export const TRACK_BOXES: Record<RegionId, { x: number; y: number; w: number; cell: number }> = {
+/** Треки регионов: левый верхний угол и ширина колонки. */
+export const TRACK_BOXES: Record<RegionId, { x: number; y: number; w: number }> = {
   // Обе правые колонки — одна под другой; верх ниже кнопки панели игроков.
-  city: { x: 1832 * SX - 5, y: 118, w: 200, cell: 56 },
-  forest: { x: 20, y: 624 + CITY_DY, w: 200, cell: 56 },
-  // Ниже, чем раньше: над ней колонка трека Города стала выше (треки крупнее, автор 24.11).
-  valley: { x: 1832 * SX - 5, y: 828 + CITY_DY, w: 200, cell: 56 },
+  city: { x: 2589, y: 154, w: 250 },
+  // Снизу — место под развёрнутый свиток и табличку Правителя.
+  forest: { x: 20, y: 574 + CITY_DY, w: 250 },
+  valley: { x: 2589, y: 790 + CITY_DY, w: 250 },
 };
 
 /** Плашка «вход в Город» (с подписью «Вход»), под нарисованными воротами. */

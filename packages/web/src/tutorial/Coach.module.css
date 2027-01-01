@@ -1,0 +1,122 @@
+.place,
+.ring {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 60;
+}
+
+/* Всё вокруг цели притушено, клики проходят насквозь. */
+.ring {
+  box-sizing: border-box;
+  pointer-events: none;
+  border: 3px solid #ffd978;
+  border-radius: 14px;
+  box-shadow:
+    0 0 18px 4px rgba(255, 217, 120, 0.65),
+    0 0 0 200vmax rgba(8, 5, 7, 0.5);
+}
+
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(8, 5, 7, 0.78);
+}
+
+.place {
+  width: min(350px, calc(100vw - 28px));
+}
+
+.card {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 6px 8px;
+  background: var(--window);
+  border: 20px solid transparent;
+  border-image: var(--frame-window) 24 round;
+  border-radius: 10px;
+  box-shadow: 0 14px 44px rgba(0, 0, 0, 0.85);
+  animation: appear 0.2s ease-out;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+.kicker {
+  color: var(--muted, #b5a797);
+  font-size: 12px;
+}
+
+.title {
+  font-family: var(--title);
+  font-weight: 400;
+  font-size: 24px;
+  line-height: 1.1;
+  color: #e9c87c;
+}
+
+.text {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.45;
+  /* Списки в репликах — с новой строки. */
+  white-space: pre-line;
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 38px;
+}
+
+.your {
+  color: #ffd978;
+  font-weight: 700;
+}
+
+.foot .quit {
+  padding: 4px 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  color: var(--muted, #b5a797);
+  font-size: 13px;
+  text-decoration: underline;
+}
+
+/* Телефон (NARROW в view.ts): реплика компактнее, а окно решения — целиком над ней. */
+@media (max-width: 899px) {
+  .card {
+    gap: 5px;
+    padding: 2px 6px;
+    border-width: 14px;
+  }
+
+  .title {
+    font-size: 21px;
+  }
+
+  .text {
+    font-size: 15px;
+    line-height: 1.38;
+  }
+
+  :global(:has(> [role='dialog'])) {
+    box-sizing: border-box;
+    padding-bottom: var(--coach-room, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    animation: none;
+  }
+}

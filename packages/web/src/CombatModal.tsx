@@ -1,11 +1,19 @@
 import {
   freeHand,
+  strengthParts,
   type Action,
   type GameState,
   type Observation,
   rulerFightsIn,
 } from '@vampire/core';
-import { COMBAT_TOKENS, COMBAT_TOKEN_ORDER, REGIONS, type CombatTokenId } from '@vampire/data';
+import {
+  COMBAT_TOKENS,
+  COMBAT_TOKEN_ORDER,
+  PROFESSIONS,
+  REGIONS,
+  type CombatTokenId,
+  type RegionId,
+} from '@vampire/data';
 import { useEffect, useState } from 'react';
 import decoyImg from './assets/tokens/decoy.svg';
 import plus2Img from './assets/tokens/plus2.svg';
@@ -16,7 +24,11 @@ import thrustImg from './assets/tokens/thrust.svg';
 import { PLAYER_COLORS } from './players';
 import type { BoardStrengths } from './board/BoardSvg';
 import styles from './CombatModal.module.css';
-import { hiddenMark, playerName } from './labels';
+import { playerName, rulerPower, rulerTokens } from './labels';
+import { Icon } from './Icon';
+import { profStyle } from './colors';
+import { PlayerFace } from './RoundModal';
+import { PerkMark, tokenPerk } from './TokenPerk';
 
 /** Одноцветные иконки жетонов боя (автор 11.12, п. 113). */
 export const TOKEN_IMG: Record<CombatTokenId, string> = {
@@ -51,6 +63,101 @@ const MANEUVER_TEXT =
 /** Что делает физический жетон: у Манёвра — оба варианта. */
 export const tokenText = (t: CombatTokenId) =>
   COMBAT_TOKENS[t].sharesWith ? MANEUVER_TEXT : COMBAT_TOKENS[t].text;
+
+/** Участник боя: из чего его сила (рабочие, жетоны силы, здания) и какими жетонами он может ответить. */
+function Fighter({
+  state,
+  obs,
+  region,
+  player,
+  strength,
+  viewer,
+  status,
+}: {
+  state: GameState;
+  obs: Observation;
+  region: RegionId;
+  player: number;
+  strength: number;
+  viewer: number;
+  status: string;
+}) {
+  const parts = strengthParts(state, player, region);
+  const hand = freeHand(obs, player);
+  const faction = obs.players[player]?.faction?.id;
+  // Чужой залог закрыт (п. 148): видно, что жетон занят, но не какой.
+  const pledged = obs.sites.filter((s) => s.owner === player && s.pledge === null).length;
+  return (
+    <div
+      className={`${styles.side} ${player === viewer ? styles.me : ''}`}
+      style={{ ['--c' as string]: PLAYER_COLORS[player] }}
+    >
+      <div className={styles.sideHead}>
+        <PlayerFace player={player} faction={faction} />
+        <span className={styles.sideName}>{player === viewer ? 'Вы' : playerName(player)}</span>
+        <span className={styles.power} title="Сила без жетона боя">
+          {strength}
+        </span>
+        <span className={styles.state}>{status}</span>
+      </div>
+      <div className={styles.parts}>
+        {parts.workers.map(({ worker, counts, strength: power }) => (
+          <span
+            key={worker.id}
+            className={`${styles.worker} ${counts ? '' : styles.idle}`}
+            style={worker.profession ? profStyle(worker.profession) : undefined}
+            title={counts ? 'Рабочий и его сила' : 'Второй слот: в бою участвует, но силы не даёт'}
+          >
+            {worker.profession ? PROFESSIONS[worker.profession].name : 'Рабочий'} <b>{power}</b>
+          </span>
+        ))}
+        <span className={styles.part} title="Жетоны силы в регионе, по 1 силе каждый">
+          <Icon name="strengthToken" size={24} />×{parts.powerTokens}
+        </span>
+        {parts.crypts > 0 && (
+          <span className={styles.part} title="Склепы рядом со своими рабочими">
+            Склеп +{parts.crypts}
+          </span>
+        )}
+        {parts.commissariat > 0 && (
+          <span className={styles.part} title="Жетон Комиссариата: сила за рабочих в госпитале">
+            Комиссариат +{parts.commissariat}
+          </span>
+        )}
+      </div>
+      <div className={styles.parts}>
+        {TOKENS_SHOWN.map((t) => {
+          const perk = tokenPerk(t, faction, obs.config.factionSettings);
+          const status = hand[t] > 0 ? 'в руке, может сыграть' : 'в сбросе или в залоге';
+          return (
+            <span
+              key={t}
+              className={`${styles.handToken} ${hand[t] > 0 ? '' : styles.spent}`}
+              title={[
+                `${tokenName(t)}: ${status}`,
+                tokenText(t),
+                perk && `Особенность фракции: ${perk}`,
+              ]
+                .filter(Boolean)
+                .join('\n')}
+            >
+              <img src={TOKEN_IMG[t]} alt={`${tokenName(t)}: ${status}`} />
+              {faction && perk && <PerkMark faction={faction} corner />}
+            </span>
+          );
+        })}
+        {pledged > 0 && (
+          <span
+            className={styles.part}
+            title="Столько этих жетонов лежит в залоге под деталями и в бою не участвует; какие — скрыто"
+          >
+            🔒{pledged}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
 
 /**
  * Выбор жетона боя отдельным окном поверх поля (решение автора 23.11): у каждого жетона иконка,
@@ -117,60 +224,63 @@ export function CombatModal({
         </header>
 
         <div className={styles.sides}>
-          {sides.map((s) => (
-            <div
-              key={s.player}
-              className={`${styles.side} ${s.player === viewer ? styles.me : ''}`}
-              style={{ ['--c' as string]: PLAYER_COLORS[s.player] }}
-            >
-              <span className={styles.dot} style={{ background: PLAYER_COLORS[s.player] }}>
-                {s.player + 1}
-              </span>
-              <span className={styles.sideName}>
-                {s.player === viewer ? 'Вы' : playerName(s.player)}
-              </span>
-              <span className={styles.power} title="Сила без жетона боя">
-                {s.strength}
-              </span>
-              <span className={styles.state}>
-                {s.player === obs.combat?.aside ? 'уступает Правителю · ' : ''}
-                {s.player === viewer
+          {sides.map((side) => (
+            <Fighter
+              key={side.player}
+              state={state}
+              obs={obs}
+              region={region}
+              player={side.player}
+              strength={side.strength}
+              viewer={viewer}
+              status={
+                (side.player === obs.combat?.aside ? 'уступает Правителю · ' : '') +
+                (side.player === viewer
                   ? 'выбираете'
-                  : played.has(s.player)
+                  : played.has(side.player)
                     ? 'жетон положен'
-                    : 'ещё не выбрал'}
-              </span>
-            </div>
+                    : 'ещё не выбрал')
+              }
+            />
           ))}
           {obs.ruler && rulerFightsIn(obs, region) && sides.length > 0 && (
             <div
-              className={styles.side}
+              className={`${styles.side} ${styles.rulerSide}`}
               title="Правитель дерётся в бою региона своей фигурки, где есть игроки"
             >
-              <span className={`${styles.dot} ${styles.rulerDot}`}>♜</span>
-              <span className={styles.sideName}>Правитель</span>
-              <span className={styles.power}>
-                {obs.ruler.strength[region]}
-                {hiddenMark(obs.ruler.hidden?.[region])}
-              </span>
-              <span className={styles.state}>
-                {obs.ruler.hidden?.[region] !== undefined ? 'закрытый жетон' : ''}
-              </span>
+              <div className={styles.sideHead}>
+                <span className={`${styles.dot} ${styles.rulerDot}`}>♜</span>
+                <span className={styles.sideName}>Правитель</span>
+                <span className={styles.power}>{rulerPower(obs, region)}</span>
+              </div>
+              <div className={styles.parts} title="Жетоны силы Правителя; «?» вскроется в бою">
+                {rulerTokens(obs, region).map((t, i) => (
+                  <span key={i} className={`${styles.rulerToken} ${styles[t.kind] ?? ''}`}>
+                    {t.text}
+                  </span>
+                ))}
+              </div>
             </div>
           )}
         </div>
 
         <p className={styles.note}>
-          Жетон кладётся в закрытую, все вскрываются одновременно. Пустышка сразу возвращается в
-          руку.{' '}
           {state.config.rules.tokenRefresh === 'buy'
-            ? 'Сыгранный жетон теряет победитель боя (Манёвр — всегда); из сброса жетоны выкупают за золото в конце раунда.'
-            : 'Сыгранный уходит в сброс до конца чётного раунда.'}
+            ? 'Жетоны вскрываются одновременно. Сыгранный уходит в сброс, выкуп — за золото в конце раунда.'
+            : 'Жетоны вскрываются одновременно. Сыгранный уходит в сброс до конца чётного раунда.'}
         </p>
 
         <div className={styles.grid}>
           {TOKENS_SHOWN.map((t) => {
             const def = COMBAT_TOKENS[t];
+            const faction = me?.faction?.id;
+            const perk = tokenPerk(t, faction, obs.config.factionSettings);
+            const icon = (
+              <span className={styles.icon}>
+                <img src={TOKEN_IMG[t]} alt="" />
+                {faction && perk && <PerkMark faction={faction} corner />}
+              </span>
+            );
             const inHand = me ? freeHand(obs, viewer)[t] : 0;
             // Заложенный жетон (п. 148) в бою не участвует, но и не в сбросе.
             const away = (me?.combatTokens.hand[t] ?? 0) > 0 ? 'в залоге' : 'в сбросе';
@@ -179,16 +289,17 @@ export function CombatModal({
             if (partner) {
               // Манёвр: один жетон, вариант выбирается при выкладке.
               const variants: CombatTokenId[] = [t, partner];
-              if (me?.faction?.id === 'power') variants.push('banner');
+              if (faction === 'power') variants.push('banner');
               const any = variants.some((v) => options.some((a) => a.token === v));
               return (
                 <div key={t} className={`${styles.token} ${styles.maneuver}`} aria-disabled={!any}>
                   <span className={styles.count}>
                     {inHand === 0 ? away : any ? `×${inHand}` : 'не в Городе'}
                   </span>
-                  <img className={styles.icon} src={TOKEN_IMG[t]} alt="" />
+                  {icon}
                   <span className={styles.name}>Манёвр</span>
                   <span className={styles.text}>{MANEUVER_TEXT}</span>
+                  {perk && <span className={styles.perk}>{perk}</span>}
                   <div className={styles.variants}>
                     {variants.map((v) => {
                       const va = options.find((a) => a.token === v);
@@ -214,16 +325,18 @@ export function CombatModal({
                 key={t}
                 type="button"
                 className={styles.token}
+                data-tour={`token:${t}`}
                 disabled={!action}
                 onClick={() => action && onPick(action)}
               >
                 <span className={styles.count}>
                   {inHand === 0 ? away : action ? `×${inHand}` : 'не в Городе'}
                 </span>
-                <img className={styles.icon} src={TOKEN_IMG[t]} alt="" />
+                {icon}
                 <span className={styles.name}>{def.name}</span>
                 {def.strength > 0 && <span className={styles.plus}>+{def.strength}</span>}
                 <span className={styles.text}>{def.text}</span>
+                {perk && <span className={styles.perk}>{perk}</span>}
               </button>
             );
           })}

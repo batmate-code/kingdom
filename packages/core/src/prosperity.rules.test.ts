@@ -1,6 +1,8 @@
-import { PROSPERITY } from '@vampire/data';
+import { PROSPERITY, REGION_ORDER } from '@vampire/data';
 import { describe, expect, it } from 'vitest';
+import type { Ctx } from './context';
 import { prosperityLevel } from './prosperity';
+import { dealRuler } from './ruler';
 import type { GameEvent } from './types';
 import {
   edit,
@@ -32,6 +34,24 @@ describe('Процветание (п. 126)', () => {
         reason: 'displacement',
       }),
     );
+  });
+
+  it('Пп. 165–166: процветает регион, куда Правитель пришёл; остался на месте — нет', () => {
+    const draft = structuredClone(newGame({ rules: { ruler: true } }));
+    const c: Ctx = { draft, events: [] };
+    const before = { ...draft.prosperity };
+    const visits = { forest: 0, valley: 0, city: 0 };
+    let stayed = 0;
+    for (let i = 0; i < 12; i++) {
+      const was = draft.ruler!.presence;
+      dealRuler(c);
+      const now = draft.ruler!.presence!;
+      if (now === was) stayed += 1;
+      else visits[now] += 1;
+    }
+    expect(stayed).toBeGreaterThan(0);
+    for (const r of REGION_ORDER)
+      expect(draft.prosperity[r]).toBe(before[r] + visits[r] * PROSPERITY.perRuler);
   });
 
   it('Уровни по порогам PROSPERITY.levels (OQ-78, п. 135): 0 → 1, 5 → 2, 10 → 3', () => {

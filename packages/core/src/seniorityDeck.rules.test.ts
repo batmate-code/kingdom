@@ -195,6 +195,14 @@ describe('П. 139: хранить стаж (▲)', () => {
     expect(before.gold - res(after, 0).gold).toBe(2);
     expect(after.alchemy).toBeNull();
     expect(after.alchemyOre).toBeUndefined();
+    // П. 161: право стройки в Канцелярии тоже стоит руду — её так же заменяют золотом.
+    const rights = getLegalActions(
+      place(withCard(game(), 'moneylender', 1), 'chancery', 2, { workerId: 'p0w0' }),
+    ).flatMap((a) => (a.type === 'locationAction' && a.choice.kind === 'buildRight' ? [a] : []));
+    expect(rights.map((a) => a.choice)).toEqual([
+      { kind: 'buildRight' },
+      { kind: 'buildRight', alchemy: true },
+    ]);
   });
 
   it('Наставник (п. 142): +1 стаж каждой другой карте, с 3 стажа — ещё +1 одной; без других карт пусто', () => {
@@ -339,7 +347,9 @@ describe('П. 139: сбросить стаж (✕)', () => {
 
   it('Гонец и Могильщик: рабочие уходят в запас или в госпиталь', () => {
     const s = put(put(game(), 'p0w1', 'lair'), 'p0w2', 'witchCircle');
-    const back = trigger(withCard(s, 'messenger', 4), true);
+    const back = trigger(withCard(s, 'messenger', 4), true, 'market');
+    // П. 168: за двоих — та же 1 руда.
+    expect(res(back, 0).ore).toBe(20 - P.messenger.ore);
     expect(['p0w1', 'p0w2'].map((id) => worker(back, id).position.kind)).toEqual([
       'reserve',
       'reserve',
@@ -363,7 +373,23 @@ describe('П. 139: сбросить стаж (✕)', () => {
     expect(tokens(nobody)).toBe(0);
   });
 
-  it('Латник: действие дважды; сброс 3 — вторым действие другого слота', () => {
+  it('Гонец: 1 руда за возврат; можно отказаться, без руды эффекта нет (п. 168)', () => {
+    const s = put(withCard(game(), 'messenger'), 'p0w1', 'lair');
+    const start = place(s, 'market', 1, { workerId: 'p0w0' });
+    const pick = (workerIds: string[]) =>
+      act(start, { type: 'character', choice: { kind: 'seniority', burn: 0, workerIds } });
+    expect(choices(start)).toHaveLength(2);
+    expect(res(start, 0).ore - res(pick(['p0w1']), 0).ore).toBe(P.messenger.ore);
+    expect(worker(pick(['p0w1']), 'p0w1').position.kind).toBe('reserve');
+    expect(res(pick([]), 0).ore).toBe(res(start, 0).ore);
+    expect(worker(pick([]), 'p0w1').position.kind).toBe('slot');
+    const poor = edit(s, (d) => {
+      d.players[0]!.resources.ore = 0;
+    });
+    expect(choices(place(poor, 'market', 1, { workerId: 'p0w0' }))).toEqual([]);
+  });
+
+  it('Латник: действие дважды; сброс 3 — ещё и действие другого слота (п. 167)', () => {
     const contexts = (burn: boolean) => {
       const s = place(withCard(game(), 'armorer2', 3), 'market', 1, { workerId: 'p0w0' });
       const c = choices(s).find((x) => x.kind === 'seniority' && x.burn > 0 === burn)!;
@@ -382,7 +408,35 @@ describe('П. 139: сбросить стаж (✕)', () => {
       return slots;
     };
     expect(contexts(false)).toEqual([1, 1]);
-    expect(contexts(true)).toEqual([1, 2]);
+    expect(contexts(true)).toEqual([1, 1, 2]);
+  });
+
+  it('Латник: сброс после уже разыгранного действия — ещё раз своё и другой слот (п. 167)', () => {
+    const free = edit(withCard(game(), 'armorer2', 3), (d) => {
+      d.config.rules.effectOrder = 'free';
+    });
+    let s = place(free, 'market', 1, { workerId: 'p0w0' });
+    const slots: number[] = [];
+    const play = (action: Action) => {
+      const r = applyAction(s, action);
+      slots.push(...r.events.flatMap((e) => (e.type === 'locationActionResolved' ? [e.slot] : [])));
+      s = r.state;
+    };
+    const resolve = () => {
+      for (let i = 0; i < 9 && s.pending?.kind === 'locationAction'; i++)
+        play(getLegalActions(s)[0]!);
+    };
+    play({ type: 'effectOrder', effect: 'location' });
+    resolve();
+    expect(slots).toEqual([1]);
+    if (s.pending?.kind === 'effectOrder') play({ type: 'effectOrder', effect: 'character' });
+    play({
+      type: 'character',
+      choice: choices(s).find((c) => c.kind === 'seniority' && c.burn > 0)!,
+    });
+    resolve();
+    expect(slots).toEqual([1, 1, 2]);
+    expect(stage(s)).toBe(0);
   });
 });
 
