@@ -710,7 +710,11 @@ function Game() {
         <ActionBar
           state={state}
           legal={
-            modalChoice || combatResult || pending?.kind === 'rearm' || pending?.kind === 'upkeep'
+            modalChoice ||
+            drafting ||
+            combatResult ||
+            pending?.kind === 'rearm' ||
+            pending?.kind === 'upkeep'
               ? []
               : barLegal
           }
@@ -754,11 +758,13 @@ function Game() {
                               ? 'Шпион: кликните подсвеченный слот, куда перейти, или оставьте его на месте'
                               : pending?.kind === 'draftPick'
                                 ? 'Выберите карту в окне драфта'
-                                : pending?.kind === 'combatToken'
-                                  ? 'Выберите жетон боя в окне над полем'
-                                  : pending?.kind === 'rearm'
-                                    ? 'Отметьте жетоны боя, которые выкупаете'
-                                    : null
+                                : pending?.kind === 'upgrade'
+                                  ? 'Выберите в окне, кого улучшить'
+                                  : pending?.kind === 'combatToken'
+                                    ? 'Выберите жетон боя в окне над полем'
+                                    : pending?.kind === 'rearm'
+                                      ? 'Отметьте жетоны боя, которые выкупаете'
+                                      : null
           }
           error={error}
           onAct={play}
