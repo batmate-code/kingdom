@@ -83,6 +83,7 @@ import {
   LOCATION_CENTERS,
   PLOT_CENTERS,
   PRESTIGE_BOX,
+  prestigeSpots,
   REGION_AREAS,
   REGION_SHAPES,
   STAR_R,
@@ -1006,7 +1007,13 @@ function PrestigeTrack({ obs }: { obs: Observation }) {
   return (
     <g data-tour="prestige">
       <PrestigeScroll />
-      <Html x={PRESTIGE_BOX.x - 60} y={PRESTIGE_BOX.y + 24} w={52} h={52} className={styles.marks}>
+      <Html
+        x={PRESTIGE_BOX.x - 60}
+        y={PRESTIGE_BOX.y + 24}
+        w={52}
+        h={52}
+        className={`${styles.marks} ${styles.centered}`}
+      >
         <Icon name="prestige" size={37} />
       </Html>
       {Array.from({ length: n }, (_, v) => {
@@ -1015,6 +1022,7 @@ function PrestigeTrack({ obs }: { obs: Observation }) {
         const here = obs.players.flatMap((p, pi) =>
           Math.min(p.prestige, PRESTIGE_TRACK.max) === v ? [pi] : [],
         );
+        const spots = prestigeSpots(here.length);
         return (
           <g key={v}>
             <line
@@ -1041,20 +1049,23 @@ function PrestigeTrack({ obs }: { obs: Observation }) {
                 y={PRESTIGE_BOX.y + 46}
                 w={cell}
                 h={32}
-                className={`${styles.marks} ${styles.pennant}`}
+                className={`${styles.marks} ${styles.centered}`}
               >
                 <Icon name="vp" size={24} />
               </Html>
             )}
-            {here.map((pi, k) => (
-              <PlayerMarker
-                key={pi}
-                player={pi}
-                cx={x + cell / 2 + (k - (here.length - 1) / 2) * 21}
-                cy={PRESTIGE_BOX.y + 65}
-                r={14}
-              />
-            ))}
+            {here.map((pi, k) => {
+              const { dx, dy, r } = spots[k]!;
+              return (
+                <PlayerMarker
+                  key={pi}
+                  player={pi}
+                  cx={x + cell / 2 + dx}
+                  cy={PRESTIGE_BOX.y + PRESTIGE_BOX.h / 2 + dy}
+                  r={r}
+                />
+              );
+            })}
           </g>
         );
       })}

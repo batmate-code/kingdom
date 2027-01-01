@@ -43,6 +43,23 @@ const mapPt = <K extends string>(t: Record<K, Pt>) => mapValues(t, sx);
 /** Трек престижа внизу (решение автора А3: выше прежнего). */
 export const PRESTIGE_BOX = { x: 70 * SX, y: 1612 + CITY_DY, w: 1902 * SX, h: 100 } as const;
 
+/** Фишки в делении трека престижа, от его середины: одна — крупная, больше — по две в ряд, без нахлёста. */
+export function prestigeSpots(count: number): { dx: number; dy: number; r: number }[] {
+  if (count === 1) return [{ dx: 0, dy: 15, r: 14 }];
+  const r = 10;
+  const step = 22;
+  const rows = Math.ceil(count / 2);
+  return Array.from({ length: count }, (_, k) => {
+    const row = Math.floor(k / 2);
+    const inRow = Math.min(2, count - row * 2);
+    return {
+      dx: ((k % 2) - (inRow - 1) / 2) * step,
+      dy: 16 + (row - (rows - 1) / 2) * step,
+      r,
+    };
+  });
+}
+
 export const VIEW = { width: 2000 * SX, height: PRESTIGE_BOX.y + PRESTIGE_BOX.h + 10 } as const;
 
 /** Контуры регионов — неровные, как на картоне. */
